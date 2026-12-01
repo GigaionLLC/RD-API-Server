@@ -5,7 +5,7 @@
 
 # External build inputs are exact release tags plus multi-architecture digests. Update them
 # using the verification procedure in docker/README.md.
-FROM composer:2.11.2@sha256:50ea4d33fdcde1adb0f045547295faa1548b33872e5f789dae5b02ce2fb5de93 AS composer
+FROM composer:2.11.3@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 AS composer
 FROM mlocati/php-extension-installer:2.13.3@sha256:edda5f9d936fba9b495bdc96ecd19cc8fda7c2574f85db4574795644ae57b456 AS php_extension_installer
 
 # ---- Stage 1: shared PHP-FPM runtime ----
