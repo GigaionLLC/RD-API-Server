@@ -12,7 +12,7 @@ fi
 readonly image="$1"
 readonly expected_arch="$2"
 readonly platform="$3"
-readonly mariadb_image='mariadb:11.8.9@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc'
+readonly mariadb_image='mariadb:11.8.10@sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088'
 readonly admin_user='ci-runtime-admin'
 readonly admin_password='CI-Runtime-Only_8462!Delete-Me'
 readonly app_key='base64:dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHQ='
