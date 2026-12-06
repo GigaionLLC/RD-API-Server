@@ -8,6 +8,7 @@ use App\Models\Device;
 use App\Models\Strategy;
 use App\Models\User;
 use App\Models\WebhookDelivery;
+use App\Services\DeviceOnlineStatus;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -19,6 +20,8 @@ class MetricsController extends Controller
 {
     public function index(Request $request): Response
     {
+        DeviceOnlineStatus::sweep();
+
         $token = (string) config('rustdesk.metrics_token', '');
 
         // No token configured ⇒ the endpoint is off and indistinguishable from "not found".

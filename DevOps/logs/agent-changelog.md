@@ -3,6 +3,20 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-06 15:00] - Release v1.9.0 (RustDesk 1.5.4, device offline status, compatibility statement)
+**Agent:** rustdesk-api (Claude Opus 5.5, coordinator, ai-dev1)
+**Files Modified:**
+- `app/Services/DeviceOnlineStatus.php`, `app/Console/Commands/SweepOfflineDevices.php`, `routes/console.php` (new: offline window + sweep)
+- `database/migrations/2026_12_06_100001_add_online_until_to_devices_table.php`, `app/Models/Device.php`
+- `app/Http/Controllers/Api/SystemController.php`, `app/Services/StrategyService.php` (heartbeat sets `online_until`, strategy resolved once)
+- `app/Http/Controllers/{Admin/DashboardController,Admin/DeviceController,Admin/WebClientController,Api/GroupController,Api/V1/DeviceController,MetricsController}.php` (throttled sweep before reading status)
+- `config/strategy_options.php`, `config/rustdesk.php` (idle heartbeat option; offline_after comment)
+- `docs/compatibility.md` (new), `docs/modernization/02-client-api-contract.md`, `docs/modernization/10-client-config-keys.md`, `README.md`, `CHANGELOG.md`
+- `tests/Feature/DeviceOnlineStatusTest.php`, `tests/Unit/CompatibilityDocTest.php` (new), `tests/Feature/{StrategyCatalogTest,StrategyOptionLifecycleTest,MetricsTest,SmokeTest}.php`
+- `config/app.php` (1.9.0), `DevOps/plans/rustdesk-1.5.4-v1.9.0.md`
+**Database/API Changes:** `devices.online_until` (nullable timestamp) + index `(is_online, online_until)`; no API shape change.
+**Summary:** Added the RustDesk 1.5.4 idle-heartbeat strategy option, fixed devices never being marked offline (per-device window that follows the interval), and introduced the enforced Compatibility statement.
+
 ## [2026-12-06 12:00] - Release v1.8.3 (dependency + security roll-up)
 **Agent:** rustdesk-api (Claude Opus 5.5, coordinator, ai-dev1)
 **Files Modified:**

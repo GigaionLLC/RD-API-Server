@@ -63,7 +63,9 @@ return [
 
     // Heartbeat / Strategy push.
     'heartbeat' => [
-        // Seconds before a device with no heartbeat is considered offline (device-check job).
+        // Seconds without a heartbeat before a device is shown offline. A strategy that stretches the
+        // client's idle heartbeat (`api-idle-heartbeat-interval-seconds`, RustDesk 1.5.4+) widens
+        // this per device to two intervals plus 30 s (App\Services\DeviceOnlineStatus).
         'offline_after' => (int) env('RUSTDESK_OFFLINE_AFTER', 120),
     ],
 

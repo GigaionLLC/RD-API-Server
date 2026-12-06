@@ -17,8 +17,8 @@ Key lists at `a0c0963c`: `KEYS_DISPLAY_SETTINGS:191`, `KEYS_LOCAL_SETTINGS:223`,
 > **not** re-verified against `keys.rs`; treat the file above as the source of truth and the
 > numbers as historical anchors.
 
-**Client versions verified against:** `1.4.9` (the original baseline) and `1.5.3`
-(`95cca3f6`) / master `a0c0963c`. Two behaviours changed in between and are load-bearing for
+**Client versions verified against:** `1.4.9` (the original baseline), `1.5.3`
+(`95cca3f6`), master `a0c0963c` and `1.5.4` (`244a2dc3`). Two behaviours changed in between and are load-bearing for
 any server that pushes a Strategy:
 
 1. **1.5.3+ strips 24 keys from a server push** — see §1b.
@@ -280,6 +280,7 @@ normally a custom-client preset rather than a strategy push.
 | `enable-lan-discovery` | ON | bool Y/N | Respond to LAN discovery broadcasts | Strategy: network |
 | `allow-websocket` | OFF | bool Y/N | Use WebSocket transport | **not strategy-settable on 1.5.3+** (§1b) |
 | `allow-kcp-congestion-control` | OFF | bool Y/N | Run KCP with its congestion window instead of the turbo profile | Strategy: network (opt-in; `src/common.rs:2756`-`2763`) |
+| `api-idle-heartbeat-interval-seconds` | 15 | integer seconds, clamped 15..300 | Idle heartbeat interval (1.5.4+, #17256, `sync.rs:18-33` at `244a2dc3`); the server widens each device's offline window to 2 × interval + 30 s | Strategy: network |
 | `disable-udp` | OFF | bool Y/N | Disable UDP (force TCP) | Strategy: network |
 | `allow-insecure-tls-fallback` | OFF | bool Y/N | Permit insecure TLS fallback | **not strategy-settable on 1.5.3+** (§1b) |
 | `ice-servers` | `""` | string (JSON) | Custom ICE/STUN/TURN servers | Strategy: network |
@@ -323,7 +324,7 @@ Host-side (`KEYS_SETTINGS`):
 | `enable-directx-capture` | ON | bool Y/N | Use DirectX capture (Windows) |
 | `enable-android-software-encoding-half-scale` | ON | bool Y/N | Android half-scale software encoding |
 | `allow-always-software-render` | OFF | bool Y/N | Force software rendering |
-| `allow-drm-capture` | OFF | bool Y/N | Linux + Wayland: capture scanout through the service (no portal prompt, works at the login screen) — `keys.rs:92`, `KEYS_SETTINGS:339`; needs a build **newer than 1.5.3** (#17089) and the `drm` feature + a loadable `libdrmtap`; X11 unaffected; toggling it restarts `--server` |
+| `allow-drm-capture` | OFF | bool Y/N | Linux + Wayland: capture scanout through the service (no portal prompt, works at the login screen) — `keys.rs:92`, `KEYS_SETTINGS:339`; needs **1.5.4+** (#17089) and the `drm` feature + a loadable `libdrmtap`; X11 unaffected; toggling it restarts `--server` |
 
 `allow-linux-headless` was **removed upstream** in 1.5.0 (#15866): no client reads it, so it is
 no longer in `keys.rs` and must not be offered as a Strategy control (our catalog lists it under

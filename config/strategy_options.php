@@ -7,7 +7,7 @@
  *
  * Keys are the exact wire keys the client honours — taken verbatim from the client's
  * `keys::KEYS_SETTINGS` / `keys::KEYS_BUILDIN_SETTINGS` + password_security.rs; do NOT rename
- * them. The authoritative list is rustdesk `libs/base/src/config/keys.rs` at commit a0c0963c
+ * them. The authoritative list is rustdesk `libs/base/src/config/keys.rs` at tag 1.5.4 (244a2dc3)
  * (the module moved out of `libs/hbb_common/src/config.rs` in RustDesk 1.5.0, #16107).
  *
  * Control types:
@@ -65,7 +65,7 @@ return [
                         ['key' => 'enable-directx-capture', 'label' => 'DirectX capture (Windows)', 'type' => 'toggle'],
                         ['key' => 'allow-always-software-render', 'label' => 'Always software render', 'type' => 'toggle'],
                         ['key' => 'allow-drm-capture', 'label' => 'DRM screen capture (Linux)', 'type' => 'toggle',
-                            'note' => 'Lets RustDesk capture the Linux login screen and Wayland sessions through DRM/KMS (runs as root on the device). Needs a RustDesk build newer than 1.5.3.',
+                            'note' => 'Lets RustDesk capture the Linux login screen and Wayland sessions through DRM/KMS (runs as root on the device). Needs RustDesk 1.5.4 or newer.',
                             'added_in' => '1.8.0', 'added_on' => '2026-11-24'],
                         ['key' => 'allow-remove-wallpaper', 'label' => 'Remove wallpaper during session', 'type' => 'toggle'],
                         ['key' => 'keep-awake-during-incoming-sessions', 'label' => 'Keep screen awake during incoming sessions', 'type' => 'toggle'],
@@ -175,6 +175,9 @@ return [
                         ['key' => 'allow-kcp-congestion-control', 'label' => 'KCP congestion control', 'type' => 'toggle',
                             'note' => 'Run KCP with its congestion window instead of the turbo profile. Opt in only if you know the link loses packets to real congestion.',
                             'added_in' => '1.8.0', 'added_on' => '2026-11-24'],
+                        ['key' => 'api-idle-heartbeat-interval-seconds', 'label' => 'Idle API heartbeat interval (seconds)', 'type' => 'number',
+                            'note' => 'How often an idle client checks in with this server, 15 to 300 (the client uses 15 below that or for anything that is not a number). Longer intervals cut API load on large fleets but delay policy changes, remote disconnects and offline detection by up to this long; the server widens each device\'s offline window to match. Needs RustDesk 1.5.4 or newer.',
+                            'added_in' => '1.9.0', 'added_on' => '2026-12-06'],
                     ],
                 ],
                 [

@@ -64,8 +64,16 @@ class StrategyService
      */
     public function heartbeatPayload(Device $device, int $clientModifiedAt): array
     {
-        $strategy = $this->resolveForDevice($device);
+        return $this->heartbeatPayloadFor($this->resolveForDevice($device), $clientModifiedAt);
+    }
 
+    /**
+     * The heartbeat fragment for an already-resolved strategy (null = none applies).
+     *
+     * @return array<string, mixed>
+     */
+    public function heartbeatPayloadFor(?Strategy $strategy, int $clientModifiedAt): array
+    {
         if (! $strategy) {
             return [];
         }

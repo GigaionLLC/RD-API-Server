@@ -16,6 +16,7 @@ client (the `rustdesk` Rust repo) actually speaks to its API server. If we want 
 | `1.5.1` | `23e5bb47` | trusted-device V2 (auth options take a separate path); the client warns when its API server is plain HTTP and non-loopback |
 | `1.5.3` | `95cca3f6` | the client strips 24 keys out of a heartbeat `strategy.config_options` push (`BLOCKED_CONFIG_OPTIONS`) |
 | master `a0c0963c` (2026-11-24) | `a0c0963c` | `allow-drm-capture`; the preset address-book password is no longer uploaded by `/api/sysinfo`; the deny-list gains the `preset-*` / `key` / `ice-servers` groups |
+| `1.5.4` (pre-release 2026-12-05) | `244a2dc3` | `api-idle-heartbeat-interval-seconds` stretches the idle heartbeat (§1); new builtin-only `hide-toolbar-*` / `hide-account-password-login` / `quit-button-text` keys (inert via strategy); no endpoint or body change |
 
 Per-endpoint notes for the differences that matter here are in §1 (strategy push), §3 (`apiDomain`),
 §9 (`/api/switch-grant`) and §10. Anything described below without a version note is unchanged from
@@ -35,7 +36,12 @@ Client source anchors:
 ## 1. Heartbeat & Strategy push ✅ — `POST /api/heartbeat`
 
 Sent every ~3s base interval; full heartbeat at least every 15s, and immediately while
-connections are active. `sync.rs:86‑274`.
+connections are active. `sync.rs:86‑274`. **1.5.4+:** the idle interval is the client option
+`api-idle-heartbeat-interval-seconds` (a strategy may push it; trimmed, parsed as an integer,
+anything unparseable is 15, clamped to 15..300 s; a changed API URL sends at once —
+`sync.rs:18-33` at `244a2dc3`). The server keeps a device online for
+`max(RUSTDESK_OFFLINE_AFTER, 2 × interval + 30 s)` after each heartbeat
+(`App\Services\DeviceOnlineStatus`).
 
 **Request body:**
 ```json

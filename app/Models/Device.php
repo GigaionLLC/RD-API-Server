@@ -19,7 +19,7 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'rustdesk_id', 'uuid', 'cpu', 'hostname', 'memory', 'os', 'username', 'version',
     'alias', 'user_id', 'group_id', 'device_group_id', 'strategy_id', 'is_online',
-    'conns', 'last_online_at', 'last_online_ip', 'device_username', 'device_name',
+    'conns', 'last_online_at', 'online_until', 'last_online_ip', 'device_username', 'device_name',
     'note', 'approved',
 ])]
 class Device extends Model
@@ -35,6 +35,7 @@ class Device extends Model
             'is_online' => 'boolean',
             'conns' => 'integer',
             'last_online_at' => 'datetime',
+            'online_until' => 'datetime',
             'approved' => 'boolean',
             'presets_applied_at' => 'datetime',
         ];

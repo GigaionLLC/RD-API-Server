@@ -7,6 +7,7 @@ use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\User;
 use App\Services\AccessService;
+use App\Services\DeviceOnlineStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -63,6 +64,8 @@ class GroupController extends Controller
      */
     public function peers(Request $request): JsonResponse
     {
+        DeviceOnlineStatus::sweep();
+
         /** @var User $user */
         $user = $request->user();
 

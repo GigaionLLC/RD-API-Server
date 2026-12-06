@@ -9,6 +9,7 @@ use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\Strategy;
 use App\Services\DeviceAutoRegistrationGuard;
+use App\Services\DeviceOnlineStatus;
 use App\Services\StrategyService;
 use App\Services\WebhookService;
 use Illuminate\Http\JsonResponse;
@@ -68,13 +69,20 @@ class SystemController extends Controller
         // none is designated) so a group-level strategy applies instead of them sitting in "None".
         $device->device_group_id ??= DeviceGroup::ensureDefaultId();
 
+        // Resolved once: it decides both how long this heartbeat keeps the device online and
+        // what the response pushes.
+        $strategy = $this->strategies->resolveForDevice($device);
+
         $conns = $request->input('conns', []);
         $device->fill([
             'is_online' => true,
             'conns' => is_array($conns) ? count($conns) : 0,
             'last_online_at' => now(),
+            'online_until' => now()->addSeconds(DeviceOnlineStatus::onlineWindowSeconds($strategy)),
             'last_online_ip' => $request->ip(),
         ])->save();
+
+        DeviceOnlineStatus::sweep();
 
         // Notify webhooks the first time we see a device (auto-registered on this heartbeat).
         if ($wasAutoRegistered) {
@@ -86,7 +94,7 @@ class SystemController extends Controller
         }
 
         $clientModifiedAt = (int) $request->input('modified_at', 0);
-        $payload = $this->strategies->heartbeatPayload($device, $clientModifiedAt);
+        $payload = $this->strategies->heartbeatPayloadFor($strategy, $clientModifiedAt);
 
         // Force-disconnect: admins queue connection ids per device; deliver + clear them once.
         $disconnect = Cache::pull('rd:disconnect:'.$rustdeskId, []);

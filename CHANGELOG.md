@@ -6,6 +6,48 @@ notes.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-06
+
+**Compatibility:** RustDesk client 1.4.9 – 1.5.4; rustdesk-server 1.1.16
+
+RustDesk 1.5.4 support, and devices finally go offline. A strategy can now set the 1.5.4 client's
+idle heartbeat interval, and the device list, dashboard, `/api/peers` and metrics stop showing
+every device that ever checked in as online. **Upgrade:** pull the new image
+(`docker compose pull`). One migration runs on start (a nullable `devices.online_until` column and
+an index); nobody is signed out. On the first status read after the upgrade, devices that have not
+sent a heartbeat within `RUSTDESK_OFFLINE_AFTER` (default 120 s) switch to offline. That is the
+correct state; they were shown as online by mistake.
+
+### Added
+
+- **Idle API heartbeat interval (RustDesk 1.5.4+).** Strategy editor → Network →
+  *Idle API heartbeat interval (seconds)* sets `api-idle-heartbeat-interval-seconds`
+  (rustdesk #17256). The client accepts 15 to 300 seconds and uses 15 for anything else. Longer
+  intervals reduce API traffic from large fleets, but policy changes, remote disconnects and
+  offline detection then take up to that long. Older clients ignore it.
+- **`docs/compatibility.md`**: the single statement of which RustDesk client and rustdesk-server
+  versions this release is verified against. Every release now carries its **Compatibility** line,
+  and `tests/Unit/CompatibilityDocTest.php` keeps the line in step with the client contract table,
+  the full-stack example's rustdesk-server pin and the newest CHANGELOG section.
+- **`php artisan devices:sweep-offline`**, scheduled every minute for installs that run the
+  scheduler cron. Installs without the cron are covered too, because the same sweep runs
+  (throttled to once per 15 s) whenever a heartbeat arrives or a page or API shows device status.
+
+### Fixed
+
+- **Devices never went offline.** The heartbeat set a device online and nothing ever cleared it.
+  Each heartbeat now keeps a device online for `RUSTDESK_OFFLINE_AFTER` seconds, or for two of
+  its strategy's idle heartbeat intervals plus 30 s if that is longer, so a stretched interval
+  never makes a device flicker offline between heartbeats.
+
+### Changed
+
+- The client contract and config-key docs are verified against RustDesk 1.5.4 (`244a2dc3`).
+  There is no endpoint or request-body change. 1.5.4's new `hide-toolbar-*`,
+  `hide-account-password-login` and `quit-button-text` keys work only in a custom-built client
+  and have no effect when pushed by a strategy, so they are documented but not offered.
+- The *DRM screen capture* note now says RustDesk 1.5.4 or newer (it said "newer than 1.5.3").
+
 ## [1.8.3] - 2026-12-06
 
 A security and dependency release. Laravel moves to 13.44.1, which fixes

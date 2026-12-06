@@ -15,3 +15,7 @@ Schedule::command('webhooks:retry')->everyFiveMinutes()->withoutOverlapping();
 
 // Enforce the audit retention window (no-op unless RUSTDESK_AUDIT_RETENTION_DAYS > 0).
 Schedule::command('audit:prune')->daily();
+
+// Mark devices with no recent heartbeat as offline. The same sweep also runs (throttled) from the
+// request paths that show online status, so installs without the scheduler cron stay correct.
+Schedule::command('devices:sweep-offline')->everyMinute()->withoutOverlapping();

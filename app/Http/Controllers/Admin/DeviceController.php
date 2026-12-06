@@ -9,6 +9,7 @@ use App\Models\DeviceGroup;
 use App\Models\Strategy;
 use App\Models\User;
 use App\Services\AdminScopeService;
+use App\Services\DeviceOnlineStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -76,6 +77,8 @@ class DeviceController extends Controller
      */
     private function devicesQuery(User $actor, string $permission, string $q, ?string $status): Builder
     {
+        DeviceOnlineStatus::sweep();
+
         return $this->scope->scopeDevices(Device::query(), $actor, $permission)
             ->when($q !== '', fn (Builder $query) => $query->where(fn (Builder $w) => $w
                 ->where('rustdesk_id', 'like', "%{$q}%")

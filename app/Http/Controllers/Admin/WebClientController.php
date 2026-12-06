@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\User;
 use App\Services\AdminScopeService;
+use App\Services\DeviceOnlineStatus;
 use App\Services\ServerKeyService;
 use App\Services\WebClientDiagnosticsService;
 use Illuminate\Http\JsonResponse;
@@ -323,6 +324,8 @@ class WebClientController extends Controller
      */
     public function searchPeers(Request $request): JsonResponse
     {
+        DeviceOnlineStatus::sweep();
+
         /** @var User $actor */
         $actor = $request->user();
         $q = trim((string) $request->query('q', ''));
