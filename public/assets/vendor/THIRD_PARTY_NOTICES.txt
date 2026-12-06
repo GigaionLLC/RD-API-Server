@@ -26,8 +26,8 @@ Local packaging changes:
 
 Development and CI only (not copied into public assets or the production runtime):
 
-- @axe-core/playwright 4.14.0 (MPL-2.0) - accessibility test integration
-- axe-core 4.14.0 (MPL-2.0) - accessibility test engine
+- @axe-core/playwright 4.14.1 (MPL-2.0) - accessibility test integration
+- axe-core 4.14.1 (MPL-2.0) - accessibility test engine
 
 These development-only packages are installed from package-lock.json for accessibility
 testing and carry their upstream license files inside their npm packages.

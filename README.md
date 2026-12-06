@@ -12,7 +12,7 @@ command, backed by MariaDB.
 > compatibility with its open‑source client. This is a **separate implementation** of the
 > client's public API, maintained independently.
 
-> ✅ **Stable release: [v1.8.2](https://github.com/GigaionLLC/RD-API-Server/releases/tag/v1.8.2).**
+> ✅ **Stable release: [v1.8.3](https://github.com/GigaionLLC/RD-API-Server/releases/tag/v1.8.3).**
 > **Connect** on any device opens a remote desktop in the browser — screen, sound, mouse, keyboard,
 > clipboard and chat — with no plugin, no download and no client install. Two environment values
 > stand it up on the console's own hostname and certificate, with no reverse-proxy change and no
@@ -92,7 +92,7 @@ local `.env` file with your DB password and RustDesk endpoints. `ADMIN_PASS` is 
 and a strong password is generated at first boot and shown once in the container log.
 
 For a deployment that must remain on the current stable release, set
-`RUSTDESK_API_IMAGE=ghcr.io/gigaionllc/rustdesk-api-server:1.8.2`; `latest` moves only with a
+`RUSTDESK_API_IMAGE=ghcr.io/gigaionllc/rustdesk-api-server:1.8.3`; `latest` moves only with a
 verified, annotated stable release tag.
 
 ```env
@@ -175,7 +175,7 @@ services:
     depends_on:
       db: { condition: service_healthy }
   db:
-    image: mariadb:11.8.9@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
+    image: mariadb:11.8.10@sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088
     restart: unless-stopped
     environment:
       MARIADB_DATABASE: rustdesk_api

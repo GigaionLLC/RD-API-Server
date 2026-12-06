@@ -8,12 +8,12 @@ digest prevents a registry tag from silently resolving to different bytes later.
 
 | Input | Version | Multi-architecture digest | Used by |
 |---|---:|---|---|
-| PHP CLI | 8.5.13 Bookworm | `sha256:d6991172c4282d2a09d6418073923a81664173bb0a0e07a16663a9a645746092` | `docker/Dockerfile.toolchain` |
-| PHP FPM | 8.5.13 Bookworm | `sha256:bad1d3498eaa489efe88c1d532e47e2f4111304c3f0b19fbc428842c39ec155c` | `docker/Dockerfile.runtime` |
+| PHP CLI | 8.5.13 Bookworm | `sha256:7594f2ba7a3bfef73dbf26d92b26d7247165a46040dc1950f015a9beb1242ccf` | `docker/Dockerfile.toolchain` |
+| PHP FPM | 8.5.13 Bookworm | `sha256:b339335d5afbf13a15433bfb93fc3030942c7f922b512fe4dd2341854c825daa` | `docker/Dockerfile.runtime` |
 | Node.js | 24.22.3 Bookworm slim | `sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54` | `docker/Dockerfile.toolchain`, `ci.yml` (`node-version`) |
-| Composer | 2.11.2 | `sha256:50ea4d33fdcde1adb0f045547295faa1548b33872e5f789dae5b02ce2fb5de93` | both Dockerfiles |
-| PHP extension installer | 2.13.3 | `sha256:edda5f9d936fba9b495bdc96ecd19cc8fda7c2574f85db4574795644ae57b456` | both Dockerfiles |
-| MariaDB | 11.8.9 | `sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc` | both Compose files, toolchain (`app`/`test`/`e2e`/`screenshots`), performance harness, `examples/full-stack`, `ci.yml`, `scripts/ci-runtime-smoke.sh` |
+| Composer | 2.11.3 | `sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365` | both Dockerfiles |
+| PHP extension installer | 2.13.4 | `sha256:584fcc217b94a10187367552f6571cd8680ee4bf22bd752f1087a7d55e35e7de` | both Dockerfiles |
+| MariaDB | 11.8.10 | `sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088` | both Compose files, toolchain (`app`/`test`/`e2e`/`screenshots`), performance harness, `examples/full-stack`, `ci.yml`, `scripts/ci-runtime-smoke.sh` |
 | Mailpit | 1.34.0 | `sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e` | `docker/compose.toolchain.yml` (dev SMTP) |
 | k6 | 1.8.3 | `sha256:2cd9cd09e4119340a122aaf06f30cf3009c19db23b87954909fba0d3eda58e08` | `docker/compose.performance.yml`, `ci.yml` (perf harness validation) |
 | RustDesk server (full-stack example) | 1.1.16 | `sha256:8ecdab65deb7c84652a626380e31d11a8f1fbafd97916d57f95c20628f943c00` | `examples/full-stack.docker-compose.yml` |

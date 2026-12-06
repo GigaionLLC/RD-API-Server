@@ -6,6 +6,31 @@ notes.
 
 ## [Unreleased]
 
+## [1.8.3] - 2026-12-06
+
+A security and dependency release. Laravel moves to 13.44.1, which fixes
+[GHSA-c25c-x5r7-2v5m](https://github.com/advisories/GHSA-c25c-x5r7-2v5m) (high): numeric
+validation could be made to use excessive resources with extreme-exponent input. Every pinned
+container image is refreshed. **Upgrade:** pull the new image (`docker compose pull`); there is
+nothing to migrate and nobody is signed out. If you run the bundled MariaDB from this repo's
+compose file, it moves from 11.8.9 to 11.8.10 (a patch release, same data directory).
+
+### Security
+
+- **laravel/framework 13.43.0 → 13.44.1** (GHSA-c25c-x5r7-2v5m), with the Symfony components it
+  pulls in (8.1 → 8.2).
+
+### Changed
+
+- **Container pins:** Composer 2.11.3, PHP extension installer 2.13.4, refreshed PHP 8.5.13 CLI/FPM
+  Bookworm digests, and MariaDB 11.8.10 across both compose files, the toolchain, the performance
+  harness, `examples/full-stack`, CI and the runtime smoke script. `docker/README.md`'s pin table
+  is updated to match.
+- **Front-end build tooling:** vite 8.4.0 and @axe-core/playwright 4.14.1 (development and test
+  only); the shipped third-party notices are regenerated.
+- The address-book id list parser now treats the request body as untrusted input regardless of
+  the framework's declared type; behaviour is unchanged.
+
 ## [1.8.2] - 2026-11-26
 
 A follow-up fix release: a `null` option value in the v1 Strategy API now means *Default*
