@@ -3,6 +3,17 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-06 12:00] - Release v1.8.3 (dependency + security roll-up)
+**Agent:** rustdesk-api (Claude Opus 5.5, coordinator, ai-dev1)
+**Files Modified:**
+- `composer.lock` (laravel/framework 13.44.1, Symfony 8.2), `package.json`, `package-lock.json` (vite 8.4.0, @axe-core/playwright 4.14.1)
+- `docker/Dockerfile.runtime`, `docker/Dockerfile.toolchain`, `docker-compose.yml`, `docker-compose.dev.yml`, `docker/compose.toolchain.yml`, `docker/compose.performance.yml`, `examples/full-stack.docker-compose.yml`, `.github/workflows/ci.yml`, `scripts/ci-runtime-smoke.sh`, `README.md`, `docker/README.md`, `tests/Performance/README.md` (image pins)
+- `app/Http/Controllers/Api/AddressBookController.php`, `phpstan-baseline.neon` (PHPStan on Laravel 13.44)
+- `public/assets/vendor/THIRD_PARTY_NOTICES.txt` (regenerated)
+- `config/app.php`, `tests/Feature/SmokeTest.php`, `CHANGELOG.md` (1.8.3)
+**Database/API Changes:** None
+**Summary:** Rolled Dependabot PRs #88-#94 into one change (they could not pass alone: the pin-table test, split MariaDB pins, PHPStan and vendor-notice drift), fixing the high Laravel advisory GHSA-c25c-x5r7-2v5m; local gates: Pint, PHPStan, 804 tests passed on MariaDB 11.8.10.
+
 ## [2026-11-26 07:30] - Release v1.8.2
 **Agent:** rustdesk-api (Claude Opus 5.5, coordinator, ai-dev1 handoff session)
 **Files Modified:**
