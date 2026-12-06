@@ -646,9 +646,12 @@ class AddressBookController extends Controller
      */
     private function idList(Request $request): array
     {
+        // The client may post a bare JSON list of ids; the framework's array type for the
+        // body changes between Laravel releases, so it is checked here as untrusted input.
+        /** @var mixed $body */
         $body = $request->json()->all();
         if (is_array($body) && array_is_list($body) && $body !== []) {
-            return array_values(array_map('strval', $body));
+            return array_map('strval', $body);
         }
 
         $value = $request->input('id') ?? $request->input('ids') ?? $request->input('name');
