@@ -31,7 +31,7 @@ class MetricsTest extends TestCase
     public function test_exposes_metrics_with_a_valid_token(): void
     {
         config(['rustdesk.metrics_token' => 's3cret']);
-        Device::create(['rustdesk_id' => 'd1', 'uuid' => 'u1', 'is_online' => true]);
+        Device::create(['rustdesk_id' => 'd1', 'uuid' => 'u1', 'is_online' => true, 'online_until' => now()->addMinute()]);
         Device::create(['rustdesk_id' => 'd2', 'uuid' => 'u2', 'is_online' => false]);
 
         $res = $this->withHeader('Authorization', 'Bearer s3cret')->get('/metrics');

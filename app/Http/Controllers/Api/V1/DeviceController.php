@@ -8,6 +8,7 @@ use App\Models\DeviceGroup;
 use App\Models\Strategy;
 use App\Models\User;
 use App\Services\AdminScopeService;
+use App\Services\DeviceOnlineStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -21,6 +22,8 @@ class DeviceController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        DeviceOnlineStatus::sweep();
+
         $q = trim((string) $request->query('q', ''));
         $perPage = min(100, max(1, (int) $request->query('per_page', 50)));
 

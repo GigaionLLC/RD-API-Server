@@ -123,7 +123,7 @@ class StrategyOptionLifecycleTest extends TestCase
         $this->assertSame('general', $catalog['allow-drm-capture']['tab']);
         $this->assertSame('Performance & display', $catalog['allow-drm-capture']['section']);
         $this->assertStringContainsString('Linux login screen', $catalog['allow-drm-capture']['note']);
-        $this->assertStringContainsString('newer than 1.5.3', $catalog['allow-drm-capture']['note']);
+        $this->assertStringContainsString('RustDesk 1.5.4 or newer', $catalog['allow-drm-capture']['note']);
     }
 
     public function test_editor_shows_the_client_ignored_warning_and_the_option_notes(): void

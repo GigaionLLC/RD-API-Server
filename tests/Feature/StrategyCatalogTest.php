@@ -46,6 +46,8 @@ class StrategyCatalogTest extends TestCase
             'main-window-always-on-top', 'allow-command-line-settings-when-settings-disabled',
             // 1.5.x client additions (verified at rustdesk a0c0963c, libs/base/src/config/keys.rs).
             'allow-drm-capture', 'id-whitelist', 'allow-kcp-congestion-control',
+            // 1.5.4 (rustdesk 244a2dc3, #17256).
+            'api-idle-heartbeat-interval-seconds',
         ] as $key) {
             $this->assertContains($key, $keys, "Catalog is missing {$key}");
         }

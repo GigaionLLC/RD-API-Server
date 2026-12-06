@@ -1,0 +1,76 @@
+<?php
+
+namespace Tests\Unit;
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * `docs/compatibility.md` states which RustDesk client and rustdesk-server versions this server is
+ * built and verified against, in one line every release copies into its CHANGELOG section and
+ * GitHub release notes. This keeps that line honest against the files it summarises, without
+ * network access:
+ *  - the newest client equals the last tagged row of the contract doc's verified-against table;
+ *  - the rustdesk-server version equals the image the full-stack example pins;
+ *  - the newest released CHANGELOG section carries the identical line.
+ */
+class CompatibilityDocTest extends TestCase
+{
+    private const LINE = '/^\*\*Compatibility:\*\* RustDesk client (\d+\.\d+\.\d+) – (\d+\.\d+\.\d+); rustdesk-server (\d+\.\d+\.\d+)$/mu';
+
+    private string $root;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->root = dirname(__DIR__, 2);
+    }
+
+    private function read(string $path): string
+    {
+        $contents = file_get_contents($this->root.'/'.$path);
+        $this->assertIsString($contents, "{$path} is missing");
+
+        return $contents;
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: string, 3: string}
+     */
+    private function statement(): array
+    {
+        $this->assertSame(1, preg_match_all(self::LINE, $this->read('docs/compatibility.md'), $m),
+            'docs/compatibility.md must contain exactly one "**Compatibility:** RustDesk client X – Y; rustdesk-server Z" line');
+
+        return [$m[0][0], $m[1][0], $m[2][0], $m[3][0]];
+    }
+
+    public function test_the_client_range_matches_the_contract_table(): void
+    {
+        [, $oldest, $newest] = $this->statement();
+
+        preg_match_all('/^\| `(\d+\.\d+\.\d+)`/m', $this->read('docs/modernization/02-client-api-contract.md'), $rows);
+        $this->assertNotEmpty($rows[1], 'the contract doc has no "Client versions verified against" rows');
+
+        $this->assertSame($rows[1][0], $oldest, 'the oldest client must be the first row of the contract table');
+        $this->assertSame(end($rows[1]), $newest, 'the newest client must be the last tagged row of the contract table');
+    }
+
+    public function test_the_server_version_matches_the_full_stack_example(): void
+    {
+        [, , , $server] = $this->statement();
+
+        preg_match_all('#image:\s*rustdesk/rustdesk-server:(\d+\.\d+\.\d+)#', $this->read('examples/full-stack.docker-compose.yml'), $m);
+        $this->assertNotEmpty($m[1], 'examples/full-stack.docker-compose.yml pins no rustdesk-server image');
+        $this->assertSame([$server], array_values(array_unique($m[1])));
+    }
+
+    public function test_the_newest_changelog_release_carries_the_line(): void
+    {
+        [$line] = $this->statement();
+        $changelog = $this->read('CHANGELOG.md');
+
+        $this->assertSame(1, preg_match('/^## \[(\d+\.\d+\.\d+)\][^\n]*\n(.*?)(?=^## \[|\z)/ms', $changelog, $m),
+            'CHANGELOG.md has no released section');
+        $this->assertStringContainsString($line, $m[2], "CHANGELOG.md [{$m[1]}] must contain the line from docs/compatibility.md");
+    }
+}

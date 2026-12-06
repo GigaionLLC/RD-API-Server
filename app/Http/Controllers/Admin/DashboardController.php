@@ -7,6 +7,7 @@ use App\Models\AuditConn;
 use App\Models\Device;
 use App\Models\User;
 use App\Services\AdminScopeService;
+use App\Services\DeviceOnlineStatus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,8 @@ class DashboardController extends Controller
 
     public function index(Request $request): View
     {
+        DeviceOnlineStatus::sweep();
+
         $actor = $request->user();
         $deviceCount = $this->scope->scopeDevices(Device::query(), $actor, 'dashboard.view')->count();
         $onlineCount = $this->scope->scopeDevices(Device::query(), $actor, 'dashboard.view')
