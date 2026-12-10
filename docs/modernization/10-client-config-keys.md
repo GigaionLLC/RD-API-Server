@@ -18,7 +18,7 @@ Key lists at `a0c0963c`: `KEYS_DISPLAY_SETTINGS:191`, `KEYS_LOCAL_SETTINGS:223`,
 > numbers as historical anchors.
 
 **Client versions verified against:** `1.4.9` (the original baseline), `1.5.3`
-(`95cca3f6`), master `a0c0963c` and `1.5.4` (`244a2dc3`). Two behaviours changed in between and are load-bearing for
+(`95cca3f6`), master `a0c0963c`, `1.5.4` (`244a2dc3`) and `1.5.5` (`c8fcee54`, no new strategy-settable key). Two behaviours changed in between and are load-bearing for
 any server that pushes a Strategy:
 
 1. **1.5.3+ strips 24 keys from a server push** — see §1b.
@@ -390,10 +390,12 @@ Strategy editor.
 `custom.txt` default/override settings (`src/common.rs:2563` at `a0c0963c`); `Config::set_options`
 writes `CONFIG2.options` and nothing copies it into the builtin layer. So the 1.5.x additions in
 that list — `hide-general-settings` (`keys.rs:119`), `hide-account-password-login`
-(`keys.rs:127`), `quit-button-text` (`keys.rs:128`) — are **inert when pushed by a strategy** and
+(`keys.rs:127`), `quit-button-text` (`keys.rs:128`), and 1.5.5's controller-menu switches `hide-view-camera-menu`,
+`hide-terminal-menu`, `hide-tcp-tunneling-menu` (#17442, read via `mainGetBuildinOption`) — are **inert when pushed by a strategy** and
 are deliberately absent from the editor. The same is true for the new `KEYS_LOCAL_SETTINGS` keys
 read through `LocalConfig` / `mainGetLocalOption`: `keep-awake-during-outgoing-sessions`
-(`keys.rs:184`), `relay-fallback-delay` (`keys.rs:138`), `hide-recording-button` (`keys.rs:65`).
+(`keys.rs:184`), `relay-fallback-delay` (`keys.rs:138`), `hide-recording-button` (`keys.rs:65`), and 1.5.5's
+`allow-close-other-connections-on-remote-desktop-window-close` (#17447, read via `LocalConfig::get_bool_option`).
 
 ---
 

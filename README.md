@@ -13,7 +13,7 @@ command, backed by MariaDB.
 > client's public API, maintained independently.
 
 > ✅ **Stable release: [v1.9.0](https://github.com/GigaionLLC/RD-API-Server/releases/tag/v1.9.0).**
-> **Compatibility:** RustDesk client 1.4.9 – 1.5.4; rustdesk-server 1.1.16 ([details](docs/compatibility.md)).
+> **Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16 ([details](docs/compatibility.md)).
 > **Connect** on any device opens a remote desktop in the browser — screen, sound, mouse, keyboard,
 > clipboard and chat — with no plugin, no download and no client install. Two environment values
 > stand it up on the console's own hostname and certificate, with no reverse-proxy change and no

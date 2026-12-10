@@ -6,7 +6,7 @@ release notes; `tests/Unit/CompatibilityDocTest.php` fails when they disagree wi
 the newest row of the client contract table, or with the rustdesk-server image the full-stack
 example pins.
 
-**Compatibility:** RustDesk client 1.4.9 – 1.5.4; rustdesk-server 1.1.16
+**Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16
 
 ## What the line means
 
@@ -24,11 +24,13 @@ example pins.
 2. Add any new strategy-pushable option to `config/strategy_options.php` and
    [`docs/modernization/10-client-config-keys.md`](modernization/10-client-config-keys.md).
 3. Update the **Compatibility** line above, then copy it into the release's CHANGELOG section and
-   GitHub release notes.
+   GitHub release notes. A docs-only verification that is not released yet puts the line under
+   `## [Unreleased]`; it moves with that section when the next release is cut.
 
 ## Version history
 
 | RD-API-Server | RustDesk client | rustdesk-server |
 |---|---|---|
+| main (unreleased; 1.9.0 is wire-identical) | 1.4.9 – 1.5.5 | 1.1.16 |
 | 1.9.0 | 1.4.9 – 1.5.4 | 1.1.16 |
 | 1.8.0 – 1.8.3 | 1.4.9 – 1.5.3 (and master `a0c0963c`) | 1.1.16 |

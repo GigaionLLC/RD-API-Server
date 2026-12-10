@@ -16,7 +16,8 @@ client (the `rustdesk` Rust repo) actually speaks to its API server. If we want 
 | `1.5.1` | `23e5bb47` | trusted-device V2 (auth options take a separate path); the client warns when its API server is plain HTTP and non-loopback |
 | `1.5.3` | `95cca3f6` | the client strips 24 keys out of a heartbeat `strategy.config_options` push (`BLOCKED_CONFIG_OPTIONS`) |
 | master `a0c0963c` (2026-11-24) | `a0c0963c` | `allow-drm-capture`; the preset address-book password is no longer uploaded by `/api/sysinfo`; the deny-list gains the `preset-*` / `key` / `ice-servers` groups |
-| `1.5.4` (pre-release 2026-12-05) | `244a2dc3` | `api-idle-heartbeat-interval-seconds` stretches the idle heartbeat (§1); new builtin-only `hide-toolbar-*` / `hide-account-password-login` / `quit-button-text` keys (inert via strategy); no endpoint or body change |
+| `1.5.4` (2026-12-05) | `244a2dc3` | `api-idle-heartbeat-interval-seconds` stretches the idle heartbeat (§1); new builtin-only `hide-toolbar-*` / `hide-account-password-login` / `quit-button-text` keys (inert via strategy); no endpoint or body change |
+| `1.5.5` (2026-12-08) | `c8fcee54` | no change to `src/hbbs_http/`, the account/OIDC code or `hbb_common`; new builtin-only `hide-view-camera-menu` / `hide-terminal-menu` / `hide-tcp-tunneling-menu` keys (#17442) and the local viewer key `allow-close-other-connections-on-remote-desktop-window-close` (#17447), all inert via strategy; no endpoint or body change |
 
 Per-endpoint notes for the differences that matter here are in §1 (strategy push), §3 (`apiDomain`),
 §9 (`/api/switch-grant`) and §10. Anything described below without a version note is unchanged from

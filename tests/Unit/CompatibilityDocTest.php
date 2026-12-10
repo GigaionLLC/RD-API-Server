@@ -11,7 +11,8 @@ use PHPUnit\Framework\TestCase;
  * network access:
  *  - the newest client equals the last tagged row of the contract doc's verified-against table;
  *  - the rustdesk-server version equals the image the full-stack example pins;
- *  - the newest released CHANGELOG section carries the identical line.
+ *  - the newest CHANGELOG section carrying a Compatibility line has the identical line: `[Unreleased]`
+ *    when a verification is merged but not released yet, otherwise the newest released section.
  */
 class CompatibilityDocTest extends TestCase
 {
@@ -68,6 +69,13 @@ class CompatibilityDocTest extends TestCase
     {
         [$line] = $this->statement();
         $changelog = $this->read('CHANGELOG.md');
+
+        if (preg_match('/^## \[Unreleased\][^\n]*\n(.*?)(?=^## \[|\z)/ms', $changelog, $u)
+            && preg_match(self::LINE, $u[1])) {
+            $this->assertStringContainsString($line, $u[1], 'CHANGELOG.md [Unreleased] must contain the line from docs/compatibility.md');
+
+            return;
+        }
 
         $this->assertSame(1, preg_match('/^## \[(\d+\.\d+\.\d+)\][^\n]*\n(.*?)(?=^## \[|\z)/ms', $changelog, $m),
             'CHANGELOG.md has no released section');
