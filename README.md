@@ -12,7 +12,7 @@ command, backed by MariaDB.
 > compatibility with its open‑source client. This is a **separate implementation** of the
 > client's public API, maintained independently.
 
-> ✅ **Stable release: [v1.9.1](https://github.com/GigaionLLC/RD-API-Server/releases/tag/v1.9.1).**
+> ✅ **Stable release: [v1.9.0](https://github.com/GigaionLLC/RD-API-Server/releases/tag/v1.9.0).**
 > **Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16 ([details](docs/compatibility.md)).
 > **Connect** on any device opens a remote desktop in the browser — screen, sound, mouse, keyboard,
 > clipboard and chat — with no plugin, no download and no client install. Two environment values
@@ -93,7 +93,7 @@ local `.env` file with your DB password and RustDesk endpoints. `ADMIN_PASS` is 
 and a strong password is generated at first boot and shown once in the container log.
 
 For a deployment that must remain on the current stable release, set
-`RUSTDESK_API_IMAGE=ghcr.io/gigaionllc/rustdesk-api-server:1.9.1`; `latest` moves only with a
+`RUSTDESK_API_IMAGE=ghcr.io/gigaionllc/rustdesk-api-server:1.9.0`; `latest` moves only with a
 verified, annotated stable release tag.
 
 ```env

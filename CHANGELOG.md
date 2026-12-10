@@ -6,13 +6,11 @@ notes.
 
 ## [Unreleased]
 
-## [1.9.1] - 2026-12-10
-
 **Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16
 
-Verified against RustDesk 1.5.5. No code change and nothing to do on upgrade: 1.5.5 changes no
-endpoint, request body or strategy-settable option, so 1.9.0 already works with it. This release
-only records the new verified client version.
+Verified against RustDesk 1.5.5. No code change: 1.5.5 changes no endpoint, request body or
+strategy-settable option, so the released 1.9.0 already works with it. Not tagged on its own; it
+ships with the next release that changes code.
 
 ### Changed
 
