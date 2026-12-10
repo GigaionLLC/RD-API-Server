@@ -3,6 +3,14 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-10 12:00] - Release v1.9.1 (RustDesk 1.5.5 compatibility, docs only)
+**Agent:** dev-ai-brain session (Claude Opus 5.5, ai-dev1)
+**Files Modified:**
+- `docs/compatibility.md`, `docs/modernization/02-client-api-contract.md`, `docs/modernization/10-client-config-keys.md`, `README.md`, `CHANGELOG.md`
+- `config/app.php`, `tests/Feature/SmokeTest.php` (1.9.1)
+**Database/API Changes:** None
+**Summary:** Diffed RustDesk 1.5.4...1.5.5 (18 commits). There was no protocol change, and the four new option keys are builtin or local, so a strategy push has no effect on them. Moved the Compatibility line to 1.4.9 – 1.5.5.
+
 ## [2026-12-06 15:00] - Release v1.9.0 (RustDesk 1.5.4, device offline status, compatibility statement)
 **Agent:** rustdesk-api (Claude Opus 5.5, coordinator, ai-dev1)
 **Files Modified:**

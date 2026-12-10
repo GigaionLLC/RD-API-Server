@@ -6,7 +6,7 @@ release notes; `tests/Unit/CompatibilityDocTest.php` fails when they disagree wi
 the newest row of the client contract table, or with the rustdesk-server image the full-stack
 example pins.
 
-**Compatibility:** RustDesk client 1.4.9 – 1.5.4; rustdesk-server 1.1.16
+**Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16
 
 ## What the line means
 
@@ -30,5 +30,6 @@ example pins.
 
 | RD-API-Server | RustDesk client | rustdesk-server |
 |---|---|---|
+| 1.9.1 | 1.4.9 – 1.5.5 | 1.1.16 |
 | 1.9.0 | 1.4.9 – 1.5.4 | 1.1.16 |
 | 1.8.0 – 1.8.3 | 1.4.9 – 1.5.3 (and master `a0c0963c`) | 1.1.16 |

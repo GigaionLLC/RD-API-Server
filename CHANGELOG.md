@@ -6,6 +6,24 @@ notes.
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-10
+
+**Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16
+
+Verified against RustDesk 1.5.5. No code change and nothing to do on upgrade: 1.5.5 changes no
+endpoint, request body or strategy-settable option, so 1.9.0 already works with it. This release
+only records the new verified client version.
+
+### Changed
+
+- **Compatibility statement and client contract verified against RustDesk 1.5.5** (`c8fcee54`).
+  The 1.5.4 → 1.5.5 diff leaves `src/hbbs_http/`, the account/OIDC code and `hbb_common` untouched.
+  Its new options are not things a strategy can set: the controller-menu switches
+  `hide-view-camera-menu`, `hide-terminal-menu` and `hide-tcp-tunneling-menu` (#17442) are
+  custom-client (builtin) options, and `allow-close-other-connections-on-remote-desktop-window-close`
+  (#17447) is a local viewer preference. Both kinds are ignored when a strategy pushes them, so they
+  are documented in `docs/modernization/10-client-config-keys.md` and left out of the Strategy editor.
+
 ## [1.9.0] - 2026-12-06
 
 **Compatibility:** RustDesk client 1.4.9 – 1.5.4; rustdesk-server 1.1.16
