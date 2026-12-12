@@ -67,9 +67,9 @@ The light palette keeps the same relationships with stronger foreground values f
 | `--rd-primary-hover` | `#e09a67` | `#71351b` | Primary hover state |
 | `--rd-on-primary` | `#11120f` | `#fffaf3` | Text/icons on primary fills |
 | `--rd-success` | `#9cc78a` | `#3f6934` | Online, saved, successful |
-| `--rd-warning` | `#d5a24f` | `#93650b` | Dirty, pending, caution |
-| `--rd-danger` | `#d47b69` | `#a84f42` | Errors, offline, destructive actions |
-| `--rd-info` | `#6fa9a0` | `#39786f` | Informational and technical content |
+| `--rd-warning` | `#d5a24f` | `#835a08` | Dirty, pending, caution |
+| `--rd-danger` | `#d47b69` | `#9d493c` | Errors, offline, destructive actions |
+| `--rd-info` | `#6fa9a0` | `#336d66` | Informational and technical content |
 
 Each accent has a `--rd-*-soft` companion for subtle backgrounds. Compatibility aliases
 `--rd-bg`, `--rd-surface-2`, `--rd-surface-3`, and `--rd-accent` map to the canonical tokens;
@@ -150,6 +150,7 @@ Prefer these primitives before creating anything new.
 | Button | `.rd-btn--primary`, `--ghost`, `--danger`, `--save` | Use semantic intent, not color names |
 | Status | `.rd-badge--online|offline|success|warning|danger|info|muted` | Text and shape must carry meaning with color |
 | Notice | `.rd-callout--info|success|warning|danger` | Contextual guidance within page flow |
+| Section switcher | `.rd-subnav`, `.rd-subnav__link` | Sibling pages of one screen ("Generate" / "Available options"); `aria-current="page"` marks the active one |
 | Code/value | `.rd-code`, `.rd-code-block`, `.rd-mono` | IDs, commands, keys, and generated config |
 | Overlay | Bootstrap `.modal` / `.dropdown-menu` with theme overrides | Keep Bootstrap behavior and RD visual tokens |
 
