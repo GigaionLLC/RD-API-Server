@@ -348,7 +348,7 @@ return [
         'hide-powered-by-me' => ['label' => 'Hide "powered by"', 'tier' => 'builtin', 'value' => 'bool'],
         'main-window-always-on-top' => ['label' => 'Main window always on top', 'tier' => 'builtin', 'value' => 'bool'],
         'file-transfer-max-files' => [
-            'label' => 'Max files per transfer (0 = unlimited)', 'tier' => 'builtin', 'value' => 'number',
+            'label' => 'Max files per transfer request', 'tier' => 'builtin', 'value' => 'number',
             'note' => 'A positive number caps one transfer request; 0 uses the client\'s own safe limit, and leaving the key out applies no explicit limit.',
         ],
         'disable-change-permanent-password' => ['label' => 'Disable changing permanent password', 'tier' => 'builtin', 'value' => 'bool'],
