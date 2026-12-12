@@ -73,7 +73,7 @@ class ClientConfigController extends Controller
         $routeParam = $request->query('route');
 
         $filters = [
-            'q' => trim((string) $request->query('q', '')),
+            'q' => mb_substr(trim(is_string($request->query('q')) ? $request->query('q') : ''), 0, 100),
             'tier' => is_string($tierParam) && in_array($tierParam, $tiers, true) ? $tierParam : '',
             'route' => is_string($routeParam) && array_key_exists($routeParam, self::ROUTE_LABELS) ? $routeParam : '',
             'deny' => $request->boolean('deny'),

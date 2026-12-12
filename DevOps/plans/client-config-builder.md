@@ -3,7 +3,7 @@
 ## 📊 State Dashboard
 | Metric | Value |
 | :--- | :--- |
-| **Status** | `IN PROGRESS — Phase 1` |
+| **Status** | `Phase 1 in review (PR #106) — waiting for Jake's OK to merge` |
 | **Version** | `v1.0.0` (no tag/release without Jake's OK) |
 | **Active Persona** | `Coordinator (Claude Opus) + DeepSeek implementer` |
 | **Last Updated** | 2026-12-12 |
@@ -67,10 +67,13 @@ Steps:
 - `[x]` P1.2 `config/client_options.php` + `ClientOptionCatalog` + `ClientOptionCatalogTest`
   — `629a2b7`: 199 keys (64 settings / 50 local / 29 display / 51 builtin / 5 other), 24 deny-listed;
   suite 826 passed, 5 skipped; pint + phpstan clean. Notes spot-checked against source.
-- `[ ]` P1.3 options page + sub-nav + filters + feature tests + axe check
-- `[ ]` P1.4 Strategy editor: "not applied by strategy" badge for non-`settings` keys
-- `[ ]` P1.5 docs: doc 10 correction, doc 18 links, `docs/compatibility.md` step, CHANGELOG
+- `[x]` P1.3 options page + sub-nav + filters + feature tests + axe check
+  — `9523d32` (+ light-theme AA tokens `4cbef0a`): 12 tests; Playwright full matrix 75 passed / 21 skipped
+- `[x]` P1.4 Strategy editor: "not applied by strategy" help line for non-`settings` keys
+  — `ce6542c`: 35 controls labelled (29 builtin, 5 local, 1 display); test pins the count
+- `[x]` P1.5 docs: doc 10 correction, doc 18 links, `docs/compatibility.md` step, CHANGELOG
   `[Unreleased]` (under the 1.5.5 line), agent changelog
+  — `09f510b` + coordinator commit (doc 10 leftover sentence, CHANGELOG, `q` length cap)
 - `[ ]` P1.6 coordinator review + security note in the PR, CI green, Jake's OK to merge
 
 ### Phase 2 — builder outputs (PR 2)

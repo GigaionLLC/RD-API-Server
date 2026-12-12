@@ -383,8 +383,9 @@ via `get_builtin_option` (the hard/preset layer), e.g. `hide-security-settings`,
 `default-connect-password`, `register-device`, `allow-hostname-as-id`, `hide-powered-by-me`,
 `main-window-always-on-top`, `enable-perm-change-in-accept-window`,
 `allow-command-line-settings-when-settings-disabled`. These configure the *client build*, not
-a per-device strategy, and are surfaced via the Custom Client Generator rather than the
-Strategy editor.
+a per-device strategy: only a signed custom client applies them. The Strategy editor still offers
+several of them, labelled as having no effect via strategy (see
+[18-client-option-apply-routes.md §4](18-client-option-apply-routes.md)).
 
 **Why that matters for 1.5.x keys.** `BUILTIN_SETTINGS` is filled *only* from a custom client's
 `custom.txt` default/override settings (`src/common.rs:2563` at `a0c0963c`); `Config::set_options`
