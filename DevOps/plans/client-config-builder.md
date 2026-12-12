@@ -62,8 +62,11 @@ Design decisions (coordinator, 2026-12-12):
   Strategy editor.
 
 Steps:
-- `[ ]` P1.1 snapshot generator + fixture (must match the coordinator's reference byte for byte)
-- `[ ]` P1.2 `config/client_options.php` + `ClientOptionCatalog` + `ClientOptionCatalogTest`
+- `[x]` P1.1 snapshot generator + fixture (must match the coordinator's reference byte for byte)
+  — `3335f83`: byte-identical to the reference (DeepSeek A, reviewed by coordinator 2026-12-12)
+- `[x]` P1.2 `config/client_options.php` + `ClientOptionCatalog` + `ClientOptionCatalogTest`
+  — `629a2b7`: 199 keys (64 settings / 50 local / 29 display / 51 builtin / 5 other), 24 deny-listed;
+  suite 826 passed, 5 skipped; pint + phpstan clean. Notes spot-checked against source.
 - `[ ]` P1.3 options page + sub-nav + filters + feature tests + axe check
 - `[ ]` P1.4 Strategy editor: "not applied by strategy" badge for non-`settings` keys
 - `[ ]` P1.5 docs: doc 10 correction, doc 18 links, `docs/compatibility.md` step, CHANGELOG
