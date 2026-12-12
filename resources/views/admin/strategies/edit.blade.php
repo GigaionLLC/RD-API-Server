@@ -3,6 +3,7 @@
 
 @php
     use App\Models\StrategyAssignment;
+    use App\Support\ClientOptionCatalog;
 
     $current = $strategy->options ?? [];
     $customOptions = $customOptions ?? [];
@@ -13,6 +14,22 @@
         StrategyAssignment::TARGET_USER => 'User',
         StrategyAssignment::TARGET_DEVICE_GROUP => 'Device Group',
     ];
+
+    // Controls a strategy push cannot reach on a 1.5.x client (docs/modernization/
+    // 18-client-option-apply-routes.md §4). The catalog knows which client key list each key lives
+    // in, so the editor labels exactly those controls instead of duplicating the rule; deny-listed
+    // keys are left to the `strategy_ignored_since` line, which already says what happens to them.
+    $strategyInertNotes = [];
+    foreach (ClientOptionCatalog::all() as $catalogKey => $catalogOption) {
+        if (in_array(ClientOptionCatalog::ROUTE_STRATEGY, ClientOptionCatalog::routes($catalogKey), true)) {
+            continue;
+        }
+        $strategyInertNotes[$catalogKey] = match ($catalogOption['tier'] ?? null) {
+            'builtin' => 'RustDesk 1.5 reads this only from a custom-built client, so pushing it in a strategy has no effect.',
+            'local', 'display' => "RustDesk 1.5 keeps this in each user's own settings file, so pushing it in a strategy has no effect. See Client Config → Available options.",
+            default => null,
+        };
+    }
 @endphp
 
 @section('content')
@@ -147,6 +164,8 @@
                                                                 </label>
                                                                 @if (! empty($opt['strategy_ignored_since']))
                                                                     <p class="rd-strategy-section__help">RustDesk {{ $opt['strategy_ignored_since'] }}+ ignores this when pushed by a server; set it at install time with <code>--option</code> or the config string.</p>
+                                                                @elseif (! empty($strategyInertNotes[$opt['key'] ?? '']))
+                                                                    <p class="rd-strategy-section__help">{{ $strategyInertNotes[$opt['key']] }}</p>
                                                                 @endif
                                                                 @if (! empty($opt['note']))
                                                                     <p class="rd-strategy-section__help">{{ $opt['note'] }}</p>
