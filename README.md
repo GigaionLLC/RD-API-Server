@@ -54,7 +54,8 @@ command, backed by MariaDB.
 - **Shared address books** — RustDesk‑client‑style manager (peer cards, tags, add/edit dialogs) for **any** user's book,
   with **shared / team books** (collaborators at read · read‑write · full‑control)
 - **Webhooks / notifications** — push alerts and connection / device events to **Slack**, **Telegram**,
-  or a generic **HMAC‑signed** JSON endpoint, with per‑hook test + delivery status
+  **Discord**, **ntfy**, or a generic **HMAC‑signed** JSON endpoint. The format is detected from the URL
+  host (and can be overridden), with per‑hook test + delivery status
 - **Install & connect** — produce a server‑config string, mobile **QR**, per‑OS `--config`
   command, and renamed‑installer filename to roll out pre‑configured clients
 - **API Keys** — scoped keys for the **admin REST API** (`/api/v1`)

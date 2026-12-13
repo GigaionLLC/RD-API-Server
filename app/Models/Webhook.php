@@ -32,6 +32,16 @@ class Webhook extends Model
 
     public const TYPE_TELEGRAM = 'telegram';
 
+    public const TYPE_DISCORD = 'discord';
+
+    public const TYPE_NTFY = 'ntfy';
+
+    /**
+     * A form-only choice: resolve the concrete type from the destination host before saving.
+     * Never persisted — `type` always holds a real delivery format.
+     */
+    public const TYPE_AUTO = 'auto';
+
     /**
      * Delivery types, with human labels for the admin UI.
      *
@@ -41,6 +51,24 @@ class Webhook extends Model
         self::TYPE_GENERIC => 'Generic JSON (POST)',
         self::TYPE_SLACK => 'Slack incoming webhook',
         self::TYPE_TELEGRAM => 'Telegram bot',
+        self::TYPE_DISCORD => 'Discord webhook',
+        self::TYPE_NTFY => 'ntfy topic',
+    ];
+
+    /**
+     * The type choices offered when creating a webhook: auto-detection first because it is
+     * what almost everyone wants, then the explicit formats for a self-hosted or unusual
+     * destination.
+     *
+     * @var array<string, string>
+     */
+    public const TYPE_CHOICES = [
+        self::TYPE_AUTO => 'Detect from URL',
+        self::TYPE_GENERIC => 'Generic JSON (POST)',
+        self::TYPE_SLACK => 'Slack incoming webhook',
+        self::TYPE_TELEGRAM => 'Telegram bot',
+        self::TYPE_DISCORD => 'Discord webhook',
+        self::TYPE_NTFY => 'ntfy topic',
     ];
 
     /**
@@ -82,6 +110,51 @@ class Webhook extends Model
     public function subscribesTo(string $event): bool
     {
         return in_array($event, $this->events ?? [], true);
+    }
+
+    /**
+     * Guess the delivery format from the destination URL, because the host is the only thing
+     * an operator has to know: pasting a Discord or ntfy URL should not require picking a
+     * format from a list first. Anything unrecognised stays generic, which accepts any HTTP
+     * endpoint, so a miss degrades to "you get the JSON envelope" rather than "delivery fails".
+     *
+     * Only the host is used (plus the path Slack and Telegram need to discriminate), never the
+     * query, so a signed URL cannot masquerade as another provider.
+     */
+    public static function detectType(string $url): string
+    {
+        $parts = parse_url(trim($url));
+
+        if (! is_array($parts) || ! isset($parts['host'])) {
+            return self::TYPE_GENERIC;
+        }
+
+        $host = strtolower(rtrim((string) $parts['host'], '.'));
+        $path = strtolower((string) ($parts['path'] ?? ''));
+
+        if ($host === 'discord.com'
+            || $host === 'discordapp.com'
+            || str_ends_with($host, '.discord.com')
+            || str_ends_with($host, '.discordapp.com')) {
+            return self::TYPE_DISCORD;
+        }
+
+        // ntfy is self-hostable, so the product name appears as a host label rather than a
+        // fixed domain: ntfy.sh, ntfy.example.com, push.ntfy.internal.
+        if (in_array('ntfy', explode('.', $host), true)) {
+            return self::TYPE_NTFY;
+        }
+
+        if (($host === 'hooks.slack.com' || str_ends_with($host, '.slack.com'))
+            && str_starts_with($path, '/services/')) {
+            return self::TYPE_SLACK;
+        }
+
+        if ($host === 'api.telegram.org' && str_starts_with($path, '/bot')) {
+            return self::TYPE_TELEGRAM;
+        }
+
+        return self::TYPE_GENERIC;
     }
 
     /**

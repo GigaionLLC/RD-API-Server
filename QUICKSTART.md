@@ -396,8 +396,12 @@ skipped entirely, so a local administrator is always the way back in if your pro
 mappings screen lists recent sign-in reconciliations and the reason each one did or did not change
 anything.
 
-**Webhooks** (Slack / Telegram / generic) are configured in the console under **Webhooks** — no
-env needed. Failed deliveries retry automatically if the scheduler cron is running; add it to
+**Webhooks** (Slack / Telegram / Discord / ntfy / generic) are configured in the console under
+**Webhooks** — no env needed. Leave the type on **Detect from URL** and paste the destination, or
+pick a format explicitly for a self-hosted or compatible endpoint (say, a private ntfy server):
+`https://ntfy.example.com/ops` is recognised by the `ntfy` host label, a Discord channel webhook by
+its `discord.com` host, and an unrelated endpoint stays generic unless you say otherwise.
+Failed deliveries retry automatically if the scheduler cron is running; add it to
 keep retries flowing:
 
 ```bash

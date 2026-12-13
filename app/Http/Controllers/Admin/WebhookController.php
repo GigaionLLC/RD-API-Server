@@ -25,6 +25,7 @@ class WebhookController extends Controller
         return view('admin.webhooks.index', [
             'webhooks' => $webhooks,
             'typeList' => Webhook::TYPES,
+            'typeChoices' => Webhook::TYPE_CHOICES,
             'eventList' => Webhook::EVENTS,
         ]);
     }
@@ -134,13 +135,22 @@ class WebhookController extends Controller
      */
     private function validateWebhook(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'type' => ['required', Rule::in(array_keys(Webhook::TYPES))],
+            'type' => ['required', Rule::in(array_keys(Webhook::TYPE_CHOICES))],
             'url' => ['required', 'url:http,https', 'max:2048'],
             'secret' => ['nullable', 'string', 'max:255'],
             'events' => ['required', 'array', 'min:1'],
             'events.*' => [Rule::in(array_keys(Webhook::EVENTS))],
         ]);
+
+        // "Detect from URL" is a form choice, never a stored format: resolve it here so every
+        // delivery path still switches on a concrete type. Explicit choices win, which is what
+        // makes a self-hosted Discord-compatible or ntfy-compatible endpoint possible.
+        if ($data['type'] === Webhook::TYPE_AUTO) {
+            $data['type'] = Webhook::detectType((string) $data['url']);
+        }
+
+        return $data;
     }
 }
