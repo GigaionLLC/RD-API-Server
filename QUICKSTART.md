@@ -286,6 +286,19 @@ up the database, storage, and application key first, then follow the
 **[manual SQLite-to-MariaDB migration boundary](docs/sqlite-to-mariadb.md)**. Otherwise, remain
 on the last compatible release.
 
+### Back up the application key with the database
+
+OAuth/OIDC provider client secrets, webhook signing secrets, authenticator seeds, address-book
+peer passwords and pending OIDC sign-in results are encrypted in the database with the
+application key (`APP_KEY`, or the generated `storage/app/.appkey`). The key and the database are
+one backup unit: a database restored without its key loses those secrets, and they must be
+re-entered. Upgrading to 1.10.0-beta.6 encrypts existing OAuth client secrets and webhook
+secrets in place (the migration is idempotent and reversible while the same key is present), so
+back up both before upgrading.
+
+The same upgrade changes the audit retention default from "keep forever" to 180 days. To keep
+the old behaviour, set `RUSTDESK_AUDIT_RETENTION_DAYS=0` before the first scheduler run.
+
 ## 5. Optional settings
 
 ```env
@@ -300,9 +313,21 @@ RUSTDESK_METRICS_TOKEN=
 RUSTDESK_REQUIRE_DEPLOYMENT=true
 RUSTDESK_AUTO_REGISTER=false
 
-# Delete audit logs + alarms older than N days (0 = keep forever). Pruned daily by the scheduler.
-RUSTDESK_AUDIT_RETENTION_DAYS=0
+# Retention in days (0 = keep forever), pruned daily by the scheduler (`audit:prune`).
+# Audit = connection / file / sign-in logs, alarms, SSO role-sync log. A connection whose
+# session is still open is never deleted.
+RUSTDESK_AUDIT_RETENTION_DAYS=180
+RUSTDESK_CONSOLE_AUDIT_RETENTION_DAYS=365
+RUSTDESK_MAIL_LOG_RETENTION_DAYS=90
+
+# Days after expiry before dead records are deleted (`rd:prune-expired`, daily): expired or
+# revoked client tokens, used/expired verification codes, expired share links, expired deploy
+# tokens that were never used (used ones wait for the audit window), stale OIDC sign-in states.
+RUSTDESK_EXPIRED_RECORD_GRACE_DAYS=7
 ```
+
+Both prune commands need the scheduler cron (`* * * * * php artisan schedule:run`); they can
+also be run by hand: `php artisan audit:prune [--days=N]`, `php artisan rd:prune-expired [--grace=N]`.
 
 These are the secure defaults. Existing approved devices continue reporting normally, while an
 unknown stock client receives `{}` from heartbeat and `ID_NOT_FOUND` from sysinfo until it is

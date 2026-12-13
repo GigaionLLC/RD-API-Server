@@ -3,6 +3,17 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-13 20:10] - Sign-in attempt log, integration secrets at rest, retention (beta.6 lane sec1)
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `app/Services/LoginAttemptRecorder.php` (new), `app/Models/LoginLog.php`, `app/Http/Controllers/Admin/{Auth,TwoFactor,Audit}Controller.php`, `app/Http/Controllers/Api/LoginController.php`, `resources/views/admin/audit/logins.blade.php`, `database/migrations/2026_12_13_210001_add_attempt_details_to_login_logs_table.php`
+- `app/Models/{OauthProvider,Webhook}.php`, `app/Http/Controllers/Admin/WebhookController.php`, `database/migrations/2026_12_13_210002_encrypt_oauth_and_webhook_secrets.php`
+- `app/Console/Commands/PruneAudit.php`, `app/Console/Commands/PruneExpiredRecords.php` (new), `routes/console.php`, `config/rustdesk.php`
+- Tests: `tests/Feature/{LoginAttemptLog,IntegrationSecretEncryption,IntegrationSecretMigration,PruneExpiredRecords}Test.php` (new), `tests/Feature/AuditPruneTest.php`
+- Docs: `.env.example`, `QUICKSTART.md` (§4 key backup + retention default change, §5 retention settings), `Wiki/core/15-security.md`
+**Database/API Changes:** `login_logs` gains `status`, `method`, `username`, `failure_reason`, `user_agent` (+ indexes). `oauth_providers.client_secret` and `webhooks.secret` become TEXT holding APP_KEY ciphertext (existing rows encrypted in place). `RUSTDESK_AUDIT_RETENTION_DAYS` default 0 -> 180; new `RUSTDESK_CONSOLE_AUDIT_RETENTION_DAYS` (365), `RUSTDESK_MAIL_LOG_RETENTION_DAYS` (90), `RUSTDESK_EXPIRED_RECORD_GRACE_DAYS` (7); new scheduled `rd:prune-expired`. Webhook update: blank secret now keeps the stored value (`clear_secret=1` removes it). No client-API wire change.
+**Summary:** Every console and client sign-in attempt is now recorded with result, method and reason; OAuth client secrets and webhook secrets are encrypted at rest; and audit, console-audit, mail-log and dead-credential data now expire on finite, configurable windows without ever deleting an open session's audit row.
+
 ## [2026-12-13 11:46] - Setup guide: a guided order for configuring a new server
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**
