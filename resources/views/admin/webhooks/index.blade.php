@@ -46,7 +46,7 @@
                     <div class="rd-field rd-form-grid__full">
                         <label class="rd-label" for="secret">Secret <span class="rd-muted">(optional)</span></label>
                         <input class="rd-input" id="secret" name="secret" placeholder="HMAC signing secret — or, for Telegram, the chat id">
-                        <span class="rd-help">Generic: signs the body as <code>X-RustDesk-Signature: sha256=…</code>. Telegram: the target chat id. Slack: leave blank.</span>
+                        <span class="rd-help">Generic: signs <code>timestamp.body</code> as <code>X-RD-Signature</code> with <code>X-RD-Timestamp</code>. Telegram: the target chat id. Slack: leave blank.</span>
                     </div>
                     <div class="rd-field rd-form-grid__full">
                         <label class="rd-label">Events</label>
@@ -80,7 +80,7 @@
                 <ul class="rd-help rd-stack rd-stack--sm">
                     <li><strong>Slack</strong> — paste an incoming-webhook URL; a one-line message is posted.</li>
                     <li><strong>Telegram</strong> — URL <code>https://api.telegram.org/bot&lt;token&gt;/sendMessage</code>, secret = chat id.</li>
-                    <li><strong>Generic</strong> — receives <code>{ event, summary, timestamp, data }</code>; set a secret to verify the <code>X-RustDesk-Signature</code> HMAC.</li>
+                    <li><strong>Generic</strong> — receives <code>{ event, summary, timestamp, data }</code>; set a secret to verify the <code>X-RD-Signature</code> HMAC and reject a <code>X-RD-Timestamp</code> older than 5 minutes (<code>X-RustDesk-Signature</code> is deprecated; see <code>docs/webhooks.md</code>).</li>
                 </ul>
                 <p class="rd-help">Use <strong>Test</strong> on any row to send a sample payload and confirm the endpoint responds.</p>
             </div>
