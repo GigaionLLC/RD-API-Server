@@ -1,0 +1,29 @@
+# RustDesk: set options in @@FILE_NAME@@ for the user who runs this.
+# Quit RustDesk first (every window and the tray icon), run this as that user (not root), then start RustDesk again.
+set -eu
+f=@@FILE_EXPR@@
+remove=@@REMOVE_KEYS@@
+mkdir -p "$(dirname "$f")"
+if [ -f "$f" ]; then cp -p "$f" "$f.bak-$(date +%Y%m%d%H%M%S)"; else : > "$f"; fi
+new=$(mktemp)
+cat > "$new" <<'RUSTDESK_OPTIONS'
+@@ADD_LINES@@
+RUSTDESK_OPTIONS
+awk -v remove="$remove" -v newfile="$new" '
+function keyof(s) { sub(/^[ \t]*/, "", s); sub(/[ \t]*=.*$/, "", s); gsub(/"/, "", s); return s }
+BEGIN {
+  n = split(remove, r, " "); for (i = 1; i <= n; i++) drop[r[i]] = 1
+  while ((getline line < newfile) > 0) { if (line == "") continue; drop[keyof(line)] = 1; add[++m] = line }
+}
+/^[ \t]*\[/ {
+  if (insec && !done) { for (i = 1; i <= m; i++) print add[i]; done = 1 }
+  insec = ($0 ~ /^[ \t]*\[options\][ \t]*$/); print; next
+}
+insec && /=/ && (keyof($0) in drop) { next }
+{ print }
+END { if (!done) { if (!insec) { print ""; print "[options]" } for (i = 1; i <= m; i++) print add[i] } }
+' "$f" > "$f.tmp"
+mv "$f.tmp" "$f"
+chmod 600 "$f"
+rm -f "$new"
+echo "Updated $f - start RustDesk again."
