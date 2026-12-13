@@ -6,6 +6,24 @@ notes.
 
 ## [Unreleased]
 
+## [1.10.0-beta.4] - 2026-12-13
+
+Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.4`
+(also `next`); `latest` stays on 1.9.0.
+
+**Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16
+
+### Added
+
+- **Setup guide.** A new **Setup guide** page (sidebar, under Dashboard) walks a new administrator
+  through configuring the server in order: connection details, two-factor sign-in, getting clients
+  connected, a default device group, a default strategy, then optional strategy assignments, users and
+  groups, single sign-on, shared address books and per-device settings. Each step says why it matters,
+  shows whether it is already done (read live from the current configuration) and links to the page
+  where it is done; those pages offer a "Back to setup guide" link. While a required step is open the
+  dashboard shows a "Finish setting up" card. The guide is read-only and only lists steps the signed-in
+  administrator may open.
+
 ## [1.10.0-beta.3] - 2026-12-13
 
 Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.3`
@@ -978,7 +996,8 @@ First stable release of the independent RD-API-Server application.
 See the [complete v1.0.0 release notes](docs/releases/v1.0.0.md) for installation, upgrade,
 security, and verification details.
 
-[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.3...HEAD
+[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.4...HEAD
+[1.10.0-beta.4]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.3...v1.10.0-beta.4
 [1.10.0-beta.3]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.2...v1.10.0-beta.3
 [1.10.0-beta.2]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.1...v1.10.0-beta.2
 [1.10.0-beta.1]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.9.0...v1.10.0-beta.1
