@@ -121,6 +121,13 @@ matches; `/api/sysinfo_ver` lets it confirm the server still has the same versio
 
 **`/api/sysinfo_ver`** returns an opaque version string used to short‑circuit uploads.
 
+The client stores it in `config::Status` next to a hash of its own sysinfo body and compares the
+two responses with `==` (`sync.rs:202-220`); it never parses the value, so its shape is ours. This
+server answers `<app version>-<instance nonce>`, and the nonce rotates when the boot marker on the
+storage volume no longer matches the marker stored with it — i.e. on a container restart and after
+a database restore — so a fleet whose server lost or reverted its rows uploads its sysinfo again
+instead of staying silent. `php artisan rustdesk:instance:rotate` forces it (App\Services\InstanceIdentity).
+
 The server stores core fields and applies recognized preset keys only after the request's
 `id`/`uuid` pair matches an approved device. **Since v1.7.0 presets are an enrollment-time
 action:** they are honoured only on the device's first accepted sysinfo upload

@@ -10,6 +10,7 @@ use App\Models\DeviceGroup;
 use App\Models\Strategy;
 use App\Services\DeviceAutoRegistrationGuard;
 use App\Services\DeviceOnlineStatus;
+use App\Services\InstanceIdentity;
 use App\Services\StrategyService;
 use App\Services\WebhookService;
 use Illuminate\Http\JsonResponse;
@@ -171,10 +172,14 @@ class SystemController extends Controller
 
     /**
      * POST /api/sysinfo_ver — opaque version string the client uses to skip re-uploads.
+     *
+     * The client compares it with `==` and never parses it, so the server version alone is not
+     * enough: after a restart or a restored database the fleet's cached copy is stale and every
+     * device has to upload again. See App\Services\InstanceIdentity for how the nonce rotates.
      */
-    public function sysinfoVer(): Response
+    public function sysinfoVer(InstanceIdentity $instance): Response
     {
-        return response((string) config('app.version'))->header('Content-Type', 'text/plain');
+        return response($instance->sysinfoVersion())->header('Content-Type', 'text/plain');
     }
 
     /**
