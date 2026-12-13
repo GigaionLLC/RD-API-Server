@@ -295,6 +295,8 @@ return [
         ],
         'ice-servers' => [
             'label' => 'ICE servers (JSON)', 'tier' => 'settings', 'value' => 'text', 'deny_listed_since' => '1.5.3',
+            // TURN entries carry a username and credential.
+            'sensitive' => true,
             'min_client' => '1.4.5',
             'default' => '', 'default_note' => 'Empty means the built-in STUN servers only.',
             'source' => 'libs/hbb_common/src/webrtc.rs:510', 'example' => 'stun:stun.example.com:3478',

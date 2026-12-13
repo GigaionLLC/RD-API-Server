@@ -10,7 +10,7 @@ use InvalidArgumentException;
  * Generates a RustDesk client "server config" so admins can pre-configure clients without
  * hand-editing each one. The same encoding is accepted by every client import path:
  *   - desktop "Import Server Config" (paste) and `rustdesk --config <string>`,
- *   - the renamed Windows installer (`rustdesk-host=…,key=….exe`),
+ *   - the renamed Windows installer (`rustdesk-licensed-<payload>.exe`),
  *   - the mobile QR scanner (payload prefixed `config=`).
  *
  * Encoding (mirrors the client's ServerConfig.encode / custom_server.rs):
@@ -23,6 +23,15 @@ class ClientConfigService
     public const UNLOCK_PIN_MIN_LENGTH = 4;
 
     public const UNLOCK_PIN_MAX_LENGTH = 128;
+
+    /**
+     * The prefix a renamed installer carries before its encoded config (`custom_server.rs:94-98`
+     * rewrites it back to the `--` separator the parser splits on).
+     */
+    public const INSTALLER_PREFIX = 'rustdesk-licensed-';
+
+    /** The longest file name ext4 and NTFS both accept, in bytes/chars (the name is ASCII). */
+    public const FILENAME_MAX_LENGTH = 255;
 
     /**
      * Strategy option keys that redirect a client to other infrastructure (rendezvous, relay,
@@ -110,16 +119,12 @@ class ClientConfigService
      */
     public function configString(string $host, string $relay, string $api, string $key): string
     {
-        $json = json_encode([
+        return $this->encodeConfig([
             'host' => trim($host),
             'relay' => trim($relay),
             'api' => trim($api),
             'key' => trim($key),
-        ], JSON_UNESCAPED_SLASHES);
-
-        $b64 = rtrim(strtr(base64_encode((string) $json), '+/', '-_'), '=');
-
-        return strrev($b64);
+        ]);
     }
 
     /**
@@ -131,64 +136,125 @@ class ClientConfigService
     }
 
     /**
-     * The Windows renamed-installer filename (the client parses host=,key=,relay= from it).
+     * The Windows renamed-installer filename: `rustdesk-licensed-<payload>.exe`, where the
+     * payload is the same reversed url-safe-base64 JSON the config string uses.
      *
-     * The API server is deliberately NOT emitted, even when one is configured. The client only
-     * accepts an `api=` value that carries a scheme (`http://…` / `https://…` — see the client's
-     * `setServerConfig`), and `:` plus `/` are invalid in a Windows file name, so the value can
-     * never be part of a renamed installer. Omitting it is also what the client expects: with no
-     * explicit API server it derives `http://<ID server>:21114` itself (`get_api_server_` in
-     * `src/common.rs`). Deployments whose API is only reachable on https/443 therefore need the
-     * config string or `--config` form instead. See installerFilenameProblems().
+     * The client has two filename formats (`custom_server.rs::get_custom_server_from_string` at
+     * every tag 1.4.9-1.5.5):
+     *   1. `host=...,key=...,api=...,relay=...` — comma-separated parts, values taken verbatim;
+     *   2. `-licensed-<reversed base64url json>` — the encoded config string, split on `--`.
+     * Format 1 cannot carry anything Windows forbids in a file name: a base64 key may contain
+     * `/`, and an API URL always contains `:` and `/`. It cannot be worked around either — the
+     * client uses `lic.api` verbatim and adds no scheme (`get_api_server_`, `common.rs:1296`), so
+     * a bare `api=host:21114` would only produce a URL the HTTP client rejects. Format 2 is pure
+     * `[A-Za-z0-9_-]`, so it carries host, relay, API server and key unchanged on 1.4.9+.
      *
-     * The trailing comma is the terminator the client's parser documents: Windows appends
-     * " (1)", " (2)", … to a duplicate download, which would otherwise corrupt the last value.
+     * Format 2 has one trap: before splitting on `--`, the client rewrites `-licensed-` to `--`
+     * (`custom_server.rs:94-98`), so a payload that contains `--`, starts with `-`, or ends in
+     * `exe` (Windows' duplicate-download handling strips a trailing `.exe.exe`) would be cut in
+     * the wrong place and silently ignored. installerPayload() shifts the base64 alignment with
+     * JSON's own leading whitespace until the payload is clean.
+     *
+     * @throws InvalidArgumentException when no clean payload could be built (unreachable in
+     *                                  practice; see installerPayload())
      */
     public function installerFilename(string $host, string $relay, string $api, string $key): string
     {
-        $parts = ['host='.trim($host)];
-        if (trim($key) !== '') {
-            $parts[] = 'key='.trim($key);
-        }
-        if (trim($relay) !== '') {
-            $parts[] = 'relay='.trim($relay);
-        }
-
-        return 'rustdesk-'.implode(',', $parts).',.exe';
+        return self::INSTALLER_PREFIX.$this->installerPayload($host, $relay, $api, $key).'.exe';
     }
 
     /**
      * Reasons the renamed installer cannot carry this configuration, keyed by field. An empty
      * array means the generated filename is usable.
      *
-     * A renamed installer is a *file name*, so every value it carries has to survive Win32 name
-     * rules. A base64 server key may contain `/` (illegal) and an API URL always contains `:` and
-     * `/`, which is why neither can be smuggled in silently: stripping characters would corrupt
-     * the key and silently disable server authentication.
+     * The encoded format has no forbidden characters at all, so only two things can stop it: no
+     * ID server (the client needs `host` to connect to anything) and a name longer than a
+     * filesystem accepts.
      *
      * @return array<string, string>
      */
-    public function installerFilenameProblems(string $host, string $relay, string $key): array
+    public function installerFilenameProblems(string $host, string $relay, string $api, string $key): array
     {
-        $problems = [];
-        $labels = ['host' => 'ID/rendezvous server', 'key' => 'Public key', 'relay' => 'Relay server'];
-
         if (trim($host) === '') {
-            $problems['host'] = 'An ID/rendezvous server host is required for a renamed installer.';
+            return ['host' => 'An ID/rendezvous server host is required for a renamed installer.'];
         }
 
-        foreach (['host' => $host, 'key' => $key, 'relay' => $relay] as $field => $value) {
-            $value = trim($value);
-            if ($value === '') {
-                continue; // An empty optional value is simply omitted; the host is checked above.
-            }
-            if (preg_match('/[<>:"\/\\\\|?*\x00-\x1F]/', $value) === 1) {
-                $problems[$field] = $labels[$field].' contains a character Windows forbids in a file name '
-                    .'(< > : " / \ | ? * and control characters), so it cannot be part of a renamed installer.';
+        try {
+            $name = $this->installerFilename($host, $relay, $api, $key);
+        } catch (InvalidArgumentException $exception) {
+            return ['name' => $exception->getMessage()];
+        }
+
+        if (strlen($name) > self::FILENAME_MAX_LENGTH) {
+            return ['name' => 'The encoded file name would be '.strlen($name).' characters, but a file name may '
+                .'hold at most '.self::FILENAME_MAX_LENGTH.'. Shorten the API server or relay value, or use the '
+                .'config string instead.'];
+        }
+
+        return [];
+    }
+
+    /**
+     * The encoded config as the client's filename parser reads it: everything after the prefix
+     * and before `.exe`.
+     *
+     * @throws InvalidArgumentException
+     */
+    private function installerPayload(string $host, string $relay, string $api, string $key): string
+    {
+        // An empty optional value is left out entirely: CustomServer defaults every field, and
+        // the client only overrides the ones that are non-empty.
+        $config = ['host' => trim($host)];
+        foreach (['relay' => $relay, 'api' => $api, 'key' => $key] as $field => $value) {
+            if (trim($value) !== '') {
+                $config[$field] = trim($value);
             }
         }
 
-        return $problems;
+        $json = (string) json_encode($config, JSON_UNESCAPED_SLASHES);
+
+        // Each extra leading space is JSON whitespace the client's serde parser skips, and it
+        // shifts the 3-byte grouping base64 works on, so every attempt is a different string. A
+        // real configuration's payload is ~200 characters, which has a ~4% chance of containing
+        // `--`; 64 independent attempts leave that at about 10^-88.
+        for ($padding = 0; $padding <= 64; $padding++) {
+            $payload = $this->encodeConfigJson(str_repeat(' ', $padding).$json);
+            if ($this->isParseableInstallerPayload($payload)) {
+                return $payload;
+            }
+        }
+
+        throw new InvalidArgumentException('The encoded installer name could not be built without a character '
+            .'sequence the client misparses. Use the config string or the --config command instead.');
+    }
+
+    /**
+     * Whether the client's `-licensed-` branch hands this payload to the base64 decoder unchanged.
+     */
+    private function isParseableInstallerPayload(string $payload): bool
+    {
+        return $payload !== ''
+            && ! str_starts_with($payload, '-')
+            && ! str_contains($payload, '--')
+            && ! str_ends_with(strtolower($payload), 'exe');
+    }
+
+    /**
+     * @param  array<string, string>  $config
+     */
+    private function encodeConfig(array $config): string
+    {
+        return $this->encodeConfigJson((string) json_encode($config, JSON_UNESCAPED_SLASHES));
+    }
+
+    /**
+     * reverse( url-safe-base64-no-pad( json ) ), exactly what the client reverses back.
+     */
+    private function encodeConfigJson(string $json): string
+    {
+        $b64 = rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
+
+        return strrev($b64);
     }
 
     /**

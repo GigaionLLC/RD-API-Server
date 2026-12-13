@@ -52,7 +52,9 @@ class DefaultStrategyAndBulkAllTest extends TestCase
 
         $res = $this->postJson('/api/heartbeat', ['id' => 'new-dev', 'uuid' => 'uuid-1', 'modified_at' => 0]);
         $res->assertOk();
-        $this->assertSame(7, $res->json('modified_at'));
+        // `modified_at` on the wire is the push version of the pushed content, not the strategy's
+        // save time (StrategyService::pushVersion).
+        $this->assertSame(StrategyService::pushVersion(['enable-audio' => 'N'], []), $res->json('modified_at'));
         $this->assertSame('N', $res->json('strategy.config_options.enable-audio'));
     }
 

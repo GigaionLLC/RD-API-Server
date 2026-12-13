@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Services\StrategyService;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 const EXPECTED_DATABASE = 'rustdesk_api_performance';
@@ -34,13 +36,23 @@ $deviceCount = boundedInteger('PERF_DEVICE_COUNT', 30, 1, 50000);
 $modifiedAt = boundedInteger('PERF_STRATEGY_MODIFIED_AT', 1700000000, 1, 2147483647);
 $now = now();
 
-DB::transaction(function () use ($deviceCount, $modifiedAt, $now): void {
+// heartbeat.js hard-codes the push version of this fixture (`strategyPushVersion`).
+$fixtureOptions = ['allow-only-conn-window-open' => 'Y'];
+$fixtureExtra = ['source' => 'performance-harness'];
+$pushVersion = StrategyService::pushVersion($fixtureOptions, $fixtureExtra);
+if ($pushVersion !== 4380279061889336) {
+    fwrite(STDERR, "The fixture's push version is {$pushVersion}; update strategyPushVersion in heartbeat.js.\n");
+    exit(1);
+}
+
+DB::transaction(function () use ($deviceCount, $modifiedAt, $now, $fixtureOptions, $fixtureExtra): void {
     $strategyId = DB::table('strategies')->insertGetId([
         'name' => 'Performance heartbeat strategy',
         'enabled' => true,
         'is_default' => false,
-        'options' => json_encode(['allow-only-conn-window-open' => 'Y'], JSON_THROW_ON_ERROR),
-        'extra' => json_encode(['source' => 'performance-harness'], JSON_THROW_ON_ERROR),
+        // Strategy::options is encrypted at rest (`encrypted:array`).
+        'options' => Crypt::encryptString(json_encode($fixtureOptions, JSON_THROW_ON_ERROR)),
+        'extra' => json_encode($fixtureExtra, JSON_THROW_ON_ERROR),
         'modified_at' => $modifiedAt,
         'note' => 'Disposable performance-harness fixture',
         'created_at' => $now,

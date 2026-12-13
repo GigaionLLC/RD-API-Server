@@ -77,6 +77,16 @@ final class StrategyOptionCatalog
     }
 
     /**
+     * Whether the value is a credential (`sensitive` in config/client_options.php). The editor
+     * never sends a stored credential back to the browser: the field renders empty, and an empty
+     * submission keeps the stored value unless the administrator ticks "Clear".
+     */
+    public static function isSensitive(string $key): bool
+    {
+        return (bool) ((ClientOptionCatalog::get($key) ?? [])['sensitive'] ?? false);
+    }
+
+    /**
      * Whether the client reads this key through the "on only for exactly `Y`" branch of
      * `option2bool()` — `allow-` keys plus `stop-service`, `direct-server` and
      * `force-always-relay` (rustdesk a0c0963c -> libs/hbb_common @ 450cc1d7,

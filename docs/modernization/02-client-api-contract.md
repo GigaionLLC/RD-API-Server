@@ -75,7 +75,8 @@ anything unparseable is 15, clamped to 15..300 s; a changed API URL sends at onc
   must bump the timestamp so clients pull within one heartbeat (Pro propagates in ≤30s).
 - `config_options` are merged into client settings. Empty value + empty default ⇒ option is
   removed (falls back to built‑in default); otherwise the (possibly empty) value is set.
-  See `handle_config_options` `sync.rs:287`.
+  See `handle_config_options` `sync.rs:287`. A key the push leaves out is **not** touched, so
+  the server must send `""` to clear one (see "Clearing and versioning" below).
 - Returning `disconnect: [ids]` force‑drops those sessions on the client.
 - Returning `"sysinfo": true` makes the client clear its sysinfo hash and re‑upload.
 - Existing devices must present the exact stored non-empty `uuid` for their `id`. A mismatch
@@ -84,6 +85,45 @@ anything unparseable is 15, clamped to 15..300 s; a changed API URL sends at onc
   Token deployment/approval is the normal enrollment path.
 - **Implemented:** the server records liveness, resolves the effective Strategy, pushes changed
   options/timestamps, and delivers queued disconnect commands after the identity checks above.
+
+### Clearing and versioning (RD-API 1.10.0-beta.6)
+
+Verified in the client source at every supported tag 1.4.9–1.5.5. Line numbers are at 1.5.5
+(`c8fcee54`), 1.4.9 (`6c578292`) in brackets; all in `src/hbbs_http/sync.rs` unless named.
+
+| Client behaviour | Source |
+|---|---|
+| Sends its stored `strategy_timestamp` as `modified_at` (0 when it never stored one) | `254-255` [`242-243`] |
+| Stores the response's `modified_at` only when it differs from what it sent: equality only, no "newer than" | `287-293` [`256-262`] |
+| 1.5.1+: applies `strategy` first and does not store `modified_at` when the update was rejected (an authentication option failed), so the same push repeats. 1.4.9/1.5.0 store it before applying | `272-293` [`256-268`] |
+| Merges `config_options` into the existing options: a key the push **leaves out is not touched** | `handle_config_options` `360-378` [`287-303`] |
+| A key pushed as `""` is **removed** (back to the built-in default) when the client has no `DEFAULT_SETTINGS` value for it. A custom-built client with one stores `""`, which `get_or` then returns ahead of that default | `372-376` [`296-300`]; `libs/hbb_common/src/config.rs:2890-2902` (`4aa4ed26`) |
+| 1.5.3+: keys in `BLOCKED_CONFIG_OPTIONS` are dropped from a push, with a warning in the client log | `312-358` (1.5.3: from `295`) |
+
+What the server does (`App\Services\StrategyService::heartbeatPayloadFor`):
+
+- **Leaving a key out never clears it**, so a device moved off a strategy, moved to one that does not
+  set a key, or whose strategy had a control set back to "Default" would keep the old value. Each
+  device records the keys earlier pushes set (`devices.strategy_managed_keys`); every push sends `""`
+  for each recorded key the effective strategy no longer sets, also when no strategy applies any
+  more. The record only grows while a push is outstanding and shrinks to the current keys once the
+  client reports the pushed version, so a lost response resends the clears. A device with nothing
+  applied and nothing recorded still gets `{}`.
+- **Deny-listed keys are never cleared.** A key in `BLOCKED_CONFIG_OPTIONS`
+  (`ClientConfigService::STRATEGY_IGNORED_SINCE`) is ignored by 1.5.3+ anyway, and on an older client
+  clearing `api-server`, `key` or `custom-rendezvous-server` would cut the device off this server.
+- **Keys the server never pushed are not touched**, so a user's own choices for options no strategy
+  manages survive a strategy change.
+- **`modified_at` is a content version, not a save time:** `StrategyService::pushVersion(options,
+  extra)`, the first 52 bits of a SHA-256 over the sorted `config_options` and `extra` maps (never 0,
+  below 2^53, still an integer on the wire). Two saves in one second, or a switch between two
+  strategies saved in the same second, still change it; a save that changes nothing, or a switch to a
+  strategy with identical content, sends no push. `strategies.modified_at` stays the save time the
+  editor uses for its notices.
+- **Upgrade from beta.5 or older:** clients still hold the old save-time value, so each device gets
+  one re-push after the upgrade. A device row that predates the column seeds its record from the
+  strategy whose `modified_at` equals the value the client reports, so a device moved off a strategy
+  before the upgrade is still cleared, as long as that strategy was not saved again since.
 
 ---
 

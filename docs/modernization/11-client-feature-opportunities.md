@@ -246,24 +246,38 @@ contain storage abuse. This is one of the most-requested Pro features; no OSS se
 **What the client does.** `rustdesk.exe --config <string|filename>` and the click-to-install path both feed
 `custom_server::get_custom_server_from_string`, which extracts `host`, `key`, `api`, `relay` from either:
 1. an **encoded/signed config string** (reversed + URL-safe base64, optionally Ed25519-signed with the
-   embedded RustDesk public key) — `D:\git\rustdesk\src\custom_server.rs:21-37`; or
-2. a **renamed installer filename** of the form
-   `rustdesk-host=server,key=...,api=...,relay=....exe` (comma-delimited, case-insensitive, tolerant of
-   Windows `(1)` duplicate suffixes) — `custom_server.rs:39-108`.
+   embedded RustDesk public key) — `src/custom_server.rs:24-42` (1.4.9: `21-37`); or
+2. a **renamed installer filename**, which the client parses in two formats — `src/custom_server.rs:44-113`
+   (1.4.9: `39-108`):
+   - `rustdesk-host=server,key=...,api=...,relay=....exe` (comma-delimited, case-insensitive, tolerant of
+     Windows `(1)` duplicate suffixes, `',` terminator documented at `:60-72`), and
+   - `rustdesk-licensed-<reversed base64url json>.exe` — the same encoded config string, recovered by
+     rewriting `-licensed-` to `--` and decoding each fragment between `--` (`:93-112`).
 
-> **Implementation note (issue #51):** the parser accepts `api=`, but a Windows file name cannot
-> contain `:` or `/`, so an API URL can never actually travel in the file name. The generator emits
-> `rustdesk-host=…,key=…,relay=…,.exe` only (trailing comma = the duplicate-suffix terminator the
-> parser documents) and leaves the API server to the client's own derivation
-> (`http://<ID server>:21114`); see `App\Services\ClientConfigService::installerFilename`.
+Both filename formats exist at every tag from 1.4.9 to 1.5.5. Only the encoded one can carry an API
+server: a Windows file name cannot contain `:` or `/`, and the client takes `lic.api` verbatim without
+adding a scheme (`get_api_server_`, `src/common.rs:1296-1301`), so the comma form's `api=` can only ever
+hold a value the HTTP client rejects. The encoded payload is `[A-Za-z0-9_-]` only, so it holds an
+`https://…` URL — and a base64 key containing `/` — unchanged.
+
+> **Implementation (issue #51, revised in 1.10.0-beta.6):**
+> `App\Services\ClientConfigService::installerFilename` emits
+> `rustdesk-licensed-<reversed base64url json{host,relay,api,key}>.exe`, and `installerFilenameProblems`
+> now only refuses a missing ID server or a name longer than 255 characters. One trap is handled
+> explicitly: before splitting on `--` the client rewrites `-licensed-`, so a payload containing `--`,
+> starting with `-`, or ending in `exe` (Windows renames to `… (1).exe`, and a name ending `.exe.exe`
+> loses four more characters) would be cut in the wrong place and silently ignored. `installerPayload()`
+> retries with JSON's leading whitespace — which the client's serde parser skips — shifting the base64
+> alignment until the payload is clean.
 
 `--config` then writes `key` / `custom-rendezvous-server` / `api-server` / `relay-server` into config
-(`src/core_main.rs:496-520`).
+(`src/core_main.rs:496-520`); an installer assumes the same values from its own file name at first run
+(`get_custom_rendezvous_server`, `src/common.rs:1262-1272`; `get_license`, `src/platform/windows.rs:4256-4271`).
 
 **Server implements:** a one-click **"download configured installer / copy config string"** generator in the
 admin UI. The server already knows its own host/key/api/relay, so it can:
-- emit the comma-delimited filename (no signing needed — the plain JSON-or-filename path is accepted at
-  `custom_server.rs:29-31` and `:59-87`), and/or
+- emit the encoded filename (no signing needed — the plain-JSON branch is accepted before signature
+  verification, `custom_server.rs:28-31`), and
 - emit the reversed-base64 config string to paste into `--config`.
 
 Effort is tiny (string formatting) and it removes the #1 onboarding friction. Both OSS servers leave admins
