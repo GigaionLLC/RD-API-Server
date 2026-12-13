@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AccessRuleController;
 use App\Http\Controllers\Admin\AddressBookController;
 use App\Http\Controllers\Admin\AdminRoleController;
 use App\Http\Controllers\Admin\AlarmController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\Admin\AuditController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\ClientConfigController;
 use App\Http\Controllers\Admin\ConsoleAuditController;
+use App\Http\Controllers\Admin\ControlRoleController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DeployTokenController;
 use App\Http\Controllers\Admin\DeviceController;
@@ -112,6 +114,8 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
 
     // Device Groups
     Route::get('/admin/device-groups', [DeviceGroupController::class, 'index'])->middleware('permission:device_groups.view')->name('admin.device-groups.index');
+    // Search action for the combobox pickers (a fleet has too many groups to list in a <select>).
+    Route::get('/admin/device-groups/search', [DeviceGroupController::class, 'search'])->middleware('permission:device_groups.view')->name('admin.device-groups.search');
     Route::get('/admin/device-groups/create', [DeviceGroupController::class, 'create'])->middleware('permission:device_groups.edit')->name('admin.device-groups.create');
     Route::post('/admin/device-groups', [DeviceGroupController::class, 'store'])->middleware('permission:device_groups.edit')->name('admin.device-groups.store');
     Route::get('/admin/device-groups/{deviceGroup}/edit', [DeviceGroupController::class, 'edit'])->middleware('permission:device_groups.view')->name('admin.device-groups.edit');
@@ -232,4 +236,26 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::get('/admin/sso-role-mappings/{ssoRoleMapping}/edit', [SsoRoleMappingController::class, 'edit'])->middleware('permission:sso_mappings.view')->name('admin.sso-role-mappings.edit');
     Route::put('/admin/sso-role-mappings/{ssoRoleMapping}', [SsoRoleMappingController::class, 'update'])->middleware('permission:sso_mappings.view')->name('admin.sso-role-mappings.update');
     Route::delete('/admin/sso-role-mappings/{ssoRoleMapping}', [SsoRoleMappingController::class, 'destroy'])->middleware('permission:sso_mappings.view')->name('admin.sso-role-mappings.destroy');
+
+    // Connection rules — the enforced allow/deny list, the default action, and the
+    // "can user X reach device Y?" tester that runs the same evaluator enforcement uses.
+    // Writing is full-admin-only in the controller; a rule can grant any user any device.
+    Route::get('/admin/access-rules', [AccessRuleController::class, 'index'])->middleware('permission:access_rules.view')->name('admin.access-rules.index');
+    Route::get('/admin/access-rules/create', [AccessRuleController::class, 'create'])->middleware('permission:access_rules.edit')->name('admin.access-rules.create');
+    Route::post('/admin/access-rules', [AccessRuleController::class, 'store'])->middleware('permission:access_rules.edit')->name('admin.access-rules.store');
+    // Literal paths before the {accessRule} binding, so neither is captured as a rule id.
+    Route::put('/admin/access-rules/default-action', [AccessRuleController::class, 'updateDefaultAction'])->middleware('permission:access_rules.edit')->name('admin.access-rules.default-action');
+    Route::post('/admin/access-rules/test', [AccessRuleController::class, 'test'])->middleware('permission:access_rules.view')->name('admin.access-rules.test');
+    Route::get('/admin/access-rules/{accessRule}/edit', [AccessRuleController::class, 'edit'])->middleware('permission:access_rules.view')->name('admin.access-rules.edit');
+    Route::put('/admin/access-rules/{accessRule}', [AccessRuleController::class, 'update'])->middleware('permission:access_rules.edit')->name('admin.access-rules.update');
+    Route::delete('/admin/access-rules/{accessRule}', [AccessRuleController::class, 'destroy'])->middleware('permission:access_rules.edit')->name('admin.access-rules.destroy');
+
+    // Control roles — named in-session permission sets attached to an allow rule. Recorded and
+    // shown today; "not enforced yet" because no supported client accepts a per-session set.
+    Route::get('/admin/control-roles', [ControlRoleController::class, 'index'])->middleware('permission:access_rules.view')->name('admin.control-roles.index');
+    Route::get('/admin/control-roles/create', [ControlRoleController::class, 'create'])->middleware('permission:access_rules.edit')->name('admin.control-roles.create');
+    Route::post('/admin/control-roles', [ControlRoleController::class, 'store'])->middleware('permission:access_rules.edit')->name('admin.control-roles.store');
+    Route::get('/admin/control-roles/{controlRole}/edit', [ControlRoleController::class, 'edit'])->middleware('permission:access_rules.view')->name('admin.control-roles.edit');
+    Route::put('/admin/control-roles/{controlRole}', [ControlRoleController::class, 'update'])->middleware('permission:access_rules.edit')->name('admin.control-roles.update');
+    Route::delete('/admin/control-roles/{controlRole}', [ControlRoleController::class, 'destroy'])->middleware('permission:access_rules.edit')->name('admin.control-roles.destroy');
 });

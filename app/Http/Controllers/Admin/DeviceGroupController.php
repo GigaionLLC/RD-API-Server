@@ -37,6 +37,33 @@ class DeviceGroupController extends Controller
         return view('admin.device_groups.index', compact('deviceGroups', 'defaultGroup'));
     }
 
+    /**
+     * Device groups matching a search term, for the combobox pickers.
+     *
+     * Groups are searched rather than listed for the same reason as devices and users: an
+     * installation can hold thousands, and the picker must not become a way to enumerate what the
+     * operator cannot otherwise see (scoped through AdminScopeService, capped at 20 rows).
+     */
+    public function search(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+
+        $deviceGroups = $this->scope->scopeDeviceGroups(
+            DeviceGroup::query(),
+            $request->user(),
+            'device_groups.view',
+        )
+            ->when($q !== '', fn ($query) => $query->where('name', 'like', "%{$q}%"))
+            ->orderBy('name')
+            ->limit(20)
+            ->get(['id', 'name']);
+
+        return response()->json($deviceGroups->map(fn (DeviceGroup $group) => [
+            'id' => $group->id,
+            'text' => $group->name,
+        ])->all());
+    }
+
     public function create(Request $request): View
     {
         $this->scope->authorizeUnrestricted($request->user(), 'device_groups.edit');
