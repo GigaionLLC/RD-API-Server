@@ -90,6 +90,10 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     // Before the {device} routes: 'diagnostics' would otherwise be bound as a device id.
     Route::get('/admin/support', [SupportController::class, 'show'])->middleware('permission:settings.view')->name('admin.support');
     Route::get('/admin/support/download', [SupportController::class, 'download'])->middleware('permission:settings.view')->name('admin.support.download');
+    // The application log, read-only and redacted. Same permission as the support report: the
+    // log is that report's raw material, and it names devices and addresses.
+    Route::get('/admin/logs', [LogViewerController::class, 'index'])->middleware('permission:settings.view')->name('admin.logs.index');
+    Route::get('/admin/logs/download', [LogViewerController::class, 'download'])->middleware('permission:settings.view')->name('admin.logs.download');
     Route::get('/admin/web-client/diagnostics', [WebClientController::class, 'diagnostics'])->middleware('permission:settings.view')->name('admin.web-client.diagnostics');
     Route::get('/admin/remote', [WebClientController::class, 'remote'])->middleware('permission:devices.view')->name('admin.remote');
     Route::get('/admin/remote/search', [WebClientController::class, 'searchPeers'])->middleware('permission:devices.view')->name('admin.remote.search');

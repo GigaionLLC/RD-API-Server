@@ -151,6 +151,7 @@ final class AdminMenu
                 'items' => [
                     self::item('settings', 'Settings', null, 'ri-tools-line', 'admin.settings.index', 'settings.view', ['admin.settings.*']),
                     self::item('support', 'Support report', null, 'ri-bug-line', 'admin.support', 'settings.view', ['admin.support', 'admin.support.download']),
+                    self::item('logs', 'Server logs', 'Application log', 'ri-file-list-3-line', 'admin.logs.index', 'settings.view', ['admin.logs.*']),
                     self::item('diagnostics', 'Diagnostics', 'Remote diagnostics', 'ri-stethoscope-line', 'admin.web-client.diagnostics', 'settings.view', ['admin.web-client.*']),
                 ],
             ],
