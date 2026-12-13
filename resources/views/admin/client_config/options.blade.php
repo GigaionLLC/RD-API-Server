@@ -341,6 +341,9 @@
                                     $key = $row['key'];
                                     $isIncluded = in_array($key, $selectedKeys, true);
                                     $isLocked = $row['full_admin_only'] && ! $canSetFullAdminOnly;
+                                    // The same helper the Strategy editor uses, so both pages print the
+                                    // same "RustDesk X+" badge for the same keys.
+                                    $needsClient = \App\Support\ClientOptionCatalog::needsNewerThanFloor($key);
                                     // A secret is never rendered back into the form, whatever the catalog or the request says.
                                     $current = $row['sensitive'] ? '' : (string) ($selection['values'][$key] ?? $row['default'] ?? '');
                                     $example = $row['sensitive'] ? '' : (string) ($row['example'] ?? '');
@@ -427,11 +430,11 @@
                                             @if ($row['sensitive'])
                                                 <span class="rd-badge rd-badge--danger">Secret value</span>
                                             @endif
-                                            @if ($row['min_client'])
-                                                <span class="rd-badge rd-badge--info">RustDesk {{ $row['min_client'] }} or newer</span>
+                                            @if ($needsClient !== null)
+                                                <span class="rd-badge rd-badge--info" title="This setting needs RustDesk {{ $needsClient }} or newer.">RustDesk {{ $needsClient }}+</span>
                                             @endif
                                         </div>
-                                        @unless ($row['deny_listed_since'] || $row['sensitive'] || $row['min_client'])
+                                        @unless ($row['deny_listed_since'] || $row['sensitive'] || $needsClient !== null)
                                             <span class="rd-muted">—</span>
                                         @endunless
                                     </td>

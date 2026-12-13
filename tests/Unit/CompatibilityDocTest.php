@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Support\ClientOptionCatalog;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -80,5 +81,22 @@ class CompatibilityDocTest extends TestCase
         $this->assertSame(1, preg_match('/^## \[(\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?)\][^\n]*\n(.*?)(?=^## \[|\z)/ms', $changelog, $m),
             'CHANGELOG.md has no released section');
         $this->assertStringContainsString($line, $m[2], "CHANGELOG.md [{$m[1]}] must contain the line from docs/compatibility.md");
+    }
+
+    /**
+     * The Strategy editor and Client Config → Available options badge every setting whose
+     * `min_client` is above the supported floor, so the floor is a constant in
+     * `ClientOptionCatalog` rather than a literal in a Blade file. It has to be the same number
+     * the Compatibility line states.
+     */
+    public function test_the_catalog_supported_floor_matches_the_compatibility_line(): void
+    {
+        [, $oldest] = $this->statement();
+
+        $this->assertSame(
+            $oldest,
+            ClientOptionCatalog::SUPPORTED_FLOOR,
+            'ClientOptionCatalog::SUPPORTED_FLOOR must be the oldest client of the Compatibility line.',
+        );
     }
 }

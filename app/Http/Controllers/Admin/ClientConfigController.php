@@ -363,7 +363,6 @@ class ClientConfigController extends Controller
                     'routes' => ClientOptionCatalog::routes($key),
                     'sensitive' => (bool) ($option['sensitive'] ?? false),
                     'deny_listed_since' => $option['deny_listed_since'] ?? null,
-                    'min_client' => $option['min_client'] ?? null,
                     'note' => $option['note'] ?? null,
                     'source' => $this->rowText($option['source'] ?? null),
                     'value' => (string) ($option['value'] ?? 'text'),

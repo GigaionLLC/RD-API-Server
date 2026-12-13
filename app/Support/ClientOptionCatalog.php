@@ -39,6 +39,14 @@ final class ClientOptionCatalog
     public const TIERS = ['settings', 'local', 'display', 'builtin', 'other'];
 
     /**
+     * The oldest RustDesk client this server is built and verified against, from the
+     * "Compatibility" line of docs/compatibility.md. A catalog key whose `min_client` is newer
+     * than this is worth telling an administrator about: the rest of the supported fleet does not
+     * read that key at all.
+     */
+    public const SUPPORTED_FLOOR = '1.4.9';
+
+    /**
      * Every catalog option keyed by its wire key, in catalog order.
      *
      * @return array<string, array<string, mixed>>
@@ -69,6 +77,28 @@ final class ClientOptionCatalog
     public static function tiers(): array
     {
         return self::TIERS;
+    }
+
+    /**
+     * The client release this key needs, but only when that is newer than the supported floor
+     * (self::SUPPORTED_FLOOR): null for a key the floor already has, for a key introduced before
+     * the oldest version the history script searches (`<=1.2.0`), and for a key the catalog does
+     * not cover. The Strategy editor and the Available options page both read this, so the two
+     * pages cannot disagree about which settings need a newer client.
+     *
+     * `min_client` records the first RustDesk tag whose source contains the key
+     * (tests/Fixtures/rustdesk/key-history-1.5.5.tsv, scripts/rustdesk-key-history.sh).
+     */
+    public static function needsNewerThanFloor(string $key): ?string
+    {
+        $option = self::get($key);
+        $minClient = $option['min_client'] ?? null;
+
+        if (! is_string($minClient) || $minClient === '' || str_starts_with($minClient, '<=')) {
+            return null;
+        }
+
+        return version_compare($minClient, self::SUPPORTED_FLOOR, '>') ? $minClient : null;
     }
 
     /**
