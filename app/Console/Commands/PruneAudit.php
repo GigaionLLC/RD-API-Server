@@ -7,6 +7,7 @@ use App\Models\AuditConn;
 use App\Models\AuditFile;
 use App\Models\LoginLog;
 use App\Models\SsoRoleSyncLog;
+use App\Models\SwitchGrant;
 use Illuminate\Console\Command;
 
 /**
@@ -38,7 +39,7 @@ class PruneAudit extends Command
 
         // Role synchronization writes a row per effective change or diagnosable skip, at login
         // rate, so it grows with the same shape as the audit feeds and prunes on the same window.
-        foreach ([AuditConn::class, AuditFile::class, LoginLog::class, Alarm::class, SsoRoleSyncLog::class] as $model) {
+        foreach ([AuditConn::class, AuditFile::class, LoginLog::class, Alarm::class, SsoRoleSyncLog::class, SwitchGrant::class] as $model) {
             $total += $model::where('created_at', '<', $cutoff)->delete();
         }
 

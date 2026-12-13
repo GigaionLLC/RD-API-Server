@@ -449,20 +449,47 @@ nonce — the Flutter client only checks `statusCode == 200`
 
 ---
 
-### 9.1 `POST /api/switch-grant` — RustDesk **Pro** hbbs feature we do not implement
+### 9.1 `POST /api/switch-grant` — implemented: verified against the device key, recorded, never trusted
 
-RustDesk 1.5.0+ posts `{id, switch_code_verifier, timestamp, signature}` (device-key signed, retried
-once with `server_time` on a clock-skew answer) to `{api-server}/api/switch-grant` when a user
-switches sides/accounts (`sync.rs:391‑450` at `a0c0963c`). The response contract is
-`{"accepted": true}` or `{"accepted": false, "server_time": <unix>}`.
+RustDesk 1.5.0+ posts `{id, switch_code_verifier, timestamp, signature}` to
+`{api-server}/api/switch-grant` when a user switches sides/accounts (`sync.rs:415-495` at
+`a0c0963c`, `ipc.rs:1216`). The response contract is `{"accepted": true}` or
+`{"accepted": false, "server_time": <unix>}`; on `false` with `server_time` the client re-signs with
+the server's timestamp and retries **exactly once**, and everything else is only logged —
+`register_switch_grant` is fire-and-forget by design.
 
-- It belongs to the Pro `hbbs`, which consumes the grant to bypass ACL — the open-source
-  `rustdesk-server` has no code that reads it.
-- The call is **fire-and-forget**: the client only logs a failure and continues, so answering
-  404/405 (what we do today) has no user-visible effect beyond a log line.
-- We therefore do not implement it. If a future client makes it mandatory, the safe shape is
-  `{"accepted": false, "server_time": <now>}` with the ed25519 signature verified against the
-  stored device `pk` first — never `accepted: true` without proof.
+What the client signs (verified in `sync.rs:486-505`):
+
+```
+"switch-grant\0" + id + "\0" + switch_code_verifier + "\0" + timestamp
+```
+
+ed25519, detached, standard base64 with padding, using the device key pair — the same public half
+the client sends as `pk` to `POST /api/devices/deploy` (`ui_interface.rs:1153`). The verifier itself
+is `base64(sha256("switch-grant-verifier\0" + base64(sha256(switch_uuid))))`, and `timestamp` is a
+decimal string of Unix seconds.
+
+**What this server does:**
+
+| Case | Answer | Recorded |
+|---|---|---|
+| Signature verifies against `devices.device_pk` and `|now − timestamp| ≤ 300 s` | `{"accepted": true}` | `switch_grants` row, `accepted` |
+| Signature does not verify | `{"accepted": false, "server_time": <now>}` | `signature_invalid` |
+| No key on file (device enrolled before `pk` was stored) | `{"accepted": false, "server_time": <now>}` | `unverified` |
+| `|now − timestamp|` > 300 s | `{"accepted": false, "server_time": <now>}` | `timestamp_out_of_window` |
+| Unknown `id`, or a body that is not four usable strings | `{"accepted": false, "server_time": <now>}` | `unknown_device` / `invalid_request` |
+
+Accepting is **audit and compatibility, not privilege**: the Pro `hbbs` is the component that
+consumes a grant to bypass its ACL, and the open-source `rustdesk-server` has no reader for it, so
+this server records the grant and changes nothing. A grant is therefore never accepted without a
+verified signature — the signature is the only proof the endpoint has, and a captured
+`{id, verifier, timestamp, signature}` is replayable only inside the 300 s window, during which it
+still grants nothing here.
+
+The attempt log is `switch_grants` (`verifier_hash` is a digest — the raw verifier is derived from
+the live switch code and is not stored), pruned with the other audit feeds by `audit:prune`, and the
+endpoint is throttled per source address (`throttle:switch-grant`, 60/min) because every attempt
+writes a row. See `App\Services\SwitchGrantVerifier`.
 
 ---
 
@@ -482,5 +509,5 @@ switches sides/accounts (`sync.rs:391‑450` at `a0c0963c`). The response contra
 | `/api/ab*` | GET/POST/PUT/DELETE | yes | ✅ |
 | `/api/audit/conn` · `/api/audit/file` | POST | no | ✅ |
 | `/api/record` | POST | explicit IP/CIDR or upload token; disabled by default | ✅ |
-| `/api/switch-grant` | POST | device key (Pro hbbs only) | ❌ not implemented — fire-and-forget, the client only logs (§9.1) |
+| `/api/switch-grant` | POST | device ed25519 signature | ✅ verified against the key received at deploy; recorded, never trusted (§9.1) |
 | `/api/devices/deploy` · `/api/devices/cli` | POST | token | ❌ |

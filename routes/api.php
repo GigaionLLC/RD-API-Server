@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\IndexController;
 use App\Http\Controllers\Api\LoginController;
 use App\Http\Controllers\Api\OauthController;
 use App\Http\Controllers\Api\RecordController;
+use App\Http\Controllers\Api\SwitchGrantController;
 use App\Http\Controllers\Api\SystemController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\StrategyController;
@@ -33,6 +34,11 @@ Route::get('/version', [IndexController::class, 'version']);
 Route::post('/heartbeat', [SystemController::class, 'heartbeat']);
 Route::post('/sysinfo', [SystemController::class, 'sysinfo']);
 Route::post('/sysinfo_ver', [SystemController::class, 'sysinfoVer']);
+
+// Switch-sides grant (RustDesk 1.5.0+, contract §9.1): signature-verified against the device key
+// received at deploy, recorded either way, and never accepted without proof. Fire-and-forget on the
+// client, so it is throttled per source instead of being allowed to fill the audit table.
+Route::post('/switch-grant', [SwitchGrantController::class, 'store'])->middleware('throttle:switch-grant');
 
 // Account login & 2FA negotiation (contract §3-§4). Unauthenticated except where noted.
 // Login is brute-force throttled (per account+IP and per IP) — see AppServiceProvider.

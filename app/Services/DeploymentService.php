@@ -29,6 +29,9 @@ class DeploymentService
     /** Permission a deploy token's owner must hold; its admin scope bounds what the token may do. */
     private const PERMISSION = 'deploy.edit';
 
+    /** ed25519 public key size, in bytes (fixed by the algorithm). */
+    private const DEVICE_PUBLIC_KEY_BYTES = 32;
+
     public function __construct(private readonly AdminScopeService $scope) {}
 
     /**
@@ -102,11 +105,39 @@ class DeploymentService
             'uuid' => $uuid,
             'user_id' => $token->user_id,
             'approved' => true,
-        ])->save();
+        ]);
+
+        // The device's ed25519 public key, sent once by `rustdesk --deploy`. It is what lets
+        // /api/switch-grant verify a signature instead of only acknowledging it, so it is stored
+        // when it is present and well-formed, and a malformed value is ignored rather than saved.
+        if ($this->validPublicKey($pk)) {
+            $device->device_pk = $pk;
+        }
+
+        $device->save();
 
         $token->forceFill(['last_used_at' => now()])->save();
 
         return self::RESULT_OK;
+    }
+
+    /**
+     * Whether a reported device key is a 32-byte ed25519 public key in standard base64.
+     *
+     * Anything else (empty, truncated, URL-safe alphabet, a whole key pair) proves nothing and must
+     * not become a stored "key" that a later signature check would trust.
+     */
+    private function validPublicKey(string $pk): bool
+    {
+        $pk = trim($pk);
+        if ($pk === '' || strlen($pk) > 64) {
+            return false;
+        }
+
+        $raw = base64_decode($pk, true);
+
+        // 32 bytes: ed25519 public key size, fixed by the algorithm rather than by this extension.
+        return $raw !== false && strlen($raw) === self::DEVICE_PUBLIC_KEY_BYTES;
     }
 
     /**

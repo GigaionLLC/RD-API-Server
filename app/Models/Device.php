@@ -30,7 +30,7 @@ use Illuminate\Support\Carbon;
     'rustdesk_id', 'uuid', 'cpu', 'hostname', 'memory', 'os', 'username', 'version',
     'alias', 'user_id', 'group_id', 'device_group_id', 'strategy_id', 'is_online',
     'conns', 'last_online_at', 'online_until', 'last_online_ip', 'device_username', 'device_name',
-    'note', 'approved',
+    'note', 'approved', 'device_pk',
 ])]
 class Device extends Model
 {
