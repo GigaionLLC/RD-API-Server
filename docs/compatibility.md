@@ -29,7 +29,11 @@ example pins.
    `config/client_options.php`.
 3. Add any new strategy-pushable option to `config/strategy_options.php` and
    [`docs/modernization/10-client-config-keys.md`](modernization/10-client-config-keys.md).
-4. Update the **Compatibility** line above, then copy it into the release's CHANGELOG section and
+4. Re-run `scripts/rustdesk-key-history.sh` and refresh `tests/Fixtures/rustdesk/key-history-*.tsv`,
+   then re-check every `min_client` against it — the "RustDesk X+" badges on the Strategy editor and
+   the Available options page read that number, and the floor they compare it against is
+   `ClientOptionCatalog::SUPPORTED_FLOOR`, which this page's oldest verified client must equal.
+5. Update the **Compatibility** line above, then copy it into the release's CHANGELOG section and
    GitHub release notes. A docs-only verification that is not released yet puts the line under
    `## [Unreleased]`; it moves with that section when the next release is cut.
 
