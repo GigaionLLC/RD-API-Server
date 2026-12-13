@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use App\Models\VerifyCode;
 use App\Support\RecoveryCodeProtector;
+use App\Support\SecondFactorBudget;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -377,6 +378,11 @@ class TwoFactorService
                 return false;
             }
 
+            // Per-user budget shared across challenges and the console, counted before the code.
+            if (! SecondFactorBudget::consume($user)) {
+                return false;
+            }
+
             $valid = preg_match('/\A\d{6}\z/', $code) === 1
                 && $this->verifyTotp($user, $code);
 
@@ -497,6 +503,11 @@ class TwoFactorService
             if ((int) $record->failed_attempts >= $maxAttempts) {
                 $record->forceFill(['status' => VerifyCode::STATUS_INACTIVE])->save();
 
+                return false;
+            }
+
+            // Per-user budget shared across challenges and the console, counted before the code.
+            if (! SecondFactorBudget::consume($user)) {
                 return false;
             }
 

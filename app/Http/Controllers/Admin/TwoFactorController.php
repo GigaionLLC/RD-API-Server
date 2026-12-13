@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\TwoFactorService;
+use App\Support\LoginThrottle;
 use App\Support\RecentAdminAuthentication;
+use App\Support\SecondFactorBudget;
 use App\Support\TotpSecretFormat;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\RedirectResponse;
@@ -369,6 +371,16 @@ class TwoFactorController extends Controller
                 $code,
             );
         } else {
+            // Per-user second-factor budget shared with the client API, counted before the code
+            // is checked (the email path counts inside TwoFactorService::verifyEmailCode).
+            if (! SecondFactorBudget::consume($user)) {
+                self::clearPendingChallenge($request);
+                $seconds = SecondFactorBudget::availableIn($user);
+
+                return redirect()->route('admin.login')
+                    ->withErrors(['username' => "Too many two-factor attempts. Try again in {$seconds} seconds."]);
+            }
+
             $ok = $this->twoFactor->verifyTotp($user, $code);
             if (! $ok) {
                 $ok = $this->twoFactor->verifyRecoveryCode($user, $code);
@@ -384,6 +396,8 @@ class TwoFactorController extends Controller
         }
 
         RateLimiter::clear($throttleKey);
+        SecondFactorBudget::clear($user);
+        LoginThrottle::rememberSuccessfulSignIn($user, $request->ip());
 
         $remember = (bool) $request->session()->get(self::PENDING_REMEMBER, false);
         self::clearPendingChallenge($request);

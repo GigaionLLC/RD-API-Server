@@ -12,6 +12,7 @@ use App\Services\SsoRoleSyncService;
 use App\Services\TwoFactorService;
 use App\Support\AccountPasswordPolicy;
 use App\Support\LoginThrottle;
+use App\Support\SecondFactorBudget;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -88,7 +89,8 @@ class LoginController extends Controller
 
         // Per-account ceiling across all source addresses, checked before any LDAP bind so this
         // endpoint cannot be used to lock directory accounts faster than the ceiling allows.
-        if ($type !== 'email_code' && LoginThrottle::accountLocked($username)) {
+        // A network this account recently signed in from is exempt (lockout-abuse protection).
+        if ($type !== 'email_code' && LoginThrottle::accountLocked($username, $request->ip())) {
             return response()->json(
                 ['error' => 'Too many login attempts. Please wait a few minutes and try again.'],
                 429,
@@ -130,6 +132,10 @@ class LoginController extends Controller
             $verificationCode = (string) ($request->input('verificationCode') ?? $request->input('code') ?? '');
             $secret = (string) $request->input('secret', '');
 
+            // The per-user second-factor budget (shared with the console) is consumed inside
+            // TwoFactorService once a genuine bound challenge is found, before the code is
+            // checked. Requests without a valid challenge never touch it, so someone who only
+            // knows the account name cannot burn the real user's budget.
             $verified = false;
             if ($user->login_verify === User::LOGIN_VERIFY_EMAIL) {
                 $verified = $this->twoFactor->verifyEmailCode(
@@ -159,7 +165,7 @@ class LoginController extends Controller
                 return response()->json(['error' => 'Wrong or expired verification code']);
             }
 
-            return response()->json($this->authBody($user, $request));
+            return response()->json($this->signedIn($user, $request, $username));
         }
 
         // First-factor: verify the password. LDAP-verified logins skip the local hash check
@@ -211,6 +217,9 @@ class LoginController extends Controller
             // Preserve the one-request custom-client path when password and TOTP arrive
             // together. The stock Flutter client instead uses the bound second step below.
             if ($tfaCode !== '') {
+                if (! SecondFactorBudget::consume($user)) {
+                    return $this->tooManySecondFactorAttempts();
+                }
                 if (! $this->twoFactor->verifyTotp($user, $tfaCode)) {
                     // Counts toward the per-account ceiling, so a leaked password does not allow
                     // unlimited distributed guessing of the second factor on this path.
@@ -219,7 +228,7 @@ class LoginController extends Controller
                     return response()->json(['error' => 'Wrong 2FA code']);
                 }
 
-                return response()->json($this->authBody($user, $request));
+                return response()->json($this->signedIn($user, $request, $username));
             }
 
             if ($rustdeskId === '' || $uuid === ''
@@ -268,7 +277,29 @@ class LoginController extends Controller
         }
 
         // No second factor required.
-        return response()->json($this->authBody($user, $request));
+        return response()->json($this->signedIn($user, $request, $username));
+    }
+
+    /**
+     * A full sign-in (every required factor passed): reset the second-factor budget, remember
+     * the caller's network for the lockout exemption, and issue the token.
+     *
+     * @return array<string, mixed>
+     */
+    private function signedIn(User $user, Request $request, string $submittedName): array
+    {
+        SecondFactorBudget::clear($user);
+        LoginThrottle::rememberSuccessfulSignIn($user, $request->ip(), $submittedName);
+
+        return $this->authBody($user, $request);
+    }
+
+    private function tooManySecondFactorAttempts(): JsonResponse
+    {
+        return response()->json(
+            ['error' => 'Too many verification attempts. Please wait a few minutes and try again.'],
+            429,
+        );
     }
 
     private static function dummyHash(): string

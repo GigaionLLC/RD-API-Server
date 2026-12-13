@@ -42,6 +42,10 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
 - `webhooks.view` grants redacted configuration and delivery history only. Create, update,
   toggle, test, resend, and delete operations require `webhooks.edit` on the server and are not
   rendered for view-only delegates.
+- Generic deliveries with a secret are signed replay-resistantly: `X-RD-Signature` is
+  HMAC-SHA256 over `"<X-RD-Timestamp>.<raw body>"`, and receivers should reject timestamps more
+  than five minutes old and compare in constant time (`docs/webhooks.md`). The body-only
+  `X-RustDesk-Signature` is still sent for one release and is deprecated.
 
 ## Generic OIDC Egress Boundary
 
@@ -295,6 +299,19 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   and by a per-account failure ceiling across all sources (`App\Support\LoginThrottle`, default 20
   failures per 15 minutes). The ceiling is checked before any LDAP bind, so the server cannot be
   used to exceed it against directory accounts; a successful sign-in resets it.
+- Lockout abuse: a network the account completed a full sign-in from (every factor) within
+  `RUSTDESK_LOGIN_TRUSTED_NETWORK_DAYS` (default 30; IPv4 /24, IPv6 /64) is exempt from the
+  per-account ceiling, so a stranger failing logins for `admin` cannot lock the real admin out of
+  their usual network. Per-source limits still apply there, and every other network is still
+  refused. Trust is kept in the cache under hashed keys for the username, email and typed name; a
+  password-only step (2FA not completed) never records it. `0` disables the exemption.
+- Second factor: one per-user attempt budget (`App\Support\SecondFactorBudget`, default 10 per 15
+  minutes, `RUSTDESK_LOGIN_2FA_MAX_ATTEMPTS` / `RUSTDESK_LOGIN_2FA_DECAY_MINUTES`) covers TOTP,
+  recovery codes and emailed login codes on both the console challenge and the client API. Each
+  attempt is counted with an atomic cache increment before the code is checked, so parallel
+  guesses cannot exceed it; success resets it. On the client's passwordless second step it is
+  consumed only after a genuine password-proven challenge is found, so knowing an account name is
+  not enough to burn the real user's budget.
 - Account state (disabled, unverified, SSO-only) is disclosed only after a correct password, and an
   unknown account name costs the same password-hash work as a known one.
 - The admin console enforces the account's login verification: TOTP accounts use the authenticator
