@@ -435,36 +435,224 @@ test('implicit form submission still requires the shared confirmation dialog', a
     await expect(page.getByRole('textbox', { name: 'Confirmation probe' })).toBeFocused();
 });
 
+test('deleting a user demands the account name before the dialog will act', async ({ page }, testInfo) => {
+    // The created account is deleted by the test itself, so no project leaves rows behind.
+    const username = `e2e-confirm-${testInfo.project.name}`;
+
+    await signIn(page);
+    await page.goto('/admin/users/create', { waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+    await page.fill('#username', username);
+    // Twelve characters: the field is length-checked in the browser before the form submits.
+    await page.fill('#password', 'secret123456');
+    await Promise.all([
+        page.waitForURL(/\/admin\/users$/, { waitUntil: 'domcontentloaded' }),
+        page.getByRole('button', { name: 'Create user' }).click({ noWaitAfter: true }),
+    ]);
+
+    await page.getByRole('button', { name: `Delete ${username}` }).click();
+    const dialog = page.getByRole('dialog', { name: 'Delete user' });
+    await expect(dialog).toBeVisible();
+
+    // The dialog names the object and lists what goes with it, including the count of devices.
+    await expect(dialog).toContainText(`Delete the account “${username}”?`);
+    await expect(dialog.locator('[data-rd-confirm-effects]')).toContainText('This cannot be undone.');
+
+    const accept = dialog.getByRole('button', { name: 'Delete user' });
+    const typed = dialog.getByRole('textbox', { name: /Type .* to confirm/ });
+    await expect(typed).toBeVisible();
+    await expect(accept).toBeDisabled();
+
+    // A near miss stays blocked: the name is compared exactly.
+    await typed.fill(username.toUpperCase());
+    await expect(accept).toBeDisabled();
+    await typed.fill(username);
+    await expect(accept).toBeEnabled();
+
+    await Promise.all([
+        page.waitForURL(/\/admin\/users$/, { waitUntil: 'domcontentloaded' }),
+        accept.click({ noWaitAfter: true }),
+    ]);
+    await expect(page.locator('tbody tr', { hasText: username })).toHaveCount(0);
+});
+
+test('device filters live in the URL and the slash shortcut reaches the search', async ({ page, request }, testInfo) => {
+    // Nine digits, so the grouped display is three groups of three and the two devices cannot
+    // collide with a row another project created.
+    const mine = String(randomInt(100_000_000, 999_999_999));
+    const other = String(randomInt(100_000_000, 999_999_999));
+    const grouped = `${mine.slice(0, 3)} ${mine.slice(3, 6)} ${mine.slice(6)}`;
+
+    for (const [id, hostname] of [[mine, `filter-mine-${testInfo.project.name}`], [other, `filter-other-${testInfo.project.name}`]]) {
+        // sysinfo is what stores an inventory; the heartbeat alone only marks the device online.
+        const inventory = await request.post('/api/sysinfo', {
+            data: { id, uuid: id, hostname, os: 'Windows 11', version: '1.4.9' },
+        });
+        expect(inventory.ok()).toBeTruthy();
+        expect(await inventory.text()).toContain('SYSINFO_UPDATED');
+    }
+
+    await signIn(page);
+    await page.goto('/admin/devices', { waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+
+    // `/` focuses the search from the page and leaves no stray slash behind, then gets out of
+    // the way of anyone already typing in a field. The heading is the neutral place to start
+    // from: a click anywhere else could already be inside a form control.
+    await page.locator('.rd-page-header__title').click();
+    await expect(page.locator('#deviceSearch')).not.toBeFocused();
+    await page.keyboard.press('/');
+    await expect(page.locator('#deviceSearch')).toBeFocused();
+    await expect(page.locator('#deviceSearch')).toHaveValue('');
+    await page.keyboard.type('typed-while-focused');
+    await expect(page.locator('#deviceSearch')).toHaveValue('typed-while-focused');
+    await page.keyboard.press('/');
+    await expect(page.locator('#deviceSearch')).toHaveValue('typed-while-focused/');
+
+    await page.fill('#deviceSearch', mine);
+    await Promise.all([
+        page.waitForURL(/[?&]q=/, { waitUntil: 'domcontentloaded' }),
+        page.keyboard.press('Enter'),
+    ]);
+
+    // A toolbar filter comes back as a query parameter, next to the search that is already set.
+    await Promise.all([
+        page.waitForURL(/os=Windows/, { waitUntil: 'domcontentloaded' }),
+        page.selectOption('#deviceOs', 'Windows 11'),
+    ]);
+    let url = new URL(page.url());
+    expect(url.searchParams.get('q')).toBe(mine);
+    expect(url.searchParams.get('os')).toBe('Windows 11');
+
+    // The server applied it: the searched device is the only match, the other one is filtered out.
+    await expect(page.locator('tbody tr', { hasText: `filter-mine-${testInfo.project.name}` })).toHaveCount(1);
+    await expect(page.locator('tbody tr', { hasText: `filter-other-${testInfo.project.name}` })).toHaveCount(0);
+
+    // The ID is shown grouped in threes and copied unbroken.
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const row = page.locator('tbody tr', { hasText: `filter-mine-${testInfo.project.name}` }).first();
+    await expect(row.locator('.rd-peer-id__value')).toHaveText(grouped);
+    await row.locator('.rd-peer-id__copy').click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(mine);
+
+    // A value the toolbar could not have offered is ignored rather than applied invisibly: the
+    // select reads "Any OS" and the summary counts no filter, even though the URL asked for one.
+    await page.goto('/admin/devices?os=Plan%209&seen=999d', { waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+    await expect(page.locator('#deviceOs')).toHaveValue('');
+    await expect(page.locator('#deviceSeen')).toHaveValue('');
+    await expect(page.locator('.rd-summary__item--warning')).toContainText('None');
+
+    // A filtered miss explains the filters; an unfiltered fleet still offers the setup path.
+    await page.goto('/admin/devices?q=no-such-device-at-all', { waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+    await expect(page.getByText('No devices match these filters')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Reset filters' }).first()).toBeVisible();
+    await expectNoPageOverflow(page);
+});
+
 test('live forms retain their label and newer edits made while saving', async ({ page }) => {
     let releaseSaveResponse = () => {};
     const saveResponseGate = new Promise<void>((resolve) => {
         releaseSaveResponse = resolve;
     });
 
-    await page.route('**/admin/settings/smtp', async (route) => {
+    // The save is intercepted, so the seeded administrator is never actually changed.
+    await page.route(/\/admin\/users\/\d+$/, async (route) => {
+        if (route.request().method() !== 'PUT') {
+            await route.continue();
+            return;
+        }
         await saveResponseGate;
         await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     });
 
     await signIn(page);
-    await page.goto('/admin/settings', { waitUntil: 'domcontentloaded' });
+    await page.goto('/admin/users/1/edit', { waitUntil: 'domcontentloaded' });
     await uiReady(page);
 
-    const form = page.locator('form[data-url$="/admin/settings/smtp"]');
+    const form = page.locator('form.rd-liveform[data-url*="/admin/users/"]').first();
     const save = form.locator('button.rd-btn--save');
-    await expect(save).toHaveText('Save SMTP');
-    await form.locator('#host').fill('smtp-before-save.example');
+    const label = (await save.innerText()).trim();
+    await form.locator('#display_name').fill('Before save');
     await expect(save).toHaveAttribute('data-state', 'dirty');
 
-    const response = page.waitForResponse((candidate) => candidate.url().endsWith('/admin/settings/smtp'));
+    const response = page.waitForResponse((candidate) => candidate.request().method() === 'PUT' && /\/admin\/users\/\d+$/.test(candidate.url()));
     await save.click({ noWaitAfter: true });
     await expect(save).toHaveAttribute('data-state', 'saving');
-    await form.locator('#username').fill('edited-during-save');
+    await form.locator('#note').fill('edited-during-save');
     releaseSaveResponse();
     await response;
 
     await expect(save).toHaveAttribute('data-state', 'dirty');
-    await expect(save).toHaveText('Save SMTP');
+    await expect(save).toHaveText(label);
+});
+
+test('settings tabs switch in place and the unsaved bar counts, saves and discards', async ({ page }, testInfo) => {
+    // Saving the raw grid replaces the whole stored set, so one project owns this test.
+    test.skip(testInfo.project.name !== 'desktop-dark', 'The raw key/value save is global state.');
+
+    await signIn(page);
+    await page.goto('/admin/settings', { waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+
+    const bar = page.locator('[data-rd-savebar]');
+    await expect(page.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('RustDesk connection')).toBeVisible();
+    await expect(bar).toBeHidden();
+
+    // Arrow keys move between tabs; the URL hash follows so the tab can be linked.
+    await page.getByRole('tab', { name: 'General' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: 'E-mail' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page).toHaveURL(/#email$/);
+    await expect(page.locator('#settings-pane-general')).toBeHidden();
+
+    // Pick a field the environment does not pin in this run (pinned fields are disabled).
+    const editable = page.locator('#smtpForm input.rd-input:not([disabled]):not([type="password"])').first();
+    await editable.fill('e2e-unsaved@example.com');
+    await expect(bar).toBeVisible();
+    await expect(bar).toContainText('1 unsaved change');
+
+    await page.getByRole('tab', { name: 'Advanced' }).click();
+    await page.getByRole('button', { name: 'Add setting' }).click();
+    await page.getByRole('textbox', { name: 'Setting key' }).last().fill('e2e.probe');
+    await page.getByRole('textbox', { name: 'Setting value' }).last().fill('on');
+    await expect(bar).toContainText('2 unsaved changes');
+
+    await bar.getByRole('button', { name: 'Discard' }).click();
+    await expect(bar).toBeHidden();
+    await expect(editable).not.toHaveValue('e2e-unsaved@example.com');
+    expect(await page.locator('input[name="setting_keys[]"]').evaluateAll(
+        (inputs) => inputs.map((input) => (input as HTMLInputElement).value),
+    )).not.toContain('e2e.probe');
+
+    await page.getByRole('button', { name: 'Add setting' }).click();
+    await page.getByRole('textbox', { name: 'Setting key' }).last().fill('e2e.probe');
+    await page.getByRole('textbox', { name: 'Setting value' }).last().fill('on');
+    const saved = page.waitForResponse((candidate) => candidate.request().method() === 'PUT' && candidate.url().endsWith('/admin/settings'));
+    await bar.getByRole('button', { name: 'Save' }).click();
+    expect((await saved).ok()).toBeTruthy();
+    await expect(bar).toBeHidden();
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+    await expect(page.getByRole('tab', { name: 'Advanced' })).toHaveAttribute('aria-selected', 'true');
+    expect(await page.locator('input[name="setting_keys[]"]').evaluateAll(
+        (inputs) => inputs.map((input) => (input as HTMLInputElement).value),
+    )).toContain('e2e.probe');
+
+    // Clean up so parallel projects start from the same state.
+    const rows = page.locator('[data-setting-row]').filter({ has: page.locator('input[name="setting_keys[]"]') });
+    const count = await rows.count();
+    for (let i = count - 1; i >= 0; i--) {
+        if ((await rows.nth(i).locator('input[name="setting_keys[]"]').inputValue()) === 'e2e.probe') {
+            await rows.nth(i).getByRole('button', { name: 'Remove setting' }).click();
+        }
+    }
+    const cleaned = page.waitForResponse((candidate) => candidate.request().method() === 'PUT' && candidate.url().endsWith('/admin/settings'));
+    await bar.getByRole('button', { name: 'Save' }).click();
+    expect((await cleaned).ok()).toBeTruthy();
 });
 
 test('clipboard fallback returns focus to the copy control', async ({ page }, testInfo) => {

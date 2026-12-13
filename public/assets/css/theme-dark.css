@@ -85,7 +85,7 @@
   --rd-warning-soft: rgba(147, 101, 11, 0.12);
   --rd-danger: #9d493c;
   --rd-danger-soft: rgba(168, 79, 66, 0.12);
-  --rd-info: #336d66;
+  --rd-info: #2f665f;
   --rd-info-soft: rgba(57, 120, 111, 0.12);
 
   --rd-shadow-sm: 0 1px 2px rgba(37, 34, 27, 0.08);
@@ -2264,10 +2264,15 @@ textarea.form-control {
   padding: 7px 12px;
   border: 1px solid transparent;
   border-radius: var(--rd-radius-xs);
+  /* The settings tabs are buttons, and a button paints the browser's own grey unless told not
+     to — which is also what made their labels fail contrast on the toolbar behind them. */
+  background: transparent;
   color: var(--rd-text-secondary);
+  font-family: inherit;
   font-size: 13px;
   font-weight: 650;
   text-decoration: none;
+  cursor: pointer;
 }
 
 .rd-subnav__link:hover {

@@ -1546,7 +1546,15 @@
 
   /* "/" focuses the page's search box */
   RD.bindQuickSearch = function () {
-    $(document).off('keydown.rdQuickSearch').on('keydown.rdQuickSearch', function (event) {
+    // The search is focused on keyup, not keydown. Chromium still delivers a keypress to the
+    // element that holds focus when the key is released, so focusing during keydown would put
+    // the "/" itself into the box the shortcut just opened. Cancelling keydown alone is not
+    // enough to stop that; arming here and acting on keyup is.
+    var armed = false;
+
+    $(document).off('keydown.rdQuickSearch keyup.rdQuickSearch');
+
+    $(document).on('keydown.rdQuickSearch', function (event) {
       if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
@@ -1561,13 +1569,29 @@
       if ($('.modal.show').length) {
         return;
       }
+      if (!$('[data-rd-quick-search]').filter(':visible').length) {
+        return;
+      }
+
+      event.preventDefault();
+      armed = true;
+    });
+
+    $(document).on('keyup.rdQuickSearch', function (event) {
+      if (!armed) {
+        return;
+      }
+      armed = false;
+
+      if (event.key && event.key !== '/') {
+        return;
+      }
 
       var $search = $('[data-rd-quick-search]').filter(':visible').first();
       if (!$search.length) {
         return;
       }
 
-      event.preventDefault();
       $search.trigger('focus');
       if (typeof $search[0].select === 'function') {
         $search[0].select();
