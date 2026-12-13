@@ -36,8 +36,7 @@
 ## 2️⃣ Phase 2: Requirements & Context
 
 * **Relevant Docs:**
-  - `DevOps/vault/notes/web-client-strategy-plan.md` → strategy and phases (encrypted)
-  - `DevOps/vault/notes/18-competitive-analysis-2026-08.md` → market research (encrypted)
+  - strategy/phases and market research notes → moved to the maintainers' private knowledge base (vault retired in 1.10.0)
   - `web-client/docs/spec/*` → **the clean-room specification the code is written from**
 
 * **Relevant Code:**

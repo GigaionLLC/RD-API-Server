@@ -6,6 +6,11 @@ notes.
 
 ## [Unreleased]
 
+### Removed
+
+- The encrypted notes vault (`DevOps/vault/`, `scripts/vault.mjs`). Its notes moved to the maintainers'
+  private knowledge base; this public repository no longer carries private notes in any form.
+
 ## [1.10.0-beta.5] - 2026-12-13
 
 Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.5`
