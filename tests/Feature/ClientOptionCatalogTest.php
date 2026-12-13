@@ -35,6 +35,12 @@ class ClientOptionCatalogTest extends TestCase
     /** The shape of a `source` value: one file and line in the RustDesk checkout. */
     private const SOURCE_PATTERN = '/\A[\w.\/-]+\.(rs|dart):\d+\z/';
 
+    /**
+     * The shape of a `min_client` value: the release the client first had the key in, or the
+     * marker scripts/rustdesk-key-history.sh prints for a key the oldest searched tag already has.
+     */
+    private const MIN_CLIENT_PATTERN = '/\A(<=1\.2\.0|1\.[2-5]\.\d+)\z/';
+
     /** Every catalog key that carries this `default_note` was left unverified on purpose. */
     private const NOT_VERIFIED = 'Not verified';
 
@@ -104,6 +110,102 @@ class ClientOptionCatalogTest extends TestCase
 
         $this->assertSame([], $problems, $this->report(
             'config/client_options.php still offers keys RustDesk '.$fixture['version'].' does not define:',
+            $problems,
+        ));
+    }
+
+    public function test_every_key_records_the_client_release_that_introduced_it(): void
+    {
+        $problems = [];
+        foreach (ClientOptionCatalog::all() as $key => $option) {
+            $minClient = $option['min_client'] ?? null;
+            if (! is_string($minClient) || preg_match(self::MIN_CLIENT_PATTERN, $minClient) !== 1) {
+                $problems[] = sprintf(
+                    '`%s` has min_client %s; expected <=1.2.0 or a 1.2.0-1.5.5 release',
+                    $key,
+                    is_string($minClient) ? '"'.$minClient.'"' : 'nothing',
+                );
+            }
+        }
+
+        $this->assertSame([], $problems, $this->report(
+            'config/client_options.php does not record which release introduced:',
+            $problems,
+        ));
+    }
+
+    /**
+     * The release numbers are historical facts, so they are checked against the client's own git
+     * history (scripts/rustdesk-key-history.sh), not against each other.
+     */
+    public function test_min_client_matches_the_key_history_fixture(): void
+    {
+        $history = $this->keyHistory();
+
+        $problems = [];
+        foreach (ClientOptionCatalog::all() as $key => $option) {
+            $record = $history['keys'][$key] ?? null;
+            if ($record === null) {
+                $problems[] = sprintf('`%s` is in the catalog but not in %s; regenerate the fixture', $key, $history['file']);
+
+                continue;
+            }
+
+            $actual = (string) ($option['min_client'] ?? '');
+            if ($actual !== $record['first']) {
+                $problems[] = sprintf(
+                    '`%s` says min_client "%s" but the client first had the key in %s',
+                    $key,
+                    $actual,
+                    $record['first'],
+                );
+            }
+
+            if ($record['last'] === '-') {
+                $problems[] = sprintf('`%s` is in the catalog but no searched release has it', $key);
+            }
+        }
+
+        $this->assertSame([], $problems, $this->report(
+            'config/client_options.php disagrees with '.$history['file'].':',
+            $problems,
+        ));
+    }
+
+    public function test_a_removed_strategy_key_left_the_client_after_the_fixture_says_it_did(): void
+    {
+        $history = $this->keyHistory();
+        $removed = (array) config('strategy_options.removed', []);
+        $this->assertNotSame([], $removed, 'config/strategy_options.php has no removed keys to check.');
+
+        $problems = [];
+        foreach ($removed as $key => $definition) {
+            $record = $history['keys'][(string) $key] ?? null;
+            if ($record === null) {
+                $problems[] = sprintf('`%s` is not in %s; regenerate the fixture', $key, $history['file']);
+
+                continue;
+            }
+
+            $removedIn = (string) ($definition['removed_in'] ?? '');
+            if ($record['last'] === '-') {
+                $problems[] = sprintf('`%s` is in no searched release, so it was never added — not removed in %s', $key, $removedIn);
+
+                continue;
+            }
+
+            if (version_compare($removedIn, $record['last'], '<=')) {
+                $problems[] = sprintf(
+                    '`%s` says removed_in "%s" but the client still had the key in %s',
+                    $key,
+                    $removedIn,
+                    $record['last'],
+                );
+            }
+        }
+
+        $this->assertSame([], $problems, $this->report(
+            'config/strategy_options.php removed_in disagrees with '.$history['file'].':',
             $problems,
         ));
     }
@@ -461,6 +563,43 @@ class ClientOptionCatalogTest extends TestCase
         }
 
         return ['OPTION_'.strtoupper(str_replace('-', '_', $key)), 'kOption'.$camel, 'k'.$camel];
+    }
+
+    /**
+     * The newest key-history snapshot by file name, so a regenerated
+     * key-history-<version>.tsv takes over without editing this test.
+     *
+     * @return array{file: string, keys: array<string, array{first: string, last: string}>}
+     */
+    private function keyHistory(): array
+    {
+        $files = glob(base_path('tests/Fixtures/rustdesk').'/key-history-*.tsv') ?: [];
+        $this->assertNotSame([], $files, 'No key history in tests/Fixtures/rustdesk; run scripts/rustdesk-key-history.sh.');
+
+        $newest = '';
+        $version = '';
+        foreach ($files as $file) {
+            $candidate = substr(basename($file), strlen('key-history-'), -strlen('.tsv'));
+            if ($newest === '' || version_compare($candidate, $version, '>')) {
+                $newest = $file;
+                $version = $candidate;
+            }
+        }
+
+        $keys = [];
+        foreach (file($newest, FILE_IGNORE_NEW_LINES) ?: [] as $number => $line) {
+            if ($line === '' || str_starts_with($line, '# ')) {
+                continue;
+            }
+
+            $parts = explode("\t", $line);
+            $this->assertCount(3, $parts, sprintf('Malformed line %d in %s: %s', $number + 1, basename($newest), $line));
+            $keys[$parts[0]] = ['first' => $parts[1], 'last' => $parts[2]];
+        }
+
+        $this->assertNotSame([], $keys, basename($newest).' lists no key.');
+
+        return ['file' => basename($newest), 'keys' => $keys];
     }
 
     /**
