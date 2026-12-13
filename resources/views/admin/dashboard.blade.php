@@ -28,6 +28,10 @@
                 <p class="rd-page-header__description">
                     Monitor availability, recent enrollment, and connection activity from one operational view.
                 </p>
+                <p class="rd-live" id="dashboardLive" data-live-state="live" role="status" aria-live="off">
+                    <span class="rd-live__dot" aria-hidden="true"></span>
+                    <span class="rd-live__text">Live</span>
+                </p>
             </div>
             @if (auth()->user()?->hasPermission('devices.view'))
                 <div class="rd-page-header__actions">
@@ -64,7 +68,7 @@
             <h2 class="visually-hidden" id="fleet-summary-title">Fleet summary</h2>
             <div class="rd-summary">
                 @foreach ($stats as $s)
-                    <article class="rd-summary__item rd-summary__item--{{ $s['tone'] }}">
+                    <article class="rd-summary__item rd-summary__item--{{ $s['tone'] }}" data-live-tile="{{ $s['key'] ?? '' }}">
                         <span class="rd-summary__icon" aria-hidden="true"><i class="{{ $s['icon'] }}"></i></span>
                         <div>
                             <p class="rd-summary__label">{{ $s['label'] }}</p>
@@ -161,6 +165,18 @@
             { name: 'Connections', data: series },
             { name: 'New devices', data: devices }
         ], cats, ['primary', 'info']);
+
+        // Keep the four cards honest without reloading the page. The chart, the setup card and
+        // the recent-device table are not polled: they describe history, not current state.
+        RD.livePoll({
+            url: @json(route('admin.dashboard.live')),
+            status: '#dashboardLive',
+            onData: function (data) {
+                $.each(data.tiles || [], function (_, tile) {
+                    $('[data-live-tile="' + tile.key + '"]').find('.rd-summary__value').text(tile.value);
+                });
+            }
+        });
     });
 </script>
 @endpush

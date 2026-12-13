@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\DeviceController;
 use App\Http\Controllers\Admin\DeviceGroupController;
 use App\Http\Controllers\Admin\GroupController;
 use App\Http\Controllers\Admin\LdapController;
+use App\Http\Controllers\Admin\LogViewerController;
 use App\Http\Controllers\Admin\OauthProviderController;
 use App\Http\Controllers\Admin\RecordingController;
 use App\Http\Controllers\Admin\SessionController;
@@ -69,6 +70,8 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
 
     // Dashboard — real stats from the DashboardController.
     Route::get('/admin', [DashboardController::class, 'index'])->middleware('permission:dashboard.view')->name('admin.dashboard');
+    // The same stat cards as JSON, for the console's polling refresh (see RD.livePoll).
+    Route::get('/admin/dashboard/live', [DashboardController::class, 'live'])->middleware('permission:dashboard.view')->name('admin.dashboard.live');
 
     // Setup guide — a read-only checklist over the pages that configure the server, for
     // operators who do not yet know which of them matter or in what order.
@@ -78,6 +81,8 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::get('/admin/devices', [DeviceController::class, 'index'])->middleware('permission:devices.view')->name('admin.devices.index');
     Route::get('/admin/devices/export', [DeviceController::class, 'export'])->middleware('permission:devices.view')->name('admin.devices.export');
     Route::get('/admin/devices/search', [DeviceController::class, 'search'])->middleware('permission:devices.view')->name('admin.devices.search');
+    // Polled refresh of the current page of the inventory (same filters, same page).
+    Route::get('/admin/devices/live', [DeviceController::class, 'live'])->middleware('permission:devices.view')->name('admin.devices.live');
     Route::post('/admin/devices/bulk', [DeviceController::class, 'bulkUpdate'])->middleware('permission:devices.edit')->name('admin.devices.bulk');
     // Browser remote desktop. The frame route returns the viewer document itself; the
     // browser then speaks the RustDesk protocol straight to hbbs/hbbr over WebSocket, so
@@ -156,6 +161,8 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
 
     // Live sessions (active connections) + force-disconnect
     Route::get('/admin/sessions', [SessionController::class, 'index'])->middleware('permission:sessions.view')->name('admin.sessions.index');
+    // Polled refresh: a session that ended has to leave the table without a page reload.
+    Route::get('/admin/sessions/live', [SessionController::class, 'live'])->middleware('permission:sessions.view')->name('admin.sessions.live');
     Route::post('/admin/sessions/disconnect', [SessionController::class, 'disconnect'])->middleware('permission:sessions.edit')->name('admin.sessions.disconnect');
 
     // Audit logs (read-only)

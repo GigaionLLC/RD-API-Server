@@ -1299,6 +1299,139 @@
       });
   };
 
+  /*
+   * Live status polling for a page region.
+   *
+   *   RD.livePoll({
+   *     url: '/admin/devices/live?page=2',
+   *     status: '#devicesLive',        // the .rd-live element (optional)
+   *     interval: 15000,               // default 15s
+   *     onData: function (data) {}     // called only on success
+   *   });
+   *
+   * Three decisions worth keeping:
+   *
+   * - Chained timeouts, not setInterval. A slow response must not let two requests overtake
+   *   each other, and a failed one must not keep firing at full speed.
+   * - Nothing runs while the tab is hidden. An admin console left open overnight in a
+   *   background tab should send zero requests, so visibility starts and stops the timer and
+   *   aborts a request already in flight.
+   * - Failure is visible, not silent. The status element moves to "Reconnecting" and the
+   *   interval backs off (15s, 30s, 60s, up to 8x); a 401/419 stops polling entirely because
+   *   the session is gone and the login page is the only useful next step.
+   *
+   * The DOM updates belong to the page (each renders its own cells), so this only owns the
+   * timer, the request and the status element.
+   */
+  RD.livePoll = function (options) {
+    options = options || {};
+
+    var url = options.url;
+    var interval = options.interval || 15000;
+    var maxInterval = interval * 8;
+    var onData = options.onData || function () {};
+    var $status = options.status ? $(options.status) : $();
+    var timer = null;
+    var request = null;
+    var failures = 0;
+    var stopped = false;
+
+    function setState(state, detail) {
+      if (!$status.length) {
+        return;
+      }
+      $status.attr('data-live-state', state);
+      $status.find('.rd-live__text').text(detail || {
+        live: 'Live',
+        paused: 'Paused',
+        stale: 'Reconnecting',
+        off: 'Stopped'
+      }[state] || 'Live');
+    }
+
+    function schedule(delay) {
+      window.clearTimeout(timer);
+      if (!stopped) {
+        timer = window.setTimeout(poll, delay);
+      }
+    }
+
+    function inFlight() {
+      return request && request.readyState !== 4;
+    }
+
+    function poll() {
+      if (stopped) {
+        return;
+      }
+
+      if (document.visibilityState === 'hidden') {
+        setState('paused');
+        return;
+      }
+
+      request = RD.api({ url: url }).done(function (data) {
+        failures = 0;
+        setState('live');
+        if ($status.length) {
+          $status.attr('title', 'Last updated at ' + new Date().toLocaleTimeString());
+        }
+        onData(data || {});
+        schedule(interval);
+      }).fail(function (xhr) {
+        // An abort is this code pausing on purpose, not a failure to report.
+        if (xhr && xhr.statusText === 'abort') {
+          return;
+        }
+
+        if (xhr && (xhr.status === 401 || xhr.status === 403 || xhr.status === 419)) {
+          // Signed out or no longer allowed in: retrying cannot fix either, and hammering the
+          // endpoint would just fill the log.
+          setState('off', xhr.status === 403 ? 'No access' : 'Signed out');
+          stopped = true;
+          return;
+        }
+
+        failures += 1;
+        setState('stale');
+        schedule(Math.min(interval * Math.pow(2, failures), maxInterval));
+      });
+    }
+
+    function onVisibility() {
+      if (document.visibilityState === 'hidden') {
+        window.clearTimeout(timer);
+        if (inFlight()) {
+          request.abort();
+        }
+        setState('paused');
+        return;
+      }
+
+      // Back in view: refresh now rather than waiting out the interval, so the numbers are
+      // never stale for the first fifteen seconds after someone looks at the page.
+      poll();
+    }
+
+    document.addEventListener('visibilitychange', onVisibility);
+
+    setState(document.visibilityState === 'hidden' ? 'paused' : 'live');
+    // The page was just rendered with fresh data, so the first poll waits one interval.
+    schedule(interval);
+
+    return {
+      refresh: poll,
+      stop: function () {
+        stopped = true;
+        window.clearTimeout(timer);
+        document.removeEventListener('visibilitychange', onVisibility);
+        if (inFlight()) {
+          request.abort();
+        }
+      }
+    };
+  };
+
   $(function () {
     RD.bindShell();
     RD.bindLiveForms(document);
