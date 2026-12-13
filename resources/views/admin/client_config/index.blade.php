@@ -10,6 +10,9 @@
                 <h1 class="rd-page-header__title">Install &amp; connect</h1>
                 <p class="rd-page-header__description">Client config: set it up once, generate deployment material, and distribute the right format to each RustDesk client.</p>
             </div>
+            <div class="rd-page-header__actions">
+                <a href="{{ route('me.install') }}" class="rd-btn rd-btn--ghost"><i class="ri-download-2-line" aria-hidden="true"></i> Installer page</a>
+            </div>
         </header>
 
         @include('admin.client_config.subnav', ['clientConfigPage' => 'generate'])

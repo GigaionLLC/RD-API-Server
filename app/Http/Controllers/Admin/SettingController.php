@@ -25,11 +25,22 @@ class SettingController extends Controller
         'smtp.from', 'smtp.encryption',
     ];
 
+    /**
+     * Keys a dedicated page owns. The generic editor neither shows nor deletes them: the page's
+     * own switch is the only place they change, so saving Settings cannot silently disable a
+     * feature that has one.
+     *
+     * @var array<int, string>
+     */
+    private const PAGE_OWNED_KEYS = [
+        'install_share.enabled',
+    ];
+
     public function index(): View
     {
         $all = SystemSetting::orderBy('key')->get();
 
-        $settings = $all->whereNotIn('key', self::SMTP_KEYS)->values();
+        $settings = $all->whereNotIn('key', array_merge(self::SMTP_KEYS, self::PAGE_OWNED_KEYS))->values();
 
         $smtp = [];
         foreach (self::SMTP_KEYS as $key) {
@@ -54,7 +65,7 @@ class SettingController extends Controller
         $seen = [];
         foreach ($keys as $i => $key) {
             $key = trim((string) $key);
-            if ($key === '' || in_array($key, self::SMTP_KEYS, true)) {
+            if ($key === '' || in_array($key, self::SMTP_KEYS, true) || in_array($key, self::PAGE_OWNED_KEYS, true)) {
                 continue;
             }
             $seen[] = $key;
@@ -65,7 +76,7 @@ class SettingController extends Controller
         }
 
         // Remove generic settings that were deleted from the editor.
-        SystemSetting::whereNotIn('key', array_merge($seen, self::SMTP_KEYS))->delete();
+        SystemSetting::whereNotIn('key', array_merge($seen, self::SMTP_KEYS, self::PAGE_OWNED_KEYS))->delete();
 
         return response()->json([]);
     }

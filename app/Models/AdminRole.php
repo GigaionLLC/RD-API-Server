@@ -52,7 +52,11 @@ class AdminRole extends Model
         'Audit Logs' => ['audit.view'],
         'Alarms' => ['alarms.view', 'alarms.edit'],
         'Recordings' => ['recordings.view', 'recordings.edit'],
-        'Deploy' => ['deploy.view', 'deploy.edit'],
+        // `deploy.share` is separate from `deploy.edit`: publishing a public install link hands
+        // this server's connection details to anyone with the address, which an operator may want
+        // to grant to fewer people than enrollment itself. It is a server-wide action, so only an
+        // unrestricted administrator can exercise it (CheckPermission::UNRESTRICTED_MUTATIONS).
+        'Deploy' => ['deploy.view', 'deploy.edit', 'deploy.share'],
         'Webhooks' => ['webhooks.view', 'webhooks.edit'],
         // Identity-provider configuration is an authentication trust root. Delegates may
         // inspect its redacted state, but only legacy/full administrators may mutate it.

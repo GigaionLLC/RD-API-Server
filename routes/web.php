@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\DeployTokenController;
 use App\Http\Controllers\Admin\DeviceController;
 use App\Http\Controllers\Admin\DeviceGroupController;
 use App\Http\Controllers\Admin\GroupController;
+use App\Http\Controllers\Admin\InstallShareController;
 use App\Http\Controllers\Admin\LdapController;
 use App\Http\Controllers\Admin\OauthProviderController;
 use App\Http\Controllers\Admin\RecordingController;
@@ -26,13 +27,34 @@ use App\Http\Controllers\Admin\TwoFactorController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WebClientController;
 use App\Http\Controllers\Admin\WebhookController;
+use App\Http\Controllers\InstallPageController;
 use App\Http\Controllers\MetricsController;
+use App\Http\Controllers\PublicInstallShareController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/admin');
 
 // Prometheus metrics (token-gated in the controller; 404 when no token is configured).
 Route::get('/metrics', [MetricsController::class, 'index'])->name('metrics');
+
+/*
+ * Public install link (`/s/<token>`): this server's install instructions for someone who has no
+ * account here. Unauthenticated by design, so three things guard it — the server-wide switch
+ * (default off), a per-IP rate limit, and a 32-byte token whose SHA-256 digest is all that is
+ * stored. Every unusable token answers the same 404, and the response is `no-store`/`noindex`.
+ */
+Route::get('/s/{token}', [PublicInstallShareController::class, 'show'])
+    ->middleware('throttle:install-share')
+    ->name('install-share.show');
+
+/*
+ * Personal install page: any signed-in account may see how to install the client on its own
+ * machine. It is deliberately not behind the console's `admin` gate, and it shows the same
+ * content a public share link does — no console data at all.
+ */
+Route::middleware(['auth'])->group(function () {
+    Route::get('/me/install', [InstallPageController::class, 'show'])->name('me.install');
+});
 
 /*
  * Admin console (dark dashboard).
@@ -196,6 +218,14 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::post('/admin/client-config', [ClientConfigController::class, 'generate'])->middleware('permission:deploy.view')->name('admin.client-config.generate');
     Route::get('/admin/client-config/options', [ClientConfigController::class, 'options'])->middleware('permission:deploy.view')->name('admin.client-config.options');
     Route::post('/admin/client-config/options', [ClientConfigController::class, 'build'])->middleware('permission:deploy.view')->name('admin.client-config.build');
+
+    // Public install links — the `/s/<token>` addresses handed to people without an account.
+    // Reading the page is a deploy-view job; minting, revoking and the server-wide switch are
+    // server-wide actions and need `deploy.share` from an unrestricted administrator.
+    Route::get('/admin/install-shares', [InstallShareController::class, 'index'])->middleware('permission:deploy.view')->name('admin.install-shares.index');
+    Route::put('/admin/install-shares/setting', [InstallShareController::class, 'setting'])->middleware('permission:deploy.share')->name('admin.install-shares.setting');
+    Route::post('/admin/install-shares', [InstallShareController::class, 'store'])->middleware('permission:deploy.share')->name('admin.install-shares.store');
+    Route::delete('/admin/install-shares/{installShare}', [InstallShareController::class, 'revoke'])->middleware('permission:deploy.share')->name('admin.install-shares.revoke');
 
     // Outbound webhooks / notifications (Slack / Telegram / generic JSON).
     Route::get('/admin/webhooks', [WebhookController::class, 'index'])->middleware('permission:webhooks.view')->name('admin.webhooks.index');

@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Alarm;
 use App\Models\AuditConn;
 use App\Models\AuditFile;
+use App\Models\InstallShareEvent;
 use App\Models\LoginLog;
 use App\Models\SsoRoleSyncLog;
 use Illuminate\Console\Command;
@@ -38,7 +39,8 @@ class PruneAudit extends Command
 
         // Role synchronization writes a row per effective change or diagnosable skip, at login
         // rate, so it grows with the same shape as the audit feeds and prunes on the same window.
-        foreach ([AuditConn::class, AuditFile::class, LoginLog::class, Alarm::class, SsoRoleSyncLog::class] as $model) {
+        // Public install link events do too: one row per created, revoked and viewed link.
+        foreach ([AuditConn::class, AuditFile::class, LoginLog::class, Alarm::class, SsoRoleSyncLog::class, InstallShareEvent::class] as $model) {
             $total += $model::where('created_at', '<', $cutoff)->delete();
         }
 

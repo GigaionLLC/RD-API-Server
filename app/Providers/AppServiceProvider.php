@@ -71,5 +71,13 @@ class AppServiceProvider extends ServiceProvider
         // The browser approval step for an OIDC device login.
         RateLimiter::for('oidc-confirm', fn (Request $request): Limit => Limit::perMinute(30)
             ->by('rd-oidc-confirm:'.LoginThrottle::ipBucket($request->ip())));
+
+        // Public install links (`/s/<token>`). The visitor is anonymous by construction, so the
+        // only thing that can be counted is the source address: every token shares one bucket, so
+        // a script cannot spray guesses across addresses, and a person following a link never
+        // comes close to the ceiling. An over-limit request gets a bare 429 and therefore learns
+        // nothing about the token it tried.
+        RateLimiter::for('install-share', fn (Request $request): Limit => Limit::perMinute(30)
+            ->by('rd-install-share:'.LoginThrottle::ipBucket($request->ip())));
     }
 }
