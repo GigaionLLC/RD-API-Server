@@ -3,6 +3,17 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-13 05:00] - Client Config builder: per-OS commands and file edits (client config builder P2)
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `app/Services/ClientConfigBuilder.php` (new: per-OS `--option` lines, TOML merge-script rendering, TOML escaping), `app/Services/ClientConfigService.php` (`CLI_INVOCATIONS` shared with `installScript()`, quoting helpers public)
+- `app/Http/Controllers/Admin/ClientConfigController.php` (`build()` + per-key validation, safe flash, no-store), `routes/web.php` (`POST /admin/client-config/options`, `permission:deploy.view`)
+- `resources/client-config/merge-posix.sh.tmpl`, `resources/client-config/merge-windows.ps1.tmpl` (new, coordinator-tested scripts), `resources/views/admin/client_config/options.blade.php` (the page becomes the builder form + output panel), `public/assets/css/theme-dark.css` (`.rd-builder-bar`, `.rd-builder-control`, `.rd-path-list`)
+- `tests/Unit/ClientConfigBuilderTest.php` (new), `tests/Feature/ClientConfigBuilderTest.php` (new, executes the POSIX merge script), `e2e/accessibility.spec.ts`
+- `docs/modernization/18-client-option-apply-routes.md` (§7 "The builder")
+**Database/API Changes:** None. One new admin POST route (`admin.client-config.build`, `deploy.view`, `no-store`); the client API, the heartbeat push and every stored value are unchanged.
+**Summary:** Turned "Available options" into the builder: tick Include (or edit a value), get `rustdesk --option` lines for the settings layer and a RustDesk_local.toml / RustDesk_default.toml merge script per OS, with the same quoting the install script uses, per-OS paths, strategy/deny-list notes and a do-not-paste warning for secret values.
+
 ## [2026-12-12 21:00] - Client Config "Available options" page, Strategy editor labels, docs (client config builder P1.3–P1.5)
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**

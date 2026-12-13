@@ -108,3 +108,43 @@ keys are allow-listed against the catalog.
    another list, removed, or newly deny-listed. Classify each one in `config/client_options.php`.
 4. Re-check §1–§3 file references (`git grep` the function names) and update the "Verified
    against" line at the top.
+
+## 7. The builder
+
+`/admin/client-config/options` is the catalog **and** the builder. Tick **Include** next to the
+keys you want — or just edit a value, which includes its row for you — then **Generate commands**.
+The response is a POST-only, `no-store` page that keeps the selection in the form (secret values
+are never echoed back into an input) and shows one set of blocks per OS.
+
+What it emits, per tier:
+
+| Tier of the key | Output |
+|---|---|
+| `settings` | One `<binary> --option '<key>' '<value>'` line per key, with the binaries and the quoting rules `ClientConfigService::installScript()` uses (PowerShell on Windows, POSIX elsewhere). Under the block: which of these a strategy could push instead, and the deny-list warning for the keys a 1.5.3+ client drops from a push. |
+| `local` | The `RustDesk_local.toml` merge script for the OS, from `resources/client-config/merge-posix.sh.tmpl` / `merge-windows.ps1.tmpl`. |
+| `display` | The same script, pointed at `RustDesk_default.toml`. |
+| `builtin` | Nothing. Only a signed custom client can carry the key, so the row has no control. |
+| `other` | Nothing. No route applies the key at all. |
+
+An empty value is meaningful everywhere: `--option '<key>' ''` removes the key from
+`Config2.options`, and inside a TOML block the key is cut out of the existing `[options]` table
+instead of being set to an empty string.
+
+The merge scripts are not generated per request. They are the two templates above with only the
+file name, the per-OS path from §3, the `key = "value"` lines (TOML basic strings, so `\` and `"`
+are escaped) and the key-removal list substituted. They were tested on **mawk**, **BusyBox awk**
+and **PowerShell 7**, and `tests/Feature/ClientConfigBuilderTest.php` executes the POSIX one
+against a sample file in a temporary `HOME` on every run.
+
+Two properties matter when you touch them:
+
+- **A value can never start a line.** Values with control characters are rejected before
+  rendering, which is what stops a value from closing the POSIX here-document
+  (`RUSTDESK_OPTIONS`) or the PowerShell here-string (`'@`).
+- **Only the `[options]` table of the file it is pointed at is edited.** Keys are replaced in
+  place, removals are cut out, a `[options]` table is appended when the file has none, and a
+  following table (`[ui_flutter]`) is left exactly as it was. A `<file>.bak-<time>` copy is made
+  first and the result is written `0600`.
+
+Nothing here can set a builtin key, and nothing here produces a `custom.txt`: that needs
+RustDesk's own signing key (§2).
