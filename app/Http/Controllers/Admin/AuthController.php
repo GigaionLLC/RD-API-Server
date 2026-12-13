@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureCredentialVersion;
+use App\Models\LoginLog;
 use App\Models\User;
 use App\Services\LdapService;
+use App\Services\LoginAttemptRecorder;
 use App\Services\LocalPasswordHashService;
 use App\Services\OauthService;
 use App\Services\SsoRoleSyncService;
@@ -36,6 +38,7 @@ class AuthController extends Controller
         private readonly OauthService $oauth,
         private readonly LocalPasswordHashService $passwordHashes,
         private readonly SsoRoleSyncService $ssoRoleSync,
+        private readonly LoginAttemptRecorder $attempts,
     ) {}
 
     public function showLogin(): View|RedirectResponse
@@ -89,21 +92,29 @@ class AuthController extends Controller
         $state = (string) $request->query('state', '');
 
         if (($stash['op'] ?? null) !== $op || ($stash['state'] ?? null) === null || ! hash_equals((string) $stash['state'], $state)) {
+            $this->ssoFailure($request, 'sso_state_invalid');
+
             return redirect()->route('admin.login')->withErrors(['username' => 'SSO session expired or invalid. Try again.']);
         }
 
         if ($request->query('error') || ($code = (string) $request->query('code', '')) === '') {
+            $this->ssoFailure($request, 'sso_cancelled');
+
             return redirect()->route('admin.login')->withErrors(['username' => 'SSO sign-in was cancelled or failed.']);
         }
 
         $provider = $this->oauth->enabledProvider($op);
         if (! $provider) {
+            $this->ssoFailure($request, 'sso_unknown_provider');
+
             return redirect()->route('admin.login')->withErrors(['username' => 'Unknown or disabled SSO provider.']);
         }
 
         $resolved = $this->oauth->webResolveUser($provider, $code, $this->ssoCallbackUri($op), (string) ($stash['code_verifier'] ?? ''));
         $user = $resolved['user'];
         if (! $user) {
+            $this->ssoFailure($request, $resolved['failure'] === 'exchange' ? 'sso_exchange_failed' : 'sso_not_linked');
+
             // An exchange that never completed is not an account-linking problem, and saying so
             // sends the operator hunting through linked identities for a transport or credential
             // failure the log already explains.
@@ -116,9 +127,13 @@ class AuthController extends Controller
 
         // Console access: full admins and delegated (role-holding) admins only.
         if (! $user->is_admin && $user->adminRoles()->doesntExist()) {
+            $this->ssoFailure($request, 'not_admin', $user);
+
             return redirect()->route('admin.login')->withErrors(['username' => 'This account is not an administrator.']);
         }
         if (! $user->isActive()) {
+            $this->ssoFailure($request, 'account_disabled', $user);
+
             return redirect()->route('admin.login')->withErrors(['username' => 'This account is disabled.']);
         }
 
@@ -131,6 +146,7 @@ class AuthController extends Controller
         // branch never runs and the stale marker would sign the user out on their next click.
         $request->session()->put(EnsureCredentialVersion::SESSION_KEY, max(1, (int) $user->credential_version));
         $user->forceFill(['last_login_at' => now(), 'last_login_ip' => $request->ip()])->save();
+        $this->attempts->success($request, LoginLog::METHOD_SSO, $user, null, ['type' => LoginLog::TYPE_OAUTH]);
         $this->retireInitialPasswordFile($user);
 
         return redirect()->intended(route('admin.dashboard'));
@@ -170,6 +186,7 @@ class AuthController extends Controller
         $throttleKey = 'admin-login:'.Str::lower($credentials['username']).'|'.LoginThrottle::ipBucket($request->ip());
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
+            $this->attempts->failureOnce($throttleKey, $seconds, $request, LoginLog::METHOD_PASSWORD, 'throttled', null, $credentials['username']);
 
             return back()
                 ->withInput($request->only('username'))
@@ -177,6 +194,7 @@ class AuthController extends Controller
         }
         if (LoginThrottle::accountLocked($credentials['username'])) {
             $seconds = LoginThrottle::accountAvailableIn($credentials['username']);
+            $this->attempts->failureOnce(Str::lower($credentials['username']).'|'.LoginThrottle::ipBucket($request->ip()), $seconds, $request, LoginLog::METHOD_PASSWORD, 'account_locked', null, $credentials['username']);
 
             return back()
                 ->withInput($request->only('username'))
@@ -204,11 +222,13 @@ class AuthController extends Controller
         if (! $authenticated) {
             if (! Auth::attempt($credentials, $request->boolean('remember'))) {
                 // Unknown names pay for one hash check too, so timing does not reveal them.
-                if (! User::where('username', $credentials['username'])->exists()) {
+                $knownId = User::where('username', $credentials['username'])->value('id');
+                if ($knownId === null) {
                     Hash::check($credentials['password'], self::dummyHash());
                 }
                 RateLimiter::hit($throttleKey);
                 LoginThrottle::recordAccountFailure($credentials['username']);
+                $this->attempts->failure($request, LoginLog::METHOD_PASSWORD, 'invalid_credentials', is_numeric($knownId) ? (int) $knownId : null, $credentials['username']);
 
                 return back()
                     ->withInput($request->only('username'))
@@ -221,6 +241,7 @@ class AuthController extends Controller
                 Auth::logout();
                 RateLimiter::hit($throttleKey);
                 LoginThrottle::recordAccountFailure($credentials['username']);
+                $this->attempts->failure($request, LoginLog::METHOD_PASSWORD, 'invalid_credentials', (int) $localUser->id, $credentials['username']);
 
                 return back()
                     ->withInput($request->only('username'))
@@ -234,6 +255,7 @@ class AuthController extends Controller
                 Auth::logout();
                 RateLimiter::clear($throttleKey);
                 LoginThrottle::clearAccount($credentials['username']);
+                $this->attempts->failure($request, LoginLog::METHOD_PASSWORD, 'sso_required', (int) $localUser->id, $credentials['username']);
 
                 return back()
                     ->withInput($request->only('username'))
@@ -247,35 +269,41 @@ class AuthController extends Controller
 
         /** @var User $user */
         $user = Auth::user();
+        $method = $authenticated ? LoginLog::METHOD_LDAP : LoginLog::METHOD_PASSWORD;
 
         // Full admins and delegated admins (holding >=1 scoped admin role) may sign in to the
         // console; per-area access is then enforced by the permission middleware.
         if (! $user->is_admin && $user->adminRoles()->doesntExist()) {
             Auth::logout();
+            $this->attempts->failure($request, $method, 'not_admin', (int) $user->id, $credentials['username']);
 
             return back()->withErrors(['username' => 'This account is not an administrator.']);
         }
 
         if ($user->status === User::STATUS_DISABLED) {
             Auth::logout();
+            $this->attempts->failure($request, $method, 'account_disabled', (int) $user->id, $credentials['username']);
 
             return back()->withErrors(['username' => 'Account disabled']);
         }
 
         if ($user->status === User::STATUS_UNVERIFIED) {
             Auth::logout();
+            $this->attempts->failure($request, $method, 'account_unverified', (int) $user->id, $credentials['username']);
 
             return back()->withErrors(['username' => 'Account not verified']);
         }
 
         if (! $user->isActive()) {
             Auth::logout();
+            $this->attempts->failure($request, $method, 'account_disabled', (int) $user->id, $credentials['username']);
 
             return back()->withErrors(['username' => 'This account is disabled.']);
         }
 
         // Second factor: if TOTP is enabled, defer login to the challenge step (the user is
-        // logged back out and only re-authenticated once a valid code is supplied).
+        // logged back out and only re-authenticated once a valid code is supplied). The attempt is
+        // recorded when the challenge resolves (TwoFactorController), not here.
         if ($user->two_factor_enabled && $user->two_factor_secret) {
             return TwoFactorController::startChallenge($request, $user, $request->boolean('remember'));
         }
@@ -291,9 +319,20 @@ class AuthController extends Controller
             'last_login_at' => now(),
             'last_login_ip' => $request->ip(),
         ])->save();
+        $this->attempts->success($request, $method, $user, $credentials['username']);
         $this->retireInitialPasswordFile($user);
 
         return redirect()->intended(route('admin.dashboard'));
+    }
+
+    /**
+     * Record a failed console SSO callback. The provider key is not free text from the user, but
+     * the attempted identity is unknown until the exchange succeeds, so only a resolved user is
+     * attached.
+     */
+    private function ssoFailure(Request $request, string $reason, ?User $user = null): void
+    {
+        $this->attempts->failure($request, LoginLog::METHOD_SSO, $reason, $user?->id, $user?->username, ['type' => LoginLog::TYPE_OAUTH]);
     }
 
     private static function dummyHash(): string

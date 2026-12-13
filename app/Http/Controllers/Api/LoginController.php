@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuthToken;
+use App\Models\LoginLog;
 use App\Models\User;
 use App\Services\LdapService;
+use App\Services\LoginAttemptRecorder;
 use App\Services\LocalPasswordHashService;
 use App\Services\OauthService;
 use App\Services\SsoRoleSyncService;
@@ -33,6 +35,7 @@ class LoginController extends Controller
         private readonly LdapService $ldap,
         private readonly LocalPasswordHashService $passwordHashes,
         private readonly SsoRoleSyncService $ssoRoleSync,
+        private readonly LoginAttemptRecorder $attempts,
     ) {}
 
     /**
@@ -74,21 +77,33 @@ class LoginController extends Controller
         $passwordInput = $request->input('password', '');
         $password = is_string($passwordInput) ? $passwordInput : '';
         $type = (string) $request->input('type', '');
+        $firstFactor = $this->ldap->enabled() ? LoginLog::METHOD_LDAP : LoginLog::METHOD_PASSWORD;
 
         if ($username === '') {
-            return response()->json(['error' => 'Username is required']);
+            return $this->rejected($request, 'Username is required', $firstFactor, 'invalid_request', null, null);
         }
 
         // The stock email_code request intentionally omits the password. Bound only the
         // credentials first step and retain the client's HTTP 200 error contract.
         if ($type !== 'email_code'
             && (! is_string($passwordInput) || mb_strlen($password) > AccountPasswordPolicy::MAX_LENGTH)) {
-            return response()->json(['error' => 'Invalid username or password']);
+            return $this->rejected($request, 'Invalid username or password', $firstFactor, 'invalid_request', null, $username);
         }
 
         // Per-account ceiling across all source addresses, checked before any LDAP bind so this
         // endpoint cannot be used to lock directory accounts faster than the ceiling allows.
         if ($type !== 'email_code' && LoginThrottle::accountLocked($username)) {
+            $this->attempts->failureOnce(
+                Str::lower($username).'|'.LoginThrottle::ipBucket($request->ip()),
+                60,
+                $request,
+                $firstFactor,
+                'account_locked',
+                null,
+                $username,
+                LoginAttemptRecorder::clientContext($request),
+            );
+
             return response()->json(
                 ['error' => 'Too many login attempts. Please wait a few minutes and try again.'],
                 429,
@@ -123,8 +138,11 @@ class LoginController extends Controller
         // --- Second-factor submission ---------------------------------------------------
         if ($type === 'email_code') {
             // No account state is revealed here: this request carries no password.
+            $secondFactor = $user?->login_verify === User::LOGIN_VERIFY_TOTP
+                ? LoginLog::METHOD_TOTP
+                : LoginLog::METHOD_EMAIL_CODE;
             if (! $user || ! $user->isActive()) {
-                return response()->json(['error' => 'Wrong or expired verification code']);
+                return $this->rejected($request, 'Wrong or expired verification code', $secondFactor, 'invalid_code', $user, $username);
             }
 
             $verificationCode = (string) ($request->input('verificationCode') ?? $request->input('code') ?? '');
@@ -156,10 +174,10 @@ class LoginController extends Controller
             }
 
             if (! $verified) {
-                return response()->json(['error' => 'Wrong or expired verification code']);
+                return $this->rejected($request, 'Wrong or expired verification code', $secondFactor, 'invalid_code', $user, $username);
             }
 
-            return response()->json($this->authBody($user, $request));
+            return response()->json($this->authBody($user, $request, $secondFactor, $username));
         }
 
         // First-factor: verify the password. LDAP-verified logins skip the local hash check
@@ -173,34 +191,35 @@ class LoginController extends Controller
             if ($user === null || ! $passwordValid || ! $this->passwordHashes->upgradeIfNeeded($user, $password)) {
                 LoginThrottle::recordAccountFailure($username);
 
-                return response()->json(['error' => 'Invalid username or password']);
+                return $this->rejected($request, 'Invalid username or password', $firstFactor, 'invalid_credentials', $user, $username);
             }
         }
 
         if (! $user) {
             LoginThrottle::recordAccountFailure($username);
 
-            return response()->json(['error' => 'Invalid username or password']);
+            return $this->rejected($request, 'Invalid username or password', $firstFactor, 'invalid_credentials', null, $username);
         }
 
         LoginThrottle::clearAccount($username);
+        $method = $ldapAuthenticated ? LoginLog::METHOD_LDAP : LoginLog::METHOD_PASSWORD;
 
         // Reject non-active accounts with a status-specific message before any token issuance.
         if ($user->status === User::STATUS_DISABLED) {
-            return response()->json(['error' => 'Account disabled']);
+            return $this->rejected($request, 'Account disabled', $method, 'account_disabled', $user, $username);
         }
         if ($user->status === User::STATUS_UNVERIFIED) {
-            return response()->json(['error' => 'Account not verified']);
+            return $this->rejected($request, 'Account not verified', $method, 'account_unverified', $user, $username);
         }
         if (! $user->isActive()) {
-            return response()->json(['error' => 'This account is disabled']);
+            return $this->rejected($request, 'This account is disabled', $method, 'account_disabled', $user, $username);
         }
 
         // SSO-only accounts may not authenticate with a local password. The LDAP path (which
         // sets $ldapAuthenticated) and the OIDC flow are unaffected — only block the local
         // password submission (a credentials first-factor that did not pass LDAP).
         if ($user->force_sso && ! $ldapAuthenticated) {
-            return response()->json(['error' => 'This account must sign in via SSO']);
+            return $this->rejected($request, 'This account must sign in via SSO', $method, 'sso_required', $user, $username);
         }
 
         // TOTP submitted alongside credentials (client may send tfaCode immediately).
@@ -216,15 +235,15 @@ class LoginController extends Controller
                     // unlimited distributed guessing of the second factor on this path.
                     LoginThrottle::recordAccountFailure($username);
 
-                    return response()->json(['error' => 'Wrong 2FA code']);
+                    return $this->rejected($request, 'Wrong 2FA code', LoginLog::METHOD_TOTP, 'invalid_code', $user, $username);
                 }
 
-                return response()->json($this->authBody($user, $request));
+                return response()->json($this->authBody($user, $request, LoginLog::METHOD_TOTP, $username));
             }
 
             if ($rustdeskId === '' || $uuid === ''
                 || mb_strlen($rustdeskId) > 255 || mb_strlen($uuid) > 255) {
-                return response()->json(['error' => 'Device identity is required for two-factor verification']);
+                return $this->rejected($request, 'Device identity is required for two-factor verification', LoginLog::METHOD_TOTP, 'missing_device_identity', $user, $username);
             }
 
             $challengeSecret = $this->twoFactor->issueTotpChallenge($user, $uuid, $rustdeskId);
@@ -242,10 +261,10 @@ class LoginController extends Controller
         if ($user->login_verify === User::LOGIN_VERIFY_EMAIL) {
             if ($rustdeskId === '' || $uuid === ''
                 || mb_strlen($rustdeskId) > 255 || mb_strlen($uuid) > 255) {
-                return response()->json(['error' => 'Device identity is required for email verification']);
+                return $this->rejected($request, 'Device identity is required for email verification', LoginLog::METHOD_EMAIL_CODE, 'missing_device_identity', $user, $username);
             }
             if (empty($user->email)) {
-                return response()->json(['error' => 'No email address is configured for this account']);
+                return $this->rejected($request, 'No email address is configured for this account', LoginLog::METHOD_EMAIL_CODE, 'no_email', $user, $username);
             }
 
             $challenge = $this->twoFactor->issueEmailCode($user, $uuid, $rustdeskId);
@@ -268,7 +287,24 @@ class LoginController extends Controller
         }
 
         // No second factor required.
-        return response()->json($this->authBody($user, $request));
+        return response()->json($this->authBody($user, $request, $method, $username));
+    }
+
+    /**
+     * Record a failed attempt and return the client's HTTP 200 error body (contract §3).
+     */
+    private function rejected(Request $request, string $error, string $method, string $reason, ?User $user, ?string $username): JsonResponse
+    {
+        $this->attempts->failure(
+            $request,
+            $method,
+            $reason,
+            $user?->id,
+            $username,
+            LoginAttemptRecorder::clientContext($request),
+        );
+
+        return response()->json(['error' => $error]);
     }
 
     private static function dummyHash(): string
@@ -306,9 +342,16 @@ class LoginController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function authBody(User $user, Request $request): array
+    private function authBody(User $user, Request $request, string $method, string $username): array
     {
         $token = $this->issueToken($user, $request);
+        $this->attempts->success(
+            $request,
+            $method,
+            $user,
+            $username,
+            ['auth_token_id' => (int) $token->id] + LoginAttemptRecorder::clientContext($request),
+        );
 
         return [
             'access_token' => $token->token,

@@ -79,21 +79,30 @@ class AuditController extends Controller
     public function logins(Request $request): View
     {
         $q = trim((string) $request->query('q', ''));
+        $status = $this->loginStatusFilter($request);
 
-        $logs = $this->loginsQuery($request->user(), $q)->paginate(30)->appends($request->query());
+        $logs = $this->loginsQuery($request->user(), $q, $status)->paginate(30)->appends($request->query());
 
-        return view('admin.audit.logins', compact('logs', 'q'));
+        return view('admin.audit.logins', compact('logs', 'q', 'status'));
     }
 
     public function exportLogins(Request $request): StreamedResponse
     {
-        $query = $this->loginsQuery($request->user(), trim((string) $request->query('q', '')));
+        $query = $this->loginsQuery($request->user(), trim((string) $request->query('q', '')), $this->loginStatusFilter($request));
 
         return $this->streamCsv('login-audit', [
-            'time', 'user', 'client', 'device_id', 'platform', 'ip',
+            'time', 'result', 'method', 'reason', 'user', 'attempted_name', 'client', 'device_id', 'platform', 'ip', 'user_agent',
         ], $query, fn (LoginLog $r): array => [
-            (string) $r->created_at, $r->user->username ?? '', $r->client, $r->device_id, $r->platform, $r->ip,
+            (string) $r->created_at, $r->status, $r->method, $r->failure_reason, $r->user->username ?? '', $r->username,
+            $r->client, $r->device_id, $r->platform, $r->ip, $r->user_agent,
         ]);
+    }
+
+    private function loginStatusFilter(Request $request): ?string
+    {
+        $status = $request->query('status');
+
+        return in_array($status, [LoginLog::STATUS_SUCCESS, LoginLog::STATUS_FAILURE], true) ? $status : null;
     }
 
     // --- Query builders (shared by the view + CSV export) -------------------------------
@@ -132,15 +141,18 @@ class AuditController extends Controller
     /**
      * @return Builder<LoginLog>
      */
-    private function loginsQuery(User $actor, string $q): Builder
+    private function loginsQuery(User $actor, string $q, ?string $status = null): Builder
     {
         return $this->scope->scopeUserOwnedRecords(LoginLog::query(), $actor, 'audit.view')
             ->with('user:id,username')
             ->when($q !== '', fn (Builder $query) => $query->where(fn (Builder $w) => $w
                 ->where('client', 'like', "%{$q}%")
+                ->orWhere('username', 'like', "%{$q}%")
                 ->orWhere('device_id', 'like', "%{$q}%")
                 ->orWhere('ip', 'like', "%{$q}%")
                 ->orWhere('platform', 'like', "%{$q}%")))
-            ->orderByDesc('created_at');
+            ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
     }
 }
