@@ -27,6 +27,7 @@ not reachable from the menu, and an item whose permission differs from its route
 | **Deploy & configure clients → Install tokens** | Deploy tokens | Enrollment credentials a client presents to register. |
 | **People → Users** | — | User identities, account state, admin access, group membership. |
 | **People → User groups** | — | Groups used for shared access, policy assignment and delegated administration. |
+| **People → Connection rules** | Access rules | Ordered allow/deny rules per user or group, the default action, and the "can user X reach device Y?" tester; control roles live here too. |
 | **People → Shared address books** | Address books | Personal and shared peer lists with tags and collaborators. |
 | **People → Admin roles** | — | Global, individual and group-scoped console permissions. |
 | **Sign-in & identity → Single sign-on** | OAuth providers | OAuth/OIDC providers, client credentials, automatic registration. |

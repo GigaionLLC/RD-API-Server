@@ -166,6 +166,8 @@ contract. Status: ⬜ not started · 🟦 in progress · ✅ done+verified.
 | Strategy settings-push | ✅ | heartbeat config_options push, priority device>user>group, verified |
 | Preset auto-registration | ✅ | sysinfo OPTION_PRESET_* → strategy/device-group/address-book on first upload only, fill-blanks, existing groups only (v1.7.0), verified |
 | Access control / roles | ⬜ | teams/MSP |
+| Connection rules (allow/deny, default action, tester) | ✅ | ordered rules per user/group → device/group/all, one evaluator shared by tester and enforcement, deny queued on the force-disconnect channel (`rd:disconnect:*`) after the audit report, alarm `access_rule_denied`; after-the-fact by design — see [../access-rules.md](../access-rules.md) |
+| Control roles (per-session permissions) | ⬜ | model + console shipped; **not enforced**: no RustDesk 1.4.9–1.5.5 channel accepts a per-session set, and a device strategy cannot be scoped to the rule's subject |
 
 ## Cross-cutting
 | Item | Status |

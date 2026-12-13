@@ -61,6 +61,11 @@ command, backed by MariaDB.
 - **Device groups** (with a designated default for new devices), Users, User groups
 - **Access control** (cumulative user‑group + device‑group grants) and **Admin roles**
   (scoped, delegated console permissions; `is_admin` = full access)
+- **Connection rules** — ordered allow/deny rules per user or user group against a device, a
+  device group, or the whole fleet, with a configurable default action, an admin tester, and
+  after‑the‑fact enforcement through the force‑disconnect channel
+  ([docs/access-rules.md](docs/access-rules.md)); **control roles** (named in‑session permission
+  sets) are recorded on allow rules but not enforced yet
 - **Active sessions** + force‑disconnect, **Alerts**, **Session recordings**, **Install tokens**,
   **Waiting for approval**
 - **Single sign‑on** (OAuth/OIDC), **LDAP/AD**, **SSO role mapping**, **SMTP** settings; connection /
