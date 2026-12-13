@@ -22,9 +22,9 @@
     <div class="rd-stack rd-stack--lg">
         <header class="rd-page-header">
             <div class="rd-page-header__copy">
-                <div class="rd-breadcrumb" aria-label="Breadcrumb">Overview / Dashboard</div>
+                @include('admin.partials.breadcrumb', ['route' => 'admin.dashboard'])
                 <p class="rd-page-header__eyebrow">Remote operations</p>
-                <h1 class="rd-page-header__title">Fleet overview</h1>
+                <h1 class="rd-page-header__title">Dashboard</h1>
                 <p class="rd-page-header__description">
                     Monitor availability, recent enrollment, and connection activity from one operational view.
                 </p>

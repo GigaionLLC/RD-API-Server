@@ -45,25 +45,31 @@ command, backed by MariaDB.
 
 **Admin console (dark dashboard)**
 - Dashboard with live stats & charts; brute‑force‑throttled login with optional **TOTP 2FA**
-- **Devices** — searchable list with **bulk‑assign** owner / device group / strategy, live‑search pickers
-- **Strategies** editor laid out like the RustDesk client's **Settings** (General / Security / Network),
-  ~55 catalogued `config_options` with tri‑state toggles + "set all", plus custom keys and
-  device/user/group assignment. A value an administrator stored always wins: it is never added,
-  rewritten or dropped by the server, and a stored value its control cannot express renders as
-  `Custom: …` instead of silently reverting to "Default" on the next save
-- **Address Books** — RustDesk‑client‑style manager (peer cards, tags, add/edit dialogs) for **any** user's book,
+- **Devices** — searchable list with **bulk‑assign** owner / device group / policy, live‑search pickers
+- **Device policies** (RustDesk strategies) editor laid out like the RustDesk client's **Settings**
+  (General / Security / Network), ~55 catalogued `config_options` with tri‑state toggles + "set
+  all", plus custom keys and device/user/group assignment. A value an administrator stored always
+  wins: it is never added, rewritten or dropped by the server, and a stored value its control
+  cannot express renders as `Custom: …` instead of silently reverting to "Default" on the next save
+- **Shared address books** — RustDesk‑client‑style manager (peer cards, tags, add/edit dialogs) for **any** user's book,
   with **shared / team books** (collaborators at read · read‑write · full‑control)
-- **Webhooks / notifications** — push alarms and connection / device events to **Slack**, **Telegram**,
+- **Webhooks / notifications** — push alerts and connection / device events to **Slack**, **Telegram**,
   or a generic **HMAC‑signed** JSON endpoint, with per‑hook test + delivery status
-- **Client Config generator** — produce a server‑config string, mobile **QR**, per‑OS `--config`
+- **Install & connect** — produce a server‑config string, mobile **QR**, per‑OS `--config`
   command, and renamed‑installer filename to roll out pre‑configured clients
 - **API Keys** — scoped keys for the **admin REST API** (`/api/v1`)
-- **Device groups** (with a designated default for new devices), Users, User Groups
-- **Access control** (cumulative user‑group + device‑group grants) and **Admin Roles**
+- **Device groups** (with a designated default for new devices), Users, User groups
+- **Access control** (cumulative user‑group + device‑group grants) and **Admin roles**
   (scoped, delegated console permissions; `is_admin` = full access)
-- **Live Sessions** + force‑disconnect, **Alarms**, **Recordings**, **Deploy Tokens**, **Pending Devices**
-- **OAuth providers**, **LDAP/AD**, **SMTP** settings; connection / file / login / console‑operation audit logs
+- **Active sessions** + force‑disconnect, **Alerts**, **Session recordings**, **Install tokens**,
+  **Waiting for approval**
+- **Single sign‑on** (OAuth/OIDC), **LDAP/AD**, **SSO role mapping**, **SMTP** settings; connection /
+  file / sign‑in / admin‑action audit logs
 - Email subsystem with DB‑managed templates + send logs
+
+The console menu is organised by task rather than by RustDesk's own vocabulary —
+**[where things are](docs/admin-navigation.md)** maps every page to the term it used to be
+called and to what it does.
 
 **Admin REST API (`/api/v1`)** — programmatic access with scoped API keys
 (`Authorization: Bearer <key>` or `X-API-Key`): devices, users, strategies, audit, address‑book

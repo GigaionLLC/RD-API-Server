@@ -116,7 +116,7 @@ class StrategyCatalogTest extends TestCase
         // them (docs/modernization/18-client-option-apply-routes.md §4). e() because the sentence
         // carries an apostrophe, which Blade escapes.
         $builtin = e('RustDesk 1.5 reads this only from a custom-built client, so pushing it in a strategy has no effect.');
-        $perUser = e("RustDesk 1.5 keeps this in each user's own settings file, so pushing it in a strategy has no effect. See Client Config → Available options.");
+        $perUser = e("RustDesk 1.5 keeps this in each user's own settings file, so pushing it in a strategy has no effect. See Install & connect → Client settings builder.");
 
         $this->assertStringContainsString($builtin, $this->optionBlock($content, 'hide-tray'));
         $this->assertStringNotContainsString($perUser, $this->optionBlock($content, 'hide-tray'));

@@ -9,6 +9,7 @@
 
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
+            @include('admin.partials.breadcrumb', ['route' => 'admin.webhooks.index'])
             <p class="rd-page-header__eyebrow">Integrations</p>
             <h1 class="rd-page-header__title">Webhooks</h1>
             <p class="rd-page-header__description">Send operational events to Slack, Telegram, or a generic HTTP endpoint.</p>

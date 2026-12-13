@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', 'Device Groups')
+@section('title', 'Device groups')
 @php
     $canEdit = auth()->user()->hasPermission('device_groups.edit');
     $canViewUserGroups = auth()->user()->hasPermission('groups.view');
@@ -10,8 +10,9 @@
 
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <p class="rd-page-header__eyebrow">Fleet</p>
-            <h1 class="rd-page-header__title">Device Groups</h1>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.device-groups.index'])
+            <p class="rd-page-header__eyebrow">Devices</p>
+            <h1 class="rd-page-header__title">Device groups</h1>
             <p class="rd-page-header__description">Organize fleet ownership and choose where new or ungrouped devices are placed.</p>
         </div>
         <div class="rd-page-header__actions rd-actions--wrap">

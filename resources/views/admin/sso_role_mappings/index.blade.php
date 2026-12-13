@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', 'SSO Role Mappings')
+@section('title', 'SSO role mapping')
 
 @php
     $kindLabels = [
@@ -13,8 +13,9 @@
 
     <header class="rd-page-header">
         <div>
-            <p class="rd-page-header__eyebrow">People &amp; Access</p>
-            <h1 class="rd-page-header__title">SSO role mappings</h1>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.sso-role-mappings.index'])
+            <p class="rd-page-header__eyebrow">Sign-in</p>
+            <h1 class="rd-page-header__title">SSO role mapping</h1>
             <p class="rd-page-header__description">
                 Membership of an identity-provider group grants a console role. Mappings are applied
                 at sign-in and revoked when a user leaves the group.

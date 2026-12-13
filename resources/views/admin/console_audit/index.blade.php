@@ -1,11 +1,12 @@
 @extends('layouts.admin')
-@section('title', 'Console Audit')
+@section('title', 'Admin actions')
 
 @section('content')
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <p class="rd-page-header__eyebrow">Activity &amp; Security</p>
-            <h1 class="rd-page-header__title">Console Operations</h1>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.console-audit.index'])
+            <p class="rd-page-header__eyebrow">Read-only history</p>
+            <h1 class="rd-page-header__title">Admin actions</h1>
             <p class="rd-page-header__description">Audit administrative requests by user, route, method, path, and source address.</p>
         </div>
     </header>

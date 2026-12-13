@@ -13,6 +13,7 @@
 @section('content')
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
+            @include('admin.partials.breadcrumb', ['route' => 'admin.settings.index'])
             <div class="rd-page-header__eyebrow">System</div>
             <h1 class="rd-page-header__title">Settings</h1>
             <p class="rd-page-header__description">{{ $canEdit ? 'Manage server key-value configuration and outbound email delivery.' : 'Review server key-value configuration and outbound email delivery.' }}</p>

@@ -122,9 +122,21 @@ The shared hierarchy is:
 ```
 
 The shell includes a keyboard-visible `.rd-skip-link`. Navigation is permission-aware and
-grouped by operational area: Overview, Fleet, People & access, Control, Audit & safety,
-Integrations, and System. The current destination uses `aria-current="page"` as well as the
-visual `.active` state.
+grouped by task: Home, Devices, Deploy & configure clients, People, Sign-in & identity, Activity &
+audit, Integrations, and System. The menu itself is data, not markup: `App\Support\AdminMenu`
+holds each group's label, each item's label, the term that page used to be called, its route,
+its active-route patterns and the permission its route is guarded by, and
+`admin/partials/sidebar.blade.php` only renders it. Page breadcrumbs (`admin/partials/breadcrumb`)
+and the setup guide's "Open …" buttons read the same definition, so a rename lands everywhere at
+once. The current destination uses `aria-current="page"` as well as the visual `.active` state.
+
+Each group is a `.rd-nav__group-toggle` button (`aria-expanded` / `aria-controls`) followed by its
+`.rd-nav__group-items`; the browser keeps the branch holding the current page open, remembers the
+operator's other choices in `localStorage` (`rd_nav_groups`), and leaves every group expanded when
+JavaScript does not run. `.rd-nav__filter` (the "Find a page" box) hides rows that are already in
+the DOM by matching the label and the `.rd-nav__item-hint` text — the term a page used to be
+called — and reveals that hint while the filter is active. Nothing about a group or the filter is
+sent to the server.
 
 Below `992px`, the sidebar becomes an off-canvas panel with a backdrop. Its toggle maintains
 `aria-expanded`; the panel maintains `aria-hidden`; backdrop click and `Escape` close it and

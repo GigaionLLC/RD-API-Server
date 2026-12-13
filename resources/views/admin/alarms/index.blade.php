@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', 'Alarms')
+@section('title', 'Alerts')
 
 @php
     $canEdit = auth()->user()->hasPermission('alarms.edit');
@@ -10,8 +10,9 @@
 
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <p class="rd-page-header__eyebrow">Activity &amp; Security</p>
-            <h1 class="rd-page-header__title">Alarms</h1>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.alarms.index'])
+            <p class="rd-page-header__eyebrow">Activity &amp; security</p>
+            <h1 class="rd-page-header__title">Alerts</h1>
             <p class="rd-page-header__description">Review security and operational alerts reported by managed devices.</p>
         </div>
     </header>

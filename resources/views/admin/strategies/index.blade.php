@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', 'Strategies')
+@section('title', 'Device policies')
 @php($canEdit = auth()->user()->hasPermission('strategies.edit'))
 
 @section('content')
@@ -7,9 +7,10 @@
 
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <p class="rd-page-header__eyebrow">Policies &amp; Rollout</p>
-            <h1 class="rd-page-header__title">Strategies</h1>
-            <p class="rd-page-header__description">Define client policy options and assign them across the managed fleet.</p>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.strategies.index'])
+            <p class="rd-page-header__eyebrow">Client policy</p>
+            <h1 class="rd-page-header__title">Device policies</h1>
+            <p class="rd-page-header__description">Define client policy options — a strategy, in RustDesk terms — and assign them across the managed fleet.</p>
         </div>
         @if ($canEdit)
         <div class="rd-page-header__actions">

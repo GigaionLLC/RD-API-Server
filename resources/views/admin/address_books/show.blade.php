@@ -70,7 +70,7 @@
     <div class="rd-stack rd-stack--lg">
         <header class="rd-page-header">
             <div class="rd-page-header__copy">
-                <div class="rd-breadcrumb" aria-label="Breadcrumb">People &amp; Access / Address Books / {{ $addressBook->name ?: 'Default' }}</div>
+                @include('admin.partials.breadcrumb', ['route' => 'admin.address-books.index', 'leaf' => $addressBook->name ?: 'Default'])
                 <p class="rd-page-header__eyebrow">Collaborative directory</p>
                 <h1 class="rd-page-header__title">{{ $addressBook->name ?: 'Default' }}</h1>
                 <p class="rd-page-header__description">Organize remote IDs, tags, and team access for <strong>{{ $owner }}</strong>.</p>

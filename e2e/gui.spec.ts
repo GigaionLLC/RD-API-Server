@@ -313,29 +313,105 @@ test('closed mobile navigation is inert and restores focus after dismissal', asy
     await expect(toggle).toBeFocused();
 });
 
-test('navigation group preferences persist without hiding the active page', async ({ page }, testInfo) => {
+test('a sidebar group collapses and expands with the mouse and the keyboard', async ({ page }, testInfo) => {
+    test.skip(!testInfo.project.name.startsWith('desktop'), 'Pointer and keyboard coverage runs on the desktop viewport.');
+
+    await signIn(page);
+    await uiReady(page);
+
+    // The dashboard lives in Home, so People starts closed: only the branch you are in is open.
+    const people = page.getByRole('button', { name: 'People', exact: true });
+    const users = page.getByRole('link', { name: 'Users', exact: true });
+    await expect(people).toHaveAttribute('aria-expanded', 'false');
+    await expect(users).toBeHidden();
+
+    await people.click();
+    await expect(people).toHaveAttribute('aria-expanded', 'true');
+    await expect(users).toBeVisible();
+
+    await people.click();
+    await expect(people).toHaveAttribute('aria-expanded', 'false');
+    await expect(users).toBeHidden();
+
+    // A button responds to Enter and Space natively; nothing is bound to a key handler.
+    await people.focus();
+    await page.keyboard.press('Enter');
+    await expect(people).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Space');
+    await expect(people).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('a group choice survives a reload and the current page always opens its group', async ({ page }, testInfo) => {
     test.skip(!testInfo.project.name.startsWith('desktop'), 'Desktop coverage exercises persistent grouped navigation.');
 
     await signIn(page);
     await uiReady(page);
 
-    const people = page.getByRole('button', { name: /People & access/i });
-    await people.click();
-    await expect(people).toHaveAttribute('aria-expanded', 'false');
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await uiReady(page);
-    await expect(page.getByRole('button', { name: /People & access/i })).toHaveAttribute('aria-expanded', 'false');
+    const devices = page.getByRole('button', { name: 'Devices', exact: true });
+    await expect(devices).toHaveAttribute('aria-expanded', 'false');
+    await devices.click();
+    await expect(devices).toHaveAttribute('aria-expanded', 'true');
 
-    await page.goto('/admin/users', { waitUntil: 'domcontentloaded' });
-    await uiReady(page);
-    const activePeople = page.getByRole('button', { name: /People & access/i });
-    await expect(activePeople).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('.rd-nav__item[aria-current="page"]')).toContainText('Users');
-    await activePeople.click();
-    await expect(activePeople).toHaveAttribute('aria-expanded', 'false');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await uiReady(page);
-    await expect(page.getByRole('button', { name: /People & access/i })).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('button', { name: 'Devices', exact: true })).toHaveAttribute('aria-expanded', 'true');
+
+    await page.goto('/admin/devices', { waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+    const activeDevices = page.getByRole('button', { name: 'Devices', exact: true });
+    await expect(activeDevices).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('.rd-nav__item[aria-current="page"]')).toContainText('All devices');
+
+    // Collapsing the branch you are in is allowed for the session, but a reload reopens it: the
+    // menu never hides the page the operator is looking at.
+    await activeDevices.click();
+    await expect(activeDevices).toHaveAttribute('aria-expanded', 'false');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+    await expect(page.getByRole('button', { name: 'Devices', exact: true })).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('the sidebar filter finds a page by the name it used to have', async ({ page }, testInfo) => {
+    test.skip(!testInfo.project.name.startsWith('desktop'), 'The filter box is a desktop scanning aid.');
+
+    await signIn(page);
+    await uiReady(page);
+
+    const filter = page.getByLabel('Find a page');
+
+    // "Strategies" is the RustDesk term for Device policies and is no longer a menu label.
+    await filter.fill('strategies');
+    await expect(page.locator('.rd-nav__group:not([hidden])')).toHaveCount(1);
+    const devicePolicies = page.getByRole('link', { name: /Device policies/ });
+    await expect(devicePolicies).toBeVisible();
+    await expect(devicePolicies.locator('.rd-nav__item-hint')).toHaveText('Previously: Strategies');
+    await expect(devicePolicies.locator('.rd-nav__item-hint')).toBeVisible();
+
+    await filter.fill('zzzz');
+    await expect(page.locator('[data-nav-empty]')).toBeVisible();
+    await expect(page.locator('.rd-nav__group:not([hidden])')).toHaveCount(0);
+
+    await filter.fill('');
+    await expect(page.locator('[data-nav-empty]')).toBeHidden();
+    await expect(page.locator('.rd-nav__group[hidden]')).toHaveCount(0);
+});
+
+test('the grouped sidebar opens on mobile', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-dark', 'The off-canvas navigation is used below 992px.');
+
+    await signIn(page);
+    await uiReady(page);
+
+    await page.locator('.rd-sidebar__toggle').click();
+    const sidebar = page.locator('#rdSidebar');
+    await expect(sidebar).toHaveAttribute('aria-hidden', 'false');
+    const devices = sidebar.getByRole('button', { name: 'Devices', exact: true });
+    await expect(devices).toBeVisible();
+    await devices.click();
+    await expect(sidebar.getByRole('link', { name: /All devices/ })).toBeVisible();
+
+    await page.getByLabel('Find a page').fill('policies');
+    await expect(sidebar.getByRole('link', { name: /Device policies/ })).toBeVisible();
 });
 
 test('implicit form submission still requires the shared confirmation dialog', async ({ page }) => {
@@ -475,7 +551,7 @@ test('sso role mapping screen creates a mapping and shows it in the list', async
 
     await page.goto('/admin/sso-role-mappings', { waitUntil: 'domcontentloaded' });
     await uiReady(page);
-    await expect(page.locator('.rd-page-header__title')).toHaveText('SSO role mappings');
+    await expect(page.locator('.rd-page-header__title')).toHaveText('SSO role mapping');
     await expectNoPageOverflow(page);
 
     await page.getByRole('link', { name: /new mapping/i }).click();

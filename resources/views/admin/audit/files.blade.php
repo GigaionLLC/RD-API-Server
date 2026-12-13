@@ -1,11 +1,12 @@
 @extends('layouts.admin')
-@section('title', 'File Transfers')
+@section('title', 'File transfers')
 
 @section('content')
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <p class="rd-page-header__eyebrow">Activity &amp; Security</p>
-            <h1 class="rd-page-header__title">File Transfers</h1>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.audit.files'])
+            <p class="rd-page-header__eyebrow">Read-only history</p>
+            <h1 class="rd-page-header__title">File transfers</h1>
             <p class="rd-page-header__description">Inspect files and directories transferred during remote sessions.</p>
         </div>
     </header>

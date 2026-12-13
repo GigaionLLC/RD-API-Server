@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', 'Admin Roles')
+@section('title', 'Admin roles')
 
 @php
     $typeLabels = [
@@ -14,8 +14,9 @@
 
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <p class="rd-page-header__eyebrow">People &amp; Access</p>
-            <h1 class="rd-page-header__title">Admin Roles</h1>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.roles.index'])
+            <p class="rd-page-header__eyebrow">People</p>
+            <h1 class="rd-page-header__title">Admin roles</h1>
             <p class="rd-page-header__description">Control administrative access with global, individual, and group-scoped roles.</p>
         </div>
         @if ($canEdit)

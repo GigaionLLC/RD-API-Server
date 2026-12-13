@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', 'Pending Devices')
+@section('title', 'Waiting for approval')
 @php($canEdit = auth()->user()->hasPermission('deploy.edit'))
 
 @section('content')
@@ -7,12 +7,13 @@
 
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <p class="rd-page-header__eyebrow">Fleet</p>
-            <h1 class="rd-page-header__title">Pending Devices</h1>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.devices.pending'])
+            <p class="rd-page-header__eyebrow">Devices</p>
+            <h1 class="rd-page-header__title">Waiting for approval</h1>
             <p class="rd-page-header__description">{{ $canEdit ? 'Approve or reject devices that registered through the deployment workflow.' : 'Review devices awaiting deployment approval.' }}</p>
         </div>
         <div class="rd-page-header__actions">
-            <a href="{{ route('admin.deploy-tokens.index') }}" class="rd-btn rd-btn--ghost"><i class="ri-key-2-line" aria-hidden="true"></i> Deploy Tokens</a>
+            <a href="{{ route('admin.deploy-tokens.index') }}" class="rd-btn rd-btn--ghost"><i class="ri-key-2-line" aria-hidden="true"></i> Install tokens</a>
         </div>
     </header>
 

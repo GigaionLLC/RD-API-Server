@@ -1,13 +1,14 @@
 @extends('layouts.admin')
-@section('title', 'API Keys')
+@section('title', 'API keys')
 
 @section('content')
     @include('admin.partials.flash')
 
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
+            @include('admin.partials.breadcrumb', ['route' => 'admin.api-keys.index'])
             <p class="rd-page-header__eyebrow">Integrations</p>
-            <h1 class="rd-page-header__title">API Keys</h1>
+            <h1 class="rd-page-header__title">API keys</h1>
             <p class="rd-page-header__description">Issue scoped credentials for trusted automation and external tools.</p>
         </div>
     </header>

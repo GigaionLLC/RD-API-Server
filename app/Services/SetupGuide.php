@@ -10,6 +10,7 @@ use App\Models\OauthProvider;
 use App\Models\Strategy;
 use App\Models\StrategyAssignment;
 use App\Models\User;
+use App\Support\AdminMenu;
 
 /**
  * The admin console's setup guide: the order a deployment is configured in, why each step
@@ -115,7 +116,7 @@ class SetupGuide
                 'why' => 'Clients can only find this deployment if they know its ID server, its public key and the API address. Until those are set, a client keeps talking to the public RustDesk network instead of to you.',
                 'required' => true,
                 'icon' => 'ri-server-line',
-                'link' => 'Client config',
+                'link' => $this->pageLabel('admin.client-config.index'),
                 'route' => 'admin.client-config.index',
                 'permission' => 'deploy.view',
                 'state' => fn (User $user): array => $this->serverState(),
@@ -134,10 +135,10 @@ class SetupGuide
             [
                 'key' => 'clients',
                 'title' => 'Get clients onto this server',
-                'why' => 'A device exists here only after its client points at this server. Client Config turns the connection details into a config string, a QR code and installer file names you can hand out.',
+                'why' => 'A device exists here only after its client points at this server. Install & connect turns the connection details into a config string, a QR code and installer file names you can hand out.',
                 'required' => true,
                 'icon' => 'ri-computer-line',
-                'link' => 'Client config',
+                'link' => $this->pageLabel('admin.client-config.index'),
                 'route' => 'admin.client-config.index',
                 'permission' => 'deploy.view',
                 'state' => fn (User $user): array => $this->clientsState(),
@@ -148,7 +149,7 @@ class SetupGuide
                 'why' => 'Groups are what you assign a strategy to and what the device list filters by. New devices land in the default group, so they are never left ungrouped.',
                 'required' => true,
                 'icon' => 'ri-stack-line',
-                'link' => 'Device groups',
+                'link' => $this->pageLabel('admin.device-groups.index'),
                 'route' => 'admin.device-groups.index',
                 'permission' => 'device_groups.view',
                 'state' => fn (User $user): array => $this->deviceGroupState(),
@@ -156,10 +157,10 @@ class SetupGuide
             [
                 'key' => 'strategy',
                 'title' => 'Default strategy',
-                'why' => 'A strategy is how this server pushes settings to clients without touching each machine. The default one applies to every device that has no more specific assignment.',
+                'why' => 'A device policy — a strategy, in RustDesk terms — is how this server pushes settings to clients without touching each machine. The default one applies to every device that has no more specific assignment.',
                 'required' => true,
                 'icon' => 'ri-settings-5-line',
-                'link' => 'Strategies',
+                'link' => $this->pageLabel('admin.strategies.index'),
                 'route' => 'admin.strategies.index',
                 'permission' => 'strategies.view',
                 'state' => fn (User $user): array => $this->strategyState(),
@@ -170,7 +171,7 @@ class SetupGuide
                 'why' => 'An assignment narrows a strategy to one device group, user or device — the usual way to give, say, servers a stricter policy than workstations. Devices without one fall back to the default strategy.',
                 'required' => false,
                 'icon' => 'ri-git-branch-line',
-                'link' => 'Strategies',
+                'link' => $this->pageLabel('admin.strategies.index'),
                 'route' => 'admin.strategies.index',
                 'permission' => 'strategies.view',
                 'state' => fn (User $user): array => $this->assignmentState(),
@@ -181,7 +182,7 @@ class SetupGuide
                 'why' => 'People need an account on this server before they can sign in from a client and have their devices and address books kept together.',
                 'required' => false,
                 'icon' => 'ri-group-line',
-                'link' => 'Users',
+                'link' => $this->pageLabel('admin.users.index'),
                 'route' => 'admin.users.index',
                 'permission' => 'users.view',
                 'state' => fn (User $user): array => $this->usersState(),
@@ -192,7 +193,7 @@ class SetupGuide
                 'why' => 'OAuth/OIDC providers and LDAP let people sign in with the identity they already have, instead of creating another local password.',
                 'required' => false,
                 'icon' => 'ri-shield-keyhole-line',
-                'link' => 'OAuth providers',
+                'link' => $this->pageLabel('admin.oauth-providers.index'),
                 'route' => 'admin.oauth-providers.index',
                 'permission' => 'oauth.view',
                 'state' => fn (User $user): array => $this->ssoState(),
@@ -203,7 +204,7 @@ class SetupGuide
                 'why' => 'A shared address book gives a team one list of peers to connect to, rather than each person keeping their own.',
                 'required' => false,
                 'icon' => 'ri-book-2-line',
-                'link' => 'Address books',
+                'link' => $this->pageLabel('admin.address-books.index'),
                 'route' => 'admin.address-books.index',
                 'permission' => 'address_books.view',
                 'state' => fn (User $user): array => $this->addressBookState(),
@@ -211,10 +212,10 @@ class SetupGuide
             [
                 'key' => 'device_options',
                 'title' => 'Settings a server cannot push',
-                'why' => 'A few client settings have no server-side switch at all, so they have to be applied on the device. Available options turns a selection into the commands and file edits that do it.',
+                'why' => 'A few client settings have no server-side switch at all, so they have to be applied on the device. Client settings builder turns a selection into the commands and file edits that do it.',
                 'required' => false,
                 'icon' => 'ri-equalizer-line',
-                'link' => 'Available options',
+                'link' => $this->pageLabel('admin.client-config.options'),
                 'route' => 'admin.client-config.options',
                 'permission' => 'deploy.view',
                 'state' => fn (User $user): array => [
@@ -223,6 +224,16 @@ class SetupGuide
                 ],
             ],
         ];
+    }
+
+    /**
+     * What the sidebar calls a page, so "Open …" on a step names the entry the operator has to
+     * click. A page that is not on the menu falls back to its route name, which is loud enough to
+     * be caught in review rather than silently inventing a second name for the same screen.
+     */
+    private function pageLabel(string $route): string
+    {
+        return AdminMenu::labelFor($route) ?? $route;
     }
 
     /**

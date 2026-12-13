@@ -14,7 +14,8 @@
 
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <p class="rd-page-header__eyebrow">People &amp; Access</p>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.users.index'])
+            <p class="rd-page-header__eyebrow">People</p>
             <h1 class="rd-page-header__title">Users</h1>
             <p class="rd-page-header__description">Manage identities, administrative access, account state, and group membership.</p>
         </div>
