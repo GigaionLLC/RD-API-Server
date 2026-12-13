@@ -5,14 +5,18 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Strategy;
 use App\Services\AdminScopeService;
+use App\Services\ClientConfigBuilder;
 use App\Services\ClientConfigService;
 use App\Services\ServerKeyService;
 use App\Support\ClientOptionCatalog;
+use App\Support\RustDeskTomlOptions;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use InvalidArgumentException;
 
@@ -48,6 +52,23 @@ class ClientConfigController extends Controller
         'other' => 'Not in 1.5.5',
     ];
 
+    /**
+     * The tiers a builder can emit a command or a file for. A built-in key only a signed custom
+     * client can carry, and an "other" key has no route at all, so neither may be included.
+     *
+     * @var list<string>
+     */
+    private const SETTABLE_TIERS = ['settings', 'local', 'display'];
+
+    /**
+     * The files an administrator may paste for the compare step, by the tier whose keys each one
+     * holds. RustDesk.toml is deliberately absent: it carries the device ID, the password and the
+     * key pair (docs/modernization/18-client-option-apply-routes.md §3).
+     *
+     * @var list<string>
+     */
+    private const COMPARABLE_TIERS = ['settings', 'local', 'display'];
+
     public function __construct(private readonly AdminScopeService $scope) {}
 
     public function index(Request $request, ClientConfigService $config): Response
@@ -60,31 +81,143 @@ class ClientConfigController extends Controller
     }
 
     /**
-     * Read-only catalog of every client option RustDesk 1.5.5 defines, with the apply routes that
-     * can reach it. Nothing is read from a strategy here, so no stored value — and no secret —
-     * can reach this page. The only input is optional GET filter parameters, which merely
-     * pre-select the filter controls: filtering runs in the page, so the whole table is
-     * server-rendered and stays complete without JavaScript.
+     * The catalog page and the builder form: every client option RustDesk 1.5.5 defines, the
+     * apply routes that can reach it, and — on the POST companion — a control per settable key.
+     * Nothing is read from a strategy here, so no stored value — and no secret — can reach this
+     * page. The only inputs are optional GET filter parameters, which merely pre-select the
+     * filter controls: filtering runs in the page, so the whole table is server-rendered and
+     * stays complete without JavaScript.
      */
     public function options(Request $request): View
     {
-        $tiers = ClientOptionCatalog::tiers();
-        $tierParam = $request->query('tier');
-        $routeParam = $request->query('route');
+        return view('admin.client_config.options', $this->optionViewData(
+            $request,
+            $this->selectionFromOldInput(),
+            null,
+        ));
+    }
 
-        $filters = [
-            'q' => mb_substr(trim(is_string($request->query('q')) ? $request->query('q') : ''), 0, 100),
-            'tier' => is_string($tierParam) && in_array($tierParam, $tiers, true) ? $tierParam : '',
-            'route' => is_string($routeParam) && array_key_exists($routeParam, self::ROUTE_LABELS) ? $routeParam : '',
-            'deny' => $request->boolean('deny'),
+    /**
+     * Build the commands and file edits for a hand-picked selection of options. Values are read
+     * from the POST body only (never a query string, where they would enter browser and proxy
+     * logs), never logged, and never flashed to the session for a sensitive key. The response
+     * carries no-store headers because its output can contain a secret.
+     *
+     * The optional compare step reads one pasted client config file to say what the output
+     * below would change in it. The paste is parsed in this request only: it is never stored,
+     * never logged, never flashed back, and only the diffed values of non-secret keys reach the
+     * page.
+     */
+    public function build(Request $request, ClientConfigBuilder $builder): Response|RedirectResponse
+    {
+        $payload = $request->request->all();
+        $canSetFullAdminOnly = $this->scope->isUnrestricted($request->user(), 'deploy.view');
+        $included = $this->requestedIncludeKeys($payload, $canSetFullAdminOnly);
+
+        // Empty textareas arrive as null (ConvertEmptyStringsToNull), so a paste is a string here.
+        $currentConfig = is_string($payload['current_config'] ?? null) ? $payload['current_config'] : '';
+        $compareTier = is_string($payload['current_config_file'] ?? null) ? $payload['current_config_file'] : '';
+
+        $rules = [
+            'include' => ['nullable', 'array', 'max:200'],
+            'include.*' => [
+                'string',
+                'distinct',
+                function (string $attribute, mixed $value, Closure $fail) use ($canSetFullAdminOnly): void {
+                    $key = is_string($value) ? $value : '';
+                    $option = ClientOptionCatalog::get($key);
+                    if ($option === null || ! in_array((string) ($option['tier'] ?? ''), self::SETTABLE_TIERS, true)) {
+                        // The raw value is a request string: never repeat it in a message.
+                        $fail('Only a client option the builder can emit may be included.');
+
+                        return;
+                    }
+                    if (! $canSetFullAdminOnly && in_array($key, ClientConfigService::FULL_ADMIN_ONLY_OPTION_KEYS, true)) {
+                        $fail('Only a full administrator can set '.$key.'.');
+                    }
+                },
+            ],
+            'values' => ['nullable', 'array'],
+            'current_config_file' => ['nullable', 'string', Rule::in(self::COMPARABLE_TIERS)],
+            'current_config' => [
+                'nullable',
+                'string',
+                function (string $attribute, mixed $value, Closure $fail) use ($compareTier): void {
+                    // The parser's own message states the rule and repeats nothing it read.
+                    $problem = RustDeskTomlOptions::problem(is_string($value) ? $value : '');
+                    if ($problem !== null) {
+                        $fail($problem);
+
+                        return;
+                    }
+                    if (! in_array($compareTier, self::COMPARABLE_TIERS, true)) {
+                        $fail('Choose which file you pasted, so the comparison knows where its keys live.');
+                    }
+                },
+            ],
         ];
 
-        return view('admin.client_config.options', [
-            'rows' => $this->optionRows(),
-            'filters' => $filters,
-            'routeLabels' => self::ROUTE_LABELS,
-            'tierLabels' => self::TIER_LABELS,
-        ]);
+        $messages = [
+            'current_config_file.in' => 'Choose RustDesk2.toml, RustDesk_local.toml or RustDesk_default.toml.',
+        ];
+        foreach ($included as $key) {
+            $option = ClientOptionCatalog::get($key) ?? [];
+            $rules['values.'.$key] = $this->valueRules($option);
+            $messages += $this->valueMessages('values.'.$key, (string) ($option['value'] ?? 'text'));
+        }
+
+        $validator = Validator::make($payload, $rules, $messages);
+
+        if ($validator->fails()) {
+            $response = redirect()
+                ->route('admin.client-config.options')
+                ->withErrors($validator)
+                // Only known keys and one-line non-secret values are restored: a rejected
+                // submission must not put an unrecognised string, or a secret, back in the page.
+                ->withInput($this->safeInput($payload, $included));
+
+            $this->applyNoStoreHeaders($response);
+
+            return $response;
+        }
+
+        $validated = $validator->validated();
+        $values = [];
+        foreach ($included as $key) {
+            $values[$key] = (string) ($validated['values'][$key] ?? '');
+        }
+
+        // A secret only reaches the output when a value was actually given for a key the
+        // catalog marks as sensitive.
+        $hasSensitive = false;
+        foreach ($values as $key => $value) {
+            if ($value !== '' && (bool) ((ClientOptionCatalog::get($key) ?? [])['sensitive'] ?? false)) {
+                $hasSensitive = true;
+            }
+        }
+
+        $selection = [];
+        foreach ($values as $key => $value) {
+            // A secret is never echoed back into an input, so its field comes back empty.
+            $selection[$key] = (bool) ((ClientOptionCatalog::get($key) ?? [])['sensitive'] ?? false) ? '' : $value;
+        }
+
+        // The paste is parsed here and dropped with the request: nothing is stored or logged.
+        $comparison = null;
+        if ($currentConfig !== '') {
+            $parsed = RustDeskTomlOptions::parse($currentConfig);
+            $comparison = $builder->compare($values, $compareTier, $parsed['options'], $parsed['unparsed']);
+        }
+
+        $response = response()->view('admin.client_config.options', $this->optionViewData(
+            $request,
+            ['include' => $included, 'values' => $selection],
+            $builder->build($values, $hasSensitive),
+            $comparison,
+        ));
+        $this->applyNoStoreHeaders($response);
+
+        return $response;
     }
 
     public function generate(Request $request, ClientConfigService $config): Response|RedirectResponse
@@ -207,7 +340,9 @@ class ClientConfigController extends Controller
 
     /**
      * Every catalog key with the routes derived for it, sorted by tier (the order the client reads
-     * its config layers) and then by key.
+     * its config layers) and then by key. The builder-only fields (`default`, `default_note`,
+     * `example`, `source`) are optional in the catalog, so a row simply carries null when its key
+     * does not define them.
      *
      * @return list<array<string, mixed>>
      */
@@ -230,11 +365,234 @@ class ClientConfigController extends Controller
                     'deny_listed_since' => $option['deny_listed_since'] ?? null,
                     'min_client' => $option['min_client'] ?? null,
                     'note' => $option['note'] ?? null,
+                    'source' => $this->rowText($option['source'] ?? null),
+                    'value' => (string) ($option['value'] ?? 'text'),
+                    'choices' => $this->rowChoices($option),
+                    'default' => $this->rowText($option['default'] ?? null),
+                    'default_note' => $this->rowText($option['default_note'] ?? null),
+                    'example' => $this->rowText($option['example'] ?? null),
+                    'settable' => in_array($tier, self::SETTABLE_TIERS, true),
+                    'full_admin_only' => in_array($key, ClientConfigService::FULL_ADMIN_ONLY_OPTION_KEYS, true),
                 ];
             })
             ->sortBy([['tier_rank', 'asc'], ['key', 'asc']])
             ->values()
             ->all();
+    }
+
+    /**
+     * A catalog value the form may show: a non-empty scalar, or nothing. An array (or anything
+     * else a future catalog field might hold) is never cast into "Array" inside a control, and an
+     * empty string is the same as an absent field.
+     */
+    private function rowText(mixed $value): ?string
+    {
+        if (! is_string($value) && ! is_int($value) && ! is_float($value)) {
+            return null;
+        }
+
+        $value = (string) $value;
+
+        return $value === '' ? null : $value;
+    }
+
+    /**
+     * The offered values for a choice option, with an explicit empty entry so "remove the key" is
+     * always selectable.
+     *
+     * @param  array<string, mixed>  $option
+     * @return array<string, string>
+     */
+    private function rowChoices(array $option): array
+    {
+        $choices = [];
+        foreach ((array) ($option['choices'] ?? []) as $value => $label) {
+            $choices[(string) $value] = is_string($label) || is_int($label) || is_float($label) ? (string) $label : (string) $value;
+        }
+
+        if (! array_key_exists('', $choices)) {
+            $choices = ['' => 'Remove the key'] + $choices;
+        }
+
+        return $choices;
+    }
+
+    /**
+     * The whole page: the catalog table, the filters, the builder form controls and — after a
+     * POST — the generated output and, when a file was pasted, what it would change there.
+     *
+     * @param  array{include: list<string>, values: array<string, string>}  $selection
+     * @param  array<string, mixed>|null  $output
+     * @param  array<string, mixed>|null  $comparison
+     * @return array<string, mixed>
+     */
+    private function optionViewData(Request $request, array $selection, ?array $output, ?array $comparison = null): array
+    {
+        $tiers = ClientOptionCatalog::tiers();
+        $tierParam = $request->query('tier');
+        $routeParam = $request->query('route');
+
+        $filters = [
+            'q' => mb_substr(trim(is_string($request->query('q')) ? $request->query('q') : ''), 0, 100),
+            'tier' => is_string($tierParam) && in_array($tierParam, $tiers, true) ? $tierParam : '',
+            'route' => is_string($routeParam) && array_key_exists($routeParam, self::ROUTE_LABELS) ? $routeParam : '',
+            'deny' => $request->boolean('deny'),
+        ];
+
+        return [
+            'rows' => $this->optionRows(),
+            'filters' => $filters,
+            'routeLabels' => self::ROUTE_LABELS,
+            'tierLabels' => self::TIER_LABELS,
+            'compareFiles' => self::COMPARABLE_TIERS,
+            'selection' => $selection,
+            'output' => $output,
+            'comparison' => $comparison,
+            'canSetFullAdminOnly' => $this->scope->isUnrestricted($request->user(), 'deploy.view'),
+        ];
+    }
+
+    /**
+     * The selection a rejected POST flashed back, filtered again on the way out: the form only
+     * ever shows catalog keys, and never a secret.
+     *
+     * @return array{include: list<string>, values: array<string, string>}
+     */
+    private function selectionFromOldInput(): array
+    {
+        $include = [];
+        foreach ((array) old('include', []) as $key) {
+            if (is_string($key) && ! in_array($key, $include, true) && ClientOptionCatalog::get($key) !== null) {
+                $include[] = $key;
+            }
+        }
+
+        $values = [];
+        foreach ((array) old('values', []) as $key => $value) {
+            if (! is_string($key) || ! is_string($value)) {
+                continue;
+            }
+            $option = ClientOptionCatalog::get($key);
+            if ($option === null || (bool) ($option['sensitive'] ?? false)) {
+                continue;
+            }
+            $values[$key] = $value;
+        }
+
+        return ['include' => $include, 'values' => $values];
+    }
+
+    /**
+     * The catalog keys this request may include, read from the raw body: the tiers a builder can
+     * emit, and a full-admin-only key only for an administrator allowed to set it. Anything else
+     * is dropped here, so it can never be echoed back into the page.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return list<string>
+     */
+    private function requestedIncludeKeys(array $payload, bool $canSetFullAdminOnly): array
+    {
+        $requested = $payload['include'] ?? [];
+        if (! is_array($requested)) {
+            return [];
+        }
+
+        $keys = [];
+        foreach ($requested as $value) {
+            if (! is_string($value) || in_array($value, $keys, true)) {
+                continue;
+            }
+            $option = ClientOptionCatalog::get($value);
+            if ($option === null || ! in_array((string) ($option['tier'] ?? ''), self::SETTABLE_TIERS, true)) {
+                continue;
+            }
+            if (! $canSetFullAdminOnly && in_array($value, ClientConfigService::FULL_ADMIN_ONLY_OPTION_KEYS, true)) {
+                continue;
+            }
+            $keys[] = $value;
+        }
+
+        return $keys;
+    }
+
+    /**
+     * The validation rules for one included key's value, per the catalog's own `value` type. An
+     * empty value is always allowed and means "remove the key so the client falls back to its
+     * default".
+     *
+     * @param  array<string, mixed>  $option
+     * @return list<mixed>
+     */
+    private function valueRules(array $option): array
+    {
+        return match ((string) ($option['value'] ?? 'text')) {
+            'bool' => ['nullable', 'string', Rule::in(['Y', 'N', ''])],
+            'choice' => ['nullable', 'string', Rule::in(array_keys($this->rowChoices($option)))],
+            'number' => ['nullable', 'string', 'regex:/\A(0|[1-9]\d*)(\.\d+)?\z/D'],
+            default => [
+                'nullable',
+                'string',
+                'max:1024',
+                static function (string $attribute, mixed $value, Closure $fail): void {
+                    if (ClientConfigService::containsControlCharacters((string) $value)) {
+                        $fail('A value must be a single line without control characters.');
+                    }
+                },
+            ],
+        };
+    }
+
+    /**
+     * Messages for one key's value rules, keyed by the exact attribute so an operator hears what
+     * the control accepts instead of the raw `values.<key>` field name.
+     *
+     * @return array<string, string>
+     */
+    private function valueMessages(string $attribute, string $type): array
+    {
+        return match ($type) {
+            'bool' => [$attribute.'.in' => 'Choose Y or N, or leave the field on "Not set" to remove the key.'],
+            'choice' => [$attribute.'.in' => 'Choose one of the offered values, or leave the field on "Not set" to remove the key.'],
+            'number' => [$attribute.'.regex' => 'Enter a number (digits, optionally with a decimal point), or leave the field empty to remove the key.'],
+            default => [$attribute.'.max' => 'A value may be at most 1024 characters long.'],
+        };
+    }
+
+    /**
+     * The part of a rejected submission the form may show again: catalog keys this request was
+     * allowed to include, one-line values only, and never a secret. The pasted client config is
+     * deliberately absent — only the file it was meant for comes back, so the operator can pick
+     * the comparison again without the paste entering the session.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  list<string>  $included
+     * @return array{include: list<string>, values: array<string, string>, current_config_file: string}
+     */
+    private function safeInput(array $payload, array $included): array
+    {
+        $values = [];
+        foreach ((array) ($payload['values'] ?? []) as $key => $value) {
+            if (! is_string($key) || ! is_string($value) || ! in_array($key, $included, true)) {
+                continue;
+            }
+            $option = ClientOptionCatalog::get($key);
+            if ($option === null || (bool) ($option['sensitive'] ?? false)) {
+                continue;
+            }
+            $value = mb_substr($value, 0, 1024);
+            if (ClientConfigService::containsControlCharacters($value)) {
+                continue;
+            }
+            $values[$key] = $value;
+        }
+
+        $tier = $payload['current_config_file'] ?? '';
+
+        return [
+            'include' => $included,
+            'values' => $values,
+            'current_config_file' => is_string($tier) && in_array($tier, self::COMPARABLE_TIERS, true) ? $tier : '',
+        ];
     }
 
     /**

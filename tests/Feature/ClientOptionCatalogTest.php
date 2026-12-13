@@ -32,6 +32,18 @@ class ClientOptionCatalogTest extends TestCase
     /** @var list<string> */
     private const VALUE_TYPES = ['bool', 'number', 'text', 'choice'];
 
+    /** The shape of a `source` value: one file and line in the RustDesk checkout. */
+    private const SOURCE_PATTERN = '/\A[\w.\/-]+\.(rs|dart):\d+\z/';
+
+    /** Every catalog key that carries this `default_note` was left unverified on purpose. */
+    private const NOT_VERIFIED = 'Not verified';
+
+    /** Hostnames an example may use (RFC 2606). */
+    private const EXAMPLE_HOSTS = ['example.com', 'example.org', 'example.net'];
+
+    /** The three address blocks RFC 5737 reserves for documentation. */
+    private const DOCUMENTATION_PREFIXES = ['192.0.2.', '198.51.100.', '203.0.113.'];
+
     public function test_every_key_in_the_four_client_lists_is_classified(): void
     {
         $fixture = $this->fixture();
@@ -217,6 +229,238 @@ class ClientOptionCatalogTest extends TestCase
         }
 
         $this->assertSame([], $problems, $this->report('config/client_options.php has malformed entries:', $problems));
+    }
+
+    public function test_every_entry_records_a_default_and_a_source(): void
+    {
+        $problems = [];
+        foreach (ClientOptionCatalog::all() as $key => $option) {
+            $default = $option['default'] ?? null;
+            if (! is_string($default)) {
+                $problems[] = sprintf('`%s` has no string default', $key);
+            }
+
+            $source = $option['source'] ?? null;
+            if (! is_string($source) || preg_match(self::SOURCE_PATTERN, $source) !== 1) {
+                $problems[] = sprintf(
+                    '`%s` has source %s; expected one path:line in the RustDesk tree, like src/client.rs:644',
+                    $key,
+                    is_string($source) ? '"'.$source.'"' : 'nothing',
+                );
+            }
+        }
+
+        $this->assertSame([], $problems, $this->report('config/client_options.php records no verifiable default for:', $problems));
+    }
+
+    public function test_examples_fit_the_value_type(): void
+    {
+        $problems = [];
+        foreach (ClientOptionCatalog::all() as $key => $option) {
+            $value = (string) ($option['value'] ?? '');
+            $default = (string) ($option['default'] ?? '');
+            $example = $option['example'] ?? null;
+            $unverified = $default === '' && ($option['default_note'] ?? '') === self::NOT_VERIFIED;
+
+            if (! is_string($example) || $example === '') {
+                $problems[] = sprintf('`%s` has no example', $key);
+
+                continue;
+            }
+
+            if ($value === 'bool') {
+                if ($default !== '' && ! in_array($default, ['Y', 'N'], true)) {
+                    $problems[] = sprintf('`%s` is a bool with default "%s"; expected Y or N', $key, $default);
+                }
+                if (! in_array($example, ['Y', 'N'], true)) {
+                    $problems[] = sprintf('`%s` is a bool with example "%s"; expected Y or N', $key, $example);
+                } elseif (in_array($default, ['Y', 'N'], true) && $example === $default) {
+                    $problems[] = sprintf('`%s` is a bool whose example repeats the default "%s"', $key, $default);
+                }
+            } elseif ($value === 'number') {
+                if ($default !== '' && ! is_numeric($default)) {
+                    $problems[] = sprintf('`%s` is a number with non-numeric default "%s"', $key, $default);
+                }
+                if (! is_numeric($example)) {
+                    $problems[] = sprintf('`%s` is a number with non-numeric example "%s"', $key, $example);
+                }
+            } elseif ($value === 'choice') {
+                $choices = is_array($option['choices'] ?? null) ? $option['choices'] : [];
+                if ($default !== '' && ! array_key_exists($default, $choices)) {
+                    $problems[] = sprintf('`%s` has default "%s", which is not one of its choices', $key, $default);
+                }
+                if (! array_key_exists($example, $choices)) {
+                    $problems[] = sprintf('`%s` has example "%s", which is not one of its choices', $key, $example);
+                } elseif ($example === $default) {
+                    $problems[] = sprintf('`%s` is a choice whose example repeats the default "%s"', $key, $default);
+                }
+            }
+
+            if ($unverified && $default === '' && $value === 'bool' && ! in_array($example, ['Y', 'N'], true)) {
+                $problems[] = sprintf('`%s` is a bool with example "%s"; expected Y or N', $key, $example);
+            }
+        }
+
+        $this->assertSame([], $problems, $this->report('config/client_options.php has examples that do not fit their value:', $problems));
+    }
+
+    public function test_examples_name_only_documentation_hosts_and_addresses(): void
+    {
+        // File names in an example ("icon.svg") are not host names; everything else with a dotted
+        // tail is treated as one and must be example.com/.org/.net.
+        $fileExtensions = [
+            'svg', 'png', 'jpg', 'jpeg', 'gif', 'txt', 'json', 'toml', 'yaml', 'yml', 'xml', 'md',
+            'rs', 'dart', 'php', 'pem', 'crt', 'der', 'key', 'sh', 'ps1', 'bat', 'exe', 'msi', 'zip',
+        ];
+
+        $problems = [];
+        foreach (ClientOptionCatalog::all() as $key => $option) {
+            $example = is_string($option['example'] ?? null) ? $option['example'] : '';
+
+            if (preg_match_all('/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/', $example, $ips) !== 0) {
+                foreach ($ips[0] as $ip) {
+                    $documentation = false;
+                    foreach (self::DOCUMENTATION_PREFIXES as $prefix) {
+                        if (str_starts_with($ip, $prefix)) {
+                            $documentation = true;
+                        }
+                    }
+                    if (! $documentation) {
+                        $problems[] = sprintf('`%s` uses %s; only the RFC 5737 blocks are allowed', $key, $ip);
+                    }
+                }
+            }
+
+            if (preg_match_all('#(?<![/\w.])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}#i', $example, $hosts) !== 0) {
+                foreach ($hosts[0] as $host) {
+                    if (in_array(strtolower(substr($host, strrpos($host, '.') + 1)), $fileExtensions, true)) {
+                        continue;
+                    }
+
+                    $documentation = false;
+                    foreach (self::EXAMPLE_HOSTS as $allowed) {
+                        if (strtolower($host) === $allowed || str_ends_with(strtolower($host), '.'.$allowed)) {
+                            $documentation = true;
+                        }
+                    }
+                    if (! $documentation) {
+                        $problems[] = sprintf('`%s` uses the host %s; only example.com/.org/.net are allowed', $key, $host);
+                    }
+                }
+            }
+        }
+
+        $this->assertSame([], $problems, $this->report('config/client_options.php has examples that look like real infrastructure:', $problems));
+    }
+
+    /**
+     * The `source` of every key, re-read from the RustDesk checkout. Skipped unless
+     * `RUSTDESK_SOURCE` points at one, so the suite stays runnable without the tree:
+     *
+     *     RUSTDESK_SOURCE=/rustdesk php artisan test --filter=test_cited_source_lines_read_their_key
+     */
+    public function test_cited_source_lines_read_their_key(): void
+    {
+        $root = is_string(env('RUSTDESK_SOURCE')) ? (string) env('RUSTDESK_SOURCE') : '';
+        if ($root === '') {
+            $this->markTestSkipped('Set RUSTDESK_SOURCE to a RustDesk checkout to re-read the cited source lines.');
+        }
+        $this->assertDirectoryExists($root, 'RUSTDESK_SOURCE does not point at a directory.');
+
+        $constants = $this->dartAndRustConstants($root);
+
+        $problems = [];
+        foreach (ClientOptionCatalog::all() as $key => $option) {
+            $source = (string) ($option['source'] ?? '');
+            $parts = explode(':', $source);
+            if (count($parts) !== 2) {
+                $problems[] = sprintf('`%s` has source "%s", which is not path:line', $key, $source);
+
+                continue;
+            }
+
+            [$file, $line] = $parts;
+            $path = rtrim($root, '/').'/'.$file;
+            if (! is_file($path)) {
+                $problems[] = sprintf('`%s` cites %s, which is not in the checkout', $key, $file);
+
+                continue;
+            }
+
+            $lines = file($path, FILE_IGNORE_NEW_LINES) ?: [];
+            // The cited line, or the 15 lines after it: an option is often read a few lines below
+            // the call that names it.
+            $window = array_slice($lines, max(0, (int) $line - 1), 16);
+            $needles = array_merge(
+                ['"'.$key.'"', "'".$key."'"],
+                $constants[$key] ?? [],
+                $this->derivedConstants((string) $key),
+            );
+
+            $found = false;
+            foreach ($window as $text) {
+                foreach ($needles as $needle) {
+                    if ($needle !== '' && str_contains($text, $needle)) {
+                        $found = true;
+
+                        break 2;
+                    }
+                }
+            }
+
+            if (! $found) {
+                $problems[] = sprintf('`%s` cites %s, but neither the key nor a constant for it appears there', $key, $source);
+            }
+        }
+
+        $this->assertSame([], $problems, $this->report('config/client_options.php cites lines that do not read their key:', $problems));
+    }
+
+    /**
+     * Every `OPTION_*` (Rust) and `k*` (Dart) constant the checkout declares, by the key it holds.
+     *
+     * @return array<string, list<string>>
+     */
+    private function dartAndRustConstants(string $root): array
+    {
+        $sources = [
+            'libs/base/src/config/keys.rs' => '/pub const ([A-Z0-9_]+): &str = "([^"]+)";/',
+            'libs/hbb_common/src/config.rs' => '/pub const ([A-Z0-9_]+): &str = "([^"]+)";/',
+            // Dart constants use both quote styles and sometimes no type.
+            'flutter/lib/consts.dart' => "/const (?:String )?([A-Za-z0-9_]+) = [\"']([^\"']+)[\"'];/",
+        ];
+
+        $byKey = [];
+        foreach ($sources as $file => $pattern) {
+            $path = rtrim($root, '/').'/'.$file;
+            if (! is_file($path)) {
+                continue;
+            }
+            foreach (file($path, FILE_IGNORE_NEW_LINES) ?: [] as $text) {
+                if (preg_match($pattern, $text, $match) === 1) {
+                    $byKey[$match[2]][] = $match[1];
+                }
+            }
+        }
+
+        return $byKey;
+    }
+
+    /**
+     * The constant names a key would have if the checkout spelled them the usual way. Used when the
+     * constant is declared outside the three files above.
+     *
+     * @return list<string>
+     */
+    private function derivedConstants(string $key): array
+    {
+        $parts = preg_split('/[-_]/', $key) ?: [$key];
+        $camel = '';
+        foreach ($parts as $part) {
+            $camel .= ucfirst($part);
+        }
+
+        return ['OPTION_'.strtoupper(str_replace('-', '_', $key)), 'kOption'.$camel, 'k'.$camel];
     }
 
     /**

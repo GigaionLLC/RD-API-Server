@@ -1,0 +1,33 @@
+# RustDesk: set options in @@FILE_NAME@@ for the user who runs this.
+# Quit RustDesk first (every window and the tray icon), run this in that user's PowerShell (not as administrator), then start RustDesk again.
+$ErrorActionPreference = 'Stop'
+$f = Join-Path $env:APPDATA 'RustDesk\config\@@FILE_NAME@@'
+New-Item -ItemType Directory -Force -Path (Split-Path -Parent $f) | Out-Null
+$add = @(@'
+@@ADD_LINES@@
+'@ -split "`r?`n" | Where-Object { $_ -ne '' })
+$remove = @(@@REMOVE_KEYS_PS@@)
+$drop = @{}
+foreach ($l in $add) { $drop[($l -split '=', 2)[0].Trim().Trim('"')] = $true }
+foreach ($k in $remove) { $drop[$k] = $true }
+$lines = @()
+if (Test-Path -LiteralPath $f) {
+    Copy-Item -LiteralPath $f -Destination ($f + '.bak-' + (Get-Date -Format 'yyyyMMddHHmmss'))
+    $lines = @(Get-Content -LiteralPath $f)
+}
+$out = New-Object 'System.Collections.Generic.List[string]'
+$inSec = $false; $done = $false
+foreach ($l in $lines) {
+    if ($l -match '^\s*\[') {
+        if ($inSec -and -not $done) { foreach ($a in $add) { $out.Add($a) }; $done = $true }
+        $inSec = ($l -match '^\s*\[options\]\s*$'); $out.Add($l); continue
+    }
+    if ($inSec -and $l -match '^\s*"?([A-Za-z0-9._-]+)"?\s*=' -and $drop.ContainsKey($Matches[1])) { continue }
+    $out.Add($l)
+}
+if (-not $done) {
+    if (-not $inSec) { $out.Add(''); $out.Add('[options]') }
+    foreach ($a in $add) { $out.Add($a) }
+}
+[System.IO.File]::WriteAllLines($f, $out.ToArray(), (New-Object System.Text.UTF8Encoding($false)))
+Write-Host "Updated $f - start RustDesk again."

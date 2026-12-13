@@ -108,3 +108,78 @@ keys are allow-listed against the catalog.
    another list, removed, or newly deny-listed. Classify each one in `config/client_options.php`.
 4. Re-check §1–§3 file references (`git grep` the function names) and update the "Verified
    against" line at the top.
+
+### Defaults and examples
+
+Every key also records `default` (what the stock client behaves as when the key is absent, in the
+client's own vocabulary), `source` (one `path:line` where that key is read together with its
+default) and `example` (a value an operator could actually use). The citation is enforced, not
+just documented: point `RUSTDESK_SOURCE` at a checkout and the catalog test opens every `source`
+file and asserts the key — or its `OPTION_*`/`kOption*` constant — appears on the cited line or
+within the 15 lines after it.
+
+```bash
+RUSTDESK_SOURCE=/path/to/rustdesk php artisan test --filter=test_cited_source_lines_read_their_key
+```
+
+On a new release, run that with the suite: a failing citation is either a line that moved or a
+reader that changed shape, and both mean the `default` has to be re-derived from the code the
+citation now points at (`option2bool` for `enable-*`/`allow-*`/`direct-server`, an explicit
+`== "Y"` or `!= "N"` comparison, `UserDefaultConfig::get` for display keys, and the call's own
+fallback constant for numbers and text). A key whose reader is not in a `.rs`/`.dart` file (it is
+Kotlin-only, or the client declares the key but reads nothing) keeps `default => ''` with
+`default_note => 'Not verified'` instead of a guess.
+
+## 7. The builder
+
+`/admin/client-config/options` is the catalog **and** the builder. Tick **Include** next to the
+keys you want — or just edit a value, which includes its row for you — then **Generate commands**.
+The response is a POST-only, `no-store` page that keeps the selection in the form (secret values
+are never echoed back into an input) and shows one set of blocks per OS.
+
+What it emits, per tier:
+
+| Tier of the key | Output |
+|---|---|
+| `settings` | One `<binary> --option '<key>' '<value>'` line per key, with the binaries and the quoting rules `ClientConfigService::installScript()` uses (PowerShell on Windows, POSIX elsewhere). Under the block: which of these a strategy could push instead, and the deny-list warning for the keys a 1.5.3+ client drops from a push. |
+| `local` | The `RustDesk_local.toml` merge script for the OS, from `resources/client-config/merge-posix.sh.tmpl` / `merge-windows.ps1.tmpl`. |
+| `display` | The same script, pointed at `RustDesk_default.toml`. |
+| `builtin` | Nothing. Only a signed custom client can carry the key, so the row has no control. |
+| `other` | Nothing. No route applies the key at all. |
+
+An empty value is meaningful everywhere: `--option '<key>' ''` removes the key from
+`Config2.options`, and inside a TOML block the key is cut out of the existing `[options]` table
+instead of being set to an empty string.
+
+The merge scripts are not generated per request. They are the two templates above with only the
+file name, the per-OS path from §3, the `key = "value"` lines (TOML basic strings, so `\` and `"`
+are escaped) and the key-removal list substituted. They were tested on **mawk**, **BusyBox awk**
+and **PowerShell 7**, and `tests/Feature/ClientConfigBuilderTest.php` executes the POSIX one
+against a sample file in a temporary `HOME` on every run.
+
+Two properties matter when you touch them:
+
+- **A value can never start a line.** Values with control characters are rejected before
+  rendering, which is what stops a value from closing the POSIX here-document
+  (`RUSTDESK_OPTIONS`) or the PowerShell here-string (`'@`).
+- **Only the `[options]` table of the file it is pointed at is edited.** Keys are replaced in
+  place, removals are cut out, a `[options]` table is appended when the file has none, and a
+  following table (`[ui_flutter]`) is left exactly as it was. A `<file>.bak-<time>` copy is made
+  first and the result is written `0600`.
+
+Nothing here can set a builtin key, and nothing here produces a `custom.txt`: that needs
+RustDesk's own signing key (§2).
+
+**Comparing with a device.** The form also takes an optional paste of one client config file —
+`RustDesk2.toml`, `RustDesk_local.toml` or `RustDesk_default.toml`, never `RustDesk.toml`, whose
+top-level `id`, `password`, `salt`, `key_pair` or `enc_id` makes `App\Support\RustDeskTomlOptions`
+refuse the paste. Only the `[options]` table is read, as untrusted text: at most 64 KiB and 2,000
+lines, no control characters other than tab/CR/LF, and `key = "value"` pairs only (basic or literal
+strings, bare or quoted keys) — anything else inside `[options]` is counted as an unreadable line
+instead of being shown, and everything outside it is ignored. Nothing is stored or logged, and the
+paste never comes back in the form or the session. The response adds one diff row per selected key
+of that file's tier: `add`, `change`, `remove`, `unchanged`, or `not set` (selected with an empty
+value and absent from the file). A `sensitive` catalog key is reported as `••••• (set)` or
+`(not set)`, never as its value. Keys in the paste the catalog does not know, and keys that live in
+another tier, are listed by name only — "lives in RustDesk_local.toml, has no effect here" — and an
+unknown name that is not even a valid option key is only counted.

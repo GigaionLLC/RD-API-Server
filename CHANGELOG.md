@@ -6,6 +6,33 @@ notes.
 
 ## [Unreleased]
 
+## [1.10.0-beta.2] - 2026-12-13
+
+Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.2`
+(also `next`); `latest` stays on 1.9.0.
+
+**Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16
+
+### Added
+
+- **Client config builder.** Client Config → Available options is now a builder: tick the options you
+  want, set values (each control is pre-filled with the client's own default and shows an example),
+  and **Generate commands** returns, for Windows (PowerShell), Linux and macOS:
+  - `rustdesk --option` lines for device settings (run as administrator/root on an installed client),
+    noting which ones a strategy could push instead;
+  - a script that edits the user's `RustDesk_local.toml` / `RustDesk_default.toml` in place — the
+    settings no server can push — backing the file up first and changing only the chosen keys inside
+    `[options]` (run as that user with RustDesk closed).
+  Values are quoted per shell and TOML-escaped; secrets are never filled back into the form; the
+  response is `no-store`. Built-in (custom-client-only) options get no commands.
+- **Compare with a device's current config.** Optionally paste a client's `RustDesk2.toml`,
+  `RustDesk_local.toml` or `RustDesk_default.toml` and see, per selected option, whether the output
+  would add, change, remove or leave it. The paste is read once, never stored or logged, secrets are
+  masked, and `RustDesk.toml` (ID, password, keys) is refused.
+- **Verified defaults and examples** for all 199 catalog options, each with the RustDesk 1.5.5 source
+  line it was read from; a test re-checks every citation against a RustDesk checkout
+  (`RUSTDESK_SOURCE`).
+
 ## [1.10.0-beta.1] - 2026-12-13
 
 Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.1`
@@ -935,7 +962,8 @@ First stable release of the independent RD-API-Server application.
 See the [complete v1.0.0 release notes](docs/releases/v1.0.0.md) for installation, upgrade,
 security, and verification details.
 
-[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.1...HEAD
+[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.2...HEAD
+[1.10.0-beta.2]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.1...v1.10.0-beta.2
 [1.10.0-beta.1]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.9.0...v1.10.0-beta.1
 [1.6.2]: docs/releases/v1.6.2.md
 [1.6.1]: docs/releases/v1.6.1.md

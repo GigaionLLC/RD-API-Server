@@ -90,6 +90,22 @@ class ClientConfigService
     ];
 
     /**
+     * The command that reaches the service's `Config2.options` on an installed client
+     * (`rustdesk --option <key> <value>`), per OS, and the shell whose quoting rules its
+     * arguments follow. installScript() and the Client Config builder both read it, so the two
+     * outputs cannot drift.
+     *
+     * @var array<string, array{command: string, shell: 'posix'|'powershell'}>
+     */
+    public const CLI_INVOCATIONS = [
+        'Linux' => ['command' => 'sudo rustdesk', 'shell' => 'posix'],
+        'macOS' => ['command' => 'sudo /Applications/RustDesk.app/Contents/MacOS/rustdesk', 'shell' => 'posix'],
+        // Generate PowerShell rather than cmd.exe syntax. PowerShell single-quoted
+        // arguments do not expand %, !, $, subexpressions, or backticks.
+        'Windows' => ['command' => '& "$env:ProgramFiles\\RustDesk\\rustdesk.exe"', 'shell' => 'powershell'],
+    ];
+
+    /**
      * The reversed url-safe-base64 config string (no padding).
      */
     public function configString(string $host, string $relay, string $api, string $key): string
@@ -214,16 +230,8 @@ class ClientConfigService
             }
         }
 
-        $binaries = [
-            'Linux' => ['command' => 'sudo rustdesk', 'shell' => 'posix'],
-            'macOS' => ['command' => 'sudo /Applications/RustDesk.app/Contents/MacOS/rustdesk', 'shell' => 'posix'],
-            // Generate PowerShell rather than cmd.exe syntax. PowerShell single-quoted
-            // arguments do not expand %, !, $, subexpressions, or backticks.
-            'Windows' => ['command' => '& "$env:ProgramFiles\\RustDesk\\rustdesk.exe"', 'shell' => 'powershell'],
-        ];
-
         $scripts = [];
-        foreach ($binaries as $os => $binary) {
+        foreach (self::CLI_INVOCATIONS as $os => $binary) {
             $quote = $binary['shell'] === 'powershell'
                 ? self::quotePowerShellArgument(...)
                 : self::quotePosixArgument(...);
@@ -364,12 +372,21 @@ class ClientConfigService
             : $list.' are also built-in controls; your custom values were saved and take precedence.';
     }
 
-    private static function quotePosixArgument(string $value): string
+    /**
+     * Single-quote a value for a POSIX shell. Single quotes cannot contain a single quote, so an
+     * embedded one is closed, escaped and reopened ('\''). Nothing inside is expanded: no $,
+     * backtick, %, !, or backslash.
+     */
+    public static function quotePosixArgument(string $value): string
     {
         return "'".str_replace("'", "'\\''", $value)."'";
     }
 
-    private static function quotePowerShellArgument(string $value): string
+    /**
+     * Single-quote a value for PowerShell. Everything is literal except a single quote, which is
+     * doubled — no $expansion, no backtick escape, no subexpression.
+     */
+    public static function quotePowerShellArgument(string $value): string
     {
         return "'".str_replace("'", "''", $value)."'";
     }
