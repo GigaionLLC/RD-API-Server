@@ -56,6 +56,24 @@ PORT=21114
 
 In the RustDesk client, set **API Server** to your `RUSTDESK_API_SERVER` and log in.
 
+### The setup guide in the console
+
+**Setup guide** (Overview, directly under Dashboard) lists what a new server needs in the order
+it is needed, and says for each step whether this installation has already done it — read from
+the database and the environment, never from a tick box, so it cannot drift from the server:
+
+1. **Server connection details** — the ID server, public key and API address clients are given.
+2. **Secure your admin account** — two-factor sign-in for the account that manages everything.
+3. **Get clients onto this server** — at least one device has reported in.
+4. **Default device group** — where a new device lands, and what a strategy can target.
+5. **Default strategy** — the settings every device without a more specific assignment receives.
+
+Below those, the optional steps cover strategy assignments, users and groups, single sign-on,
+shared address books, and the settings that only the device itself can apply. Every step links
+to the page where it is done; the guide only reads state and never changes anything. Until the
+required steps are complete, the dashboard carries a card with "N of M required steps done" and
+a link back to the guide.
+
 ### Rolling out configured clients and enrolling devices
 
 **Client Config** (Policies & Rollout) turns this server's own values into a **config string**

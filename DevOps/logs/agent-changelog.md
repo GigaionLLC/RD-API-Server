@@ -3,6 +3,18 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-13 11:46] - Setup guide: a guided order for configuring a new server
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `app/Services/SetupGuide.php` (new: the ten steps in recommended order — required first — each with one plain-sentence "why", a lazily evaluated `done` from an `exists()`/config read, and the route + permission of the page that does it; steps whose target page the signed-in user may not view are dropped, and progress counts only visible required steps)
+- `app/Http/Controllers/Admin/SetupGuideController.php` (new: read-only `index`), `routes/web.php` (`GET /admin/setup`, name `admin.setup`, in the existing `['auth','admin','console.audit']` group behind `permission:dashboard.view`)
+- `resources/views/admin/setup/index.blade.php` (new: ordered list of step cards, status as text + badge, one link per step), `resources/views/admin/partials/sidebar.blade.php` (Setup guide entry under Dashboard), `resources/views/admin/partials/navbar.blade.php` ("Back to setup guide" when a page is opened with `?from=setup`)
+- `app/Http/Controllers/Admin/DashboardController.php` + `resources/views/admin/dashboard.blade.php` (compact "Finish setting up: N of M required steps done" card while a required step is open; four `exists()` queries, nothing once complete)
+- `tests/Feature/SetupGuideTest.php` (new: fresh install, completed install, disabled default strategy, permission filtering, route middleware, 403/redirect, sidebar, dashboard card, the `?from=setup` back link, and that the server key never reaches the page), `e2e/gui.spec.ts`, `e2e/accessibility.spec.ts` (`/admin/setup` in the a11y sweep)
+- `QUICKSTART.md` (§2 "The setup guide in the console")
+**Database/API Changes:** None. One new read-only admin GET route; no schema, stored setting, write endpoint or client-API change.
+**Summary:** A new administrator now gets one page that says which server settings still need doing, in the order a RustDesk deployment actually needs them, with a link to the existing page for each and a dashboard card that disappears once the required steps are done.
+
 ## [2026-12-13 07:05] - RustDesk version info for every client option (strategy editor + catalog)
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**
