@@ -112,6 +112,40 @@ keep the Compose grace period longer than the internal runtime deadline. The sup
 stops Nginx from accepting new work, drains it, then gracefully stops PHP-FPM; both the declared
 `SIGQUIT` stop path and an explicit `SIGTERM` use that sequence.
 
+## Container health
+
+The image declares a `HEALTHCHECK` that runs `php /usr/local/bin/healthcheck.php` every 30 seconds
+with a 10-second timeout, a 120-second start period and three retries. The probe performs
+`GET /healthz` on the container's own Nginx listener, so it exercises the same request path a
+client does, and `/healthz` runs `select 1` against MariaDB:
+
+| Path | Meaning | Body |
+|---|---|---|
+| `/healthz` | Application ready: `200` only when MariaDB answers | `{"status":"ok"}` or `{"status":"unavailable"}` |
+| `/up` | Framework liveness only; never touches the database | empty `200` |
+
+`/healthz` discloses nothing about a failure: the body is identical whether the connection was
+refused, the credentials are wrong, or the server timed out, and the reason is logged once per
+failed probe at `warning` level with the exception class only. The route runs outside the `web`
+middleware group, so a probe never starts a session or writes a cookie, and it is deliberately not
+rate limited — a `429` from a limiter would report a healthy container as unhealthy. The probe
+script uses PHP's HTTP stream wrapper rather than `curl` or `wget`, neither of which the runtime
+image installs.
+
+What an operator sees:
+
+- `docker inspect --format '{{.State.Health.Status}}' rustdesk-api` is `starting` while the
+  first-boot migrations run, then `healthy`. A database that becomes unreachable later turns the
+  container `unhealthy`; the application keeps serving its own 503s for data-bearing requests,
+  which is what a load balancer should act on.
+- `restart: unless-stopped` does not restart an unhealthy container. Add a supervisor (Compose
+  `deploy.restart_policy.condition`, Kubernetes `livenessProbe`) if a container must be replaced
+  while the database stays down.
+- `depends_on: condition: service_healthy` is available for anything that needs the application
+  *ready*, remembering that the probe fails while MariaDB is unreachable.
+- `HEALTHCHECK_URL` (default `http://127.0.0.1/healthz`) and `HEALTHCHECK_TIMEOUT` (default `3`
+  seconds, deliberately below Docker's `--timeout`) override the probe target.
+
 ## Reverse-proxy trust default
 
 The bundled Compose files default an unset `TRUSTED_PROXIES` to `*`. This convenience setting
@@ -200,6 +234,13 @@ its intended major version retained as an inline comment. When updating an actio
 major tag from the action's official upstream Git repository, use the peeled commit for an
 annotated tag, review that commit's release notes and diff, and update every matching workflow
 reference together. Do not replace a full SHA with a movable tag.
+
+Two dependency-audit gates run in that job set. `php scripts/dependency-audit.php` runs
+`composer audit` and fails on any advisory that is not listed with a reason in
+`scripts/audit-baseline.json`, so a new advisory fails the build while the known ones stay visible
+instead of being silenced with `continue-on-error`; the entry is deleted in the change that
+updates the package. `npm audit --omit=dev --audit-level=high` covers runtime JavaScript only —
+the lint, test and build toolchain never reaches a deployment.
 
 Runtime publication is part of the same `CI` dependency graph as PHP, JavaScript, vendor-integrity,
 and browser gates. Pull requests receive read-only quality checks and cannot reach package-write

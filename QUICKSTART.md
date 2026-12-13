@@ -411,6 +411,11 @@ docker compose logs -f rustdesk-api      # view logs
 docker compose exec rustdesk-api php artisan rustdesk:user alice --admin   # securely prompts twice
 docker compose down                      # stop (data is kept in the volume)
 docker compose pull && docker compose up -d   # update
+
+# Readiness probe: 200 {"status":"ok"} only when MariaDB answers, otherwise 503. Leaks no detail,
+# starts no session, and is what the image's own HEALTHCHECK calls.
+curl -fsS http://localhost:21114/healthz
+docker inspect --format '{{.State.Health.Status}}' rustdesk-api
 ```
 
 ---

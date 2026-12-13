@@ -323,14 +323,47 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
 ## Browser Hardening
 
 - Web (console) responses carry `X-Content-Type-Options: nosniff`,
-  `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN` and
+  `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`,
+  `Cross-Origin-Opener-Policy: same-origin`, a `Permissions-Policy` and
   `Content-Security-Policy: frame-ancestors 'self'`; HSTS (`max-age=31536000`) is added only on HTTPS
   requests (`App\Http\Middleware\SecurityHeaders`). There is no script CSP yet because console
   views and the viewer's injected configuration use inline scripts.
+- Headers the middleware does not intentionally own are left as the response set them, so a
+  controller's stricter value wins (`WebClientController` sends `Referrer-Policy: no-referrer` on
+  the viewer document).
+- `Permissions-Policy` denies features the console and the browser viewer never use —
+  accelerometer, ambient light, bluetooth, camera, display capture, geolocation, gyroscope, HID,
+  magnetometer, microphone, MIDI, payment, public-key credentials, serial, USB, XR — to every
+  origin, including same-origin frames. It does **not** list `fullscreen`, `autoplay`,
+  `clipboard-read` or `clipboard-write`: those keep the default allowlist (this origin), because
+  the embedded viewer calls `requestFullscreen()`, plays remote audio and writes the clipboard, and
+  the viewer frame grants them with its own `allow="fullscreen; autoplay; clipboard-write"`
+  attribute. Denying them would break shipped functionality, so the allowed set is a reviewed
+  decision, not an omission. Remote "camera view" in the viewer is a stream from the remote host
+  and needs no local camera permission.
+- `Cross-Origin-Opener-Policy: same-origin` separates the console's browsing context from any
+  cross-origin window. Nothing in the console opens a cross-origin popup that needs `window.opener`;
+  the OIDC/SSO redirects are top-level navigations.
 - The standalone web viewer (`/assets/webclient/src/ui/viewer.html`) is a development page and the
   runtime Nginx returns 404 for it; operators use the authenticated Connect flow. The standalone
   page requires an encrypted, key-verified session and never takes the server host or key from
   the URL.
+
+## Probe and Dependency Gates
+
+- `GET /healthz` is the readiness probe: `200 {"status":"ok"}` once a `select 1` reaches MariaDB,
+  otherwise `503 {"status":"unavailable"}`. It leaks nothing about the failure (no driver message,
+  host, version, or trace) and logs the exception class only at `warning` level. It runs outside
+  the `web` middleware group, so a probe starts no session and writes no cookie, and it is not
+  rate limited: throttling a probe turns a healthy container into a reported failure. `/up`
+  remains the framework's database-free liveness route.
+- The production image's `HEALTHCHECK` calls the same route (`docker/healthcheck.php`), so
+  "healthy" means "can reach its database", not "the process is running".
+- CI gates the dependency supply chain. `php scripts/dependency-audit.php` runs `composer audit`
+  and fails on an advisory missing from the reviewed `scripts/audit-baseline.json`; adding an
+  entry there is a reviewable statement of known, still-present debt, and the entry is deleted in
+  the change that updates the package. `npm audit --omit=dev --audit-level=high` covers runtime
+  JavaScript only.
 
 ## Device Enrollment Boundary
 
@@ -352,6 +385,24 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   Knowing a device's `id` + `uuid` therefore does not let a local user move it into another
   strategy (and read that strategy's options) after enrollment. Re-filing an enrolled device is
   an administrator action (console, v1 API, or deploy-token `/api/devices/cli`).
+
+## Unauthenticated Device Endpoint Flood Ceilings
+
+- `/api/heartbeat`, `/api/sysinfo`, `/api/sysinfo_ver`, `/api/devices/deploy` and `/api/devices/cli`
+  are unauthenticated at the HTTP layer, so they share one per-source ceiling
+  (`throttle:device-api`; `RUSTDESK_DEVICE_API_PER_MINUTE`, default `600` per minute per IPv4
+  address or IPv6 /64; `0` disables it). It answers `429` with `Retry-After` and a JSON `error`.
+- The default is sized for a real fleet, not for one client: an idle client heartbeats every 15
+  seconds and every 3 seconds during a session, so 600/min is roughly 150 idle or 30 active clients
+  behind one NAT address. Raise it for a site that puts more behind one address; lowering it below
+  the fleet's honest rate only buys outages.
+- `/api/audit/*` keeps its fine-grained guard (`AuditIngestionGuard`, which acknowledges with the
+  stock `{}`) and gets a separate, higher outer flood ceiling
+  (`RUSTDESK_AUDIT_API_PER_MINUTE`, default `15000`). One 600/min ceiling on both would contradict
+  the audit contract's 12,000-valid-events-per-source design.
+- These limiters are keyed by the framework request IP, so the trusted-proxy boundary above decides
+  what "one source" means. They are separate from every login limiter: a source that saturates its
+  heartbeat ceiling can still sign a user in.
 
 ## Audit Ingestion Boundary
 
