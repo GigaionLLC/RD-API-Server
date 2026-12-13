@@ -2,11 +2,19 @@
 @section('title', 'Install RustDesk')
 
 @section('header-actions')
-    @if (auth()->user()?->is_admin || auth()->user()?->adminRoles->isNotEmpty())
-        <a class="rd-btn rd-btn--ghost" href="{{ route('admin.client-config.index') }}">
-            <i class="ri-settings-5-line" aria-hidden="true"></i> Client config
-        </a>
-    @endif
+    <div class="rd-actions">
+        {{-- The self-service area (`/me`) is a separate lane; link back to it when it is present. --}}
+        @if (Route::has('me.index'))
+            <a class="rd-btn rd-btn--ghost" href="{{ route('me.index') }}">
+                <i class="ri-user-settings-line" aria-hidden="true"></i> My account
+            </a>
+        @endif
+        @if (auth()->user()?->is_admin || auth()->user()?->adminRoles->isNotEmpty())
+            <a class="rd-btn rd-btn--ghost" href="{{ route('admin.client-config.index') }}">
+                <i class="ri-settings-5-line" aria-hidden="true"></i> Client config
+            </a>
+        @endif
+    </div>
 @endsection
 
 @section('content')
