@@ -44,9 +44,9 @@ not reachable from the menu, and an item whose permission differs from its route
 | **System → Support report** | — | One paste-able bundle: version, environment, config, diagnostics, recent log. |
 | **System → Diagnostics** | Remote diagnostics | Whether the browser remote desktop can run here, and what to change if not. |
 
-Two things are intentionally *not* on the menu: two-factor sign-in (it belongs to the account, in
-the user menu) and the create/edit screens for a record (they are reached from the row they
-belong to — the list item stays highlighted while you are on them).
+Two things are intentionally *not* on the menu: two-factor sign-in and passkeys (they belong to
+the account, in the user menu) and the create/edit screens for a record (they are reached from the
+row they belong to — the list item stays highlighted while you are on them).
 
 Routes, URLs, permission strings and database values did not change in this rename. Only what the
 console *calls* a page did.

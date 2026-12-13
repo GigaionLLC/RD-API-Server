@@ -18,6 +18,17 @@ async function uiReady(page: Page) {
     await page.locator('html[data-rd-ready="true"]').waitFor({ state: 'attached', timeout: 30_000 });
 }
 
+// Console writes that can mint a credential or change who may sign in ask for one factor again.
+// Proving it once covers the next ten minutes, which is the whole of one test.
+async function confirmSensitiveAction(page: Page) {
+    await page.goto('/admin/confirm', { waitUntil: 'domcontentloaded' });
+    await page.fill('#confirm-password', PASS);
+    await Promise.all([
+        page.waitForURL(/\/admin$/, { waitUntil: 'domcontentloaded' }),
+        page.getByRole('button', { name: /confirm/i }).click({ noWaitAfter: true }),
+    ]);
+}
+
 // Create a personal address book and peer through the real client API. CI only seeds the admin.
 async function seedAddressBook(request: APIRequestContext, projectName: string) {
     const login = await request.post('/api/login', {
@@ -537,6 +548,7 @@ test('sso role mapping screen creates a mapping and shows it in the list', async
     test.skip(testInfo.project.name !== 'desktop-dark', 'One project is enough for a CRUD walkthrough.');
 
     await signIn(page);
+    await confirmSensitiveAction(page);
 
     // A mapping needs a role to point at, so create one first.
     const roleName = `E2E Mapping Target ${Date.now()}`;
@@ -576,6 +588,7 @@ test('a global role cannot be selected as a mapping target while the opt-in is o
     test.skip(testInfo.project.name !== 'desktop-dark', 'Server-configuration dependent; one project suffices.');
 
     await signIn(page);
+    await confirmSensitiveAction(page);
 
     const roleName = `E2E Global ${Date.now()}`;
     await page.goto('/admin/roles/create', { waitUntil: 'domcontentloaded' });

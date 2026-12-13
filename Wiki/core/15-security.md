@@ -485,6 +485,75 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   required. SSO does not carry application-factor assurance, so removal still requires the
   current authenticator or a recovery code.
 
+## Console Passkey Boundary
+
+- A console account can register WebAuthn credentials (passkeys) as passwordless sign-in or as a
+  second factor. The server stores only the credential id, public key, signature counter,
+  transports, operator-assigned name, last-used time, AAGUID and backup flags under an opaque
+  per-account user handle; private keys and biometrics never leave the authenticator.
+  Attestation is requested as `none` (authenticator provenance is not a trust input) and user
+  verification as `preferred`.
+- The relying party id and accepted origins come from `APP_URL` (`WEBAUTHN_RP_ID` and
+  `WEBAUTHN_ALLOWED_ORIGINS` override it behind a proxy). A passkey is therefore bound to one
+  console host; changing the host retires existing passkeys instead of accepting them elsewhere.
+- A started ceremony is stored encrypted in the session and bound to its purpose, the account, the
+  account's credential version, and a five-minute expiry, and it is consumed before validation
+  runs, so a captured browser response cannot be replayed against the same challenge or completed
+  from another session.
+- Passkey sign-in passes exactly the same account gates as the password form — disabled,
+  unverified, inactive, non-administrator and `force_sso` accounts are refused — and the refusal
+  sentence is produced only after the assertion verifies, so the endpoint cannot be used to probe
+  which accounts exist. Failures are limited to ten per source per minute. Every accepted console
+  sign-in (password, second factor or passkey) runs one funnel that regenerates the session id,
+  seeds the credential-version marker, stamps the login timestamps, writes the login-log row
+  (`account` for password/TOTP, `passkey` for WebAuthn, client `webadmin`) and retires an
+  auto-generated initial password.
+- Registering, renaming and deleting a passkey is limited to the recent-sign-in window that already
+  guards two-factor changes, is hidden for `force_sso` accounts, is capped at ten credentials per
+  account, and resolves credentials through the account's own relation so one operator's passkey
+  can never be proved against another's account.
+
+## Sensitive Action Confirmation Boundary
+
+- Creating or rotating API keys, changing roles and permissions, resetting another account's
+  password, deleting accounts, changing single sign-on providers or role mappings, and granting
+  address-book sharing require a fresh factor proof — password, authenticator code, recovery code
+  or passkey — that is remembered for ten minutes.
+- The marker is encrypted in the session and bound to the account and its credential version, not
+  to the session id: a routine session-id rotation does not discard it, while a password reset
+  invalidates it immediately. A fresh sign-in does not satisfy the gate on its own; the operator
+  proves one factor again, which is the point of the step.
+- Refusals are a redirect to the confirmation page for document requests and `423` with the
+  confirmation URL in the body for scripted callers, which the live forms follow. Only a
+  same-origin `/admin…` referrer is kept as the post-confirmation target.
+- The confirmation page offers only the factors the account actually has (a federated identity is
+  never shown a password field), throttles attempts per account and source address, and remains
+  the fallback for accounts with neither a local password nor a second factor through the existing
+  "sign out and sign in again" action.
+- There is no route that resets another account's second factor (the console treats factors as
+  account-owned), LDAP settings are environment-configured rather than console-written, and no
+  share-link route exists, so address-book sharing is what that requirement maps to.
+
+## Console Password Recovery Boundary
+
+- Recovery by email is offered only when a delivering mail transport is configured. The `log`,
+  `array` and `null` mailers count as none: the login page then hides the link and every recovery
+  endpoint answers with the same refusal, so a development mailer cannot produce a "sent" page
+  that is false.
+- The request step answers one fixed sentence whether the address matches an account, a disabled
+  account, a federated account or nothing at all, and shapes no validation error that would
+  distinguish them. Requests are limited to five per source per fifteen minutes.
+- The mailed link is a signed URL carrying the account id and a random token; only the token's
+  SHA-256 hash is stored, keyed by mailbox, and one outstanding link per mailbox replaces the
+  previous one. The signature makes editing the account id fail, the stored hash makes a
+  hand-crafted token fail, and the row is deleted the moment it is spent, so a link is single-use.
+  Links expire after thirty minutes.
+- Disabled and LDAP/SSO accounts are never eligible. A reset replaces the password through the
+  shared credential boundary, which bumps the credential version and revokes every session,
+  bearer token, API key, deploy token and outstanding challenge for that account. A rejected or
+  too-short password never spends the token. Submissions are limited to ten per account and source
+  per five minutes.
+
 ## Authenticator Secret and Application-Key Boundary
 
 - Authenticator seeds are encrypted before they are stored in `users.two_factor_secret`.

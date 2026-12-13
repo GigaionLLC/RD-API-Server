@@ -74,6 +74,27 @@ to the page where it is done; the guide only reads state and never changes anyth
 required steps are complete, the dashboard carries a card with "N of M required steps done" and
 a link back to the guide.
 
+### Signing in without a password, and the extra step before risky changes
+
+**Two-factor sign-in** (user menu → two-factor) can register **passkeys** next to the
+authenticator app: *Add a passkey* asks the browser or the operating system for Face ID, Touch ID,
+Windows Hello or a security key, and the registered key then appears in the list where it can be
+renamed or removed (ten per account). With a passkey registered, the login page offers **Sign in
+with a passkey** — no username or password — and the two-factor challenge offers **Use a passkey
+instead** of typing a code. Passkeys are bound to the console's host name, so serving the console
+under a new name means registering them again. Allowing it needs nothing beyond `APP_URL`; only a
+proxy that publishes a different external host needs `WEBAUTHN_RP_ID` / `WEBAUTHN_ALLOWED_ORIGINS`.
+
+Creating or rotating API keys, changing roles and permissions, resetting someone else's password,
+deleting an account, changing single sign-on wiring and granting address-book sharing ask for one
+factor again (password, authenticator/recovery code or passkey) and stay unlocked for ten minutes.
+That is deliberate: an unattended session should not be able to mint a key or delete an operator.
+
+**Forgot your password?** appears on the login page once a real mail transport is configured
+(`MAIL_MAILER=smtp`, not `log` or `array`). It answers the same sentence for every address, mails a
+link that works once for thirty minutes, and signs every session of that account out when the new
+password is set. LDAP and single sign-on accounts recover at the directory or provider, not here.
+
 ### Rolling out configured clients and enrolling devices
 
 **Install & connect** (Deploy & configure clients) turns this server's own values into a **config string**

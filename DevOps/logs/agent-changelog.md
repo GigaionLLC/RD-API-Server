@@ -3,6 +3,23 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-13 23:16] - Console passkeys, a confirmation step for risky changes, and password recovery by email
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `composer.json`, `composer.lock` (pin `web-auth/webauthn-lib` 5.3.19 — MIT — for the WebAuthn ceremonies)
+- `config/webauthn.php` (new: relying-party id and accepted origins from `APP_URL`, `WEBAUTHN_RP_ID` / `WEBAUTHN_ALLOWED_ORIGINS` overrides, ceremony lifetime), `.env.example` (the two optional overrides)
+- `database/migrations/2026_12_13_100001_create_webauthn_credentials_table.php` (new: credential id, public key, sign count, transports, name, last used, AAGUID, backup flags, opaque user handle; reversible), `app/Models/WebAuthnCredential.php` (new), `app/Models/User.php` (`passkeys()`, `hasPasskeys()`)
+- `app/Services/PasskeyService.php` (new: registration/assertion ceremonies with attestation none and user verification preferred, single-use session-bound challenge, owner-scoped credential resolution), `app/Support/ConsoleSignIn.php` (new: one funnel for password, second-factor and passkey console sign-ins — session id regeneration, credential-version marker, login-log row, initial-password retirement)
+- `app/Http/Controllers/Admin/PasskeyController.php` (new: passwordless login, registration/rename/delete behind the recent-sign-in window, ten per account), `app/Http/Controllers/Admin/AuthController.php`, `app/Http/Controllers/Admin/TwoFactorController.php` (both use the funnel; the challenge offers a passkey)
+- `app/Support/SensitiveActionConfirmation.php` (new: encrypted marker bound to account and credential version, ten minutes), `app/Http/Middleware/EnsureSensitiveActionConfirmed.php` (new: redirect for pages, `423` + confirmation URL for scripted callers), `app/Http/Controllers/Admin/ConfirmController.php` (new: password/code/passkey confirmation, throttled), `bootstrap/app.php` (`sensitive.confirm` alias)
+- `app/Services/PasswordResetService.php` (new: signed 30-minute single-use link, SHA-256 token hash keyed by mailbox, reset through the credential boundary), `app/Support/MailAvailability.php` (new: only a delivering transport offers recovery), `app/Http/Controllers/Admin/PasswordResetController.php` (new: generic request answer, form behind the signature, rate limits), `app/Services/AccountCredentialService.php` (`supportsLocalPassword()`)
+- `routes/web.php` (passkey login/management, confirmation, password recovery routes; `sensitive.confirm` on API-key, role, user, SSO and address-book-sharing writes)
+- `resources/views/admin/two_factor/show.blade.php` (passkey card: list, rename, remove, register), `resources/views/admin/two_factor/challenge.blade.php` ("Use a passkey instead"), `resources/views/admin/login.blade.php` (passkey button, forgot-password link), `resources/views/admin/confirm/show.blade.php`, `resources/views/admin/password/forgot.blade.php`, `resources/views/admin/password/reset.blade.php` (new), `public/assets/js/app.js` (`RD.webauthn`, `RD.webauthnCeremony`, `RD.reauthRedirect`)
+- `tests/Feature/AdminPasskeyTest.php`, `tests/Feature/SensitiveActionConfirmationTest.php`, `tests/Feature/ConsolePasswordResetTest.php`, `tests/Fixtures/SoftwareAuthenticator.php` (new: ES256 software authenticator, CBOR attestation), `tests/TestCase.php` (`confirmSensitiveAction()`), existing console tests updated for the confirmation gate
+- `Wiki/core/15-security.md` (three new boundaries), `QUICKSTART.md`, `docs/admin-navigation.md`
+**Database/API Changes:** One new table `webauthn_credentials` (additive, reversible). No client `/api/*` change. New console routes: `GET/POST /admin/passkey/*` (login and options), `GET/POST /admin/confirm` plus `/admin/confirm/passkey`, `GET /admin/password/forgot`, `POST /admin/password/email`, `GET/POST /admin/password/reset`; `POST/PUT/DELETE` console writes listed above now answer `423` with a confirmation URL until the operator proves a factor again.
+**Summary:** An operator can sign in to the console with a passkey or use one as a second factor, must prove a factor again before minting API keys, changing permissions, resetting another password, deleting an account or changing sign-in wiring, and can recover a forgotten password from a mailed single-use link when mail is configured.
+
 ## [2026-12-13 11:46] - Setup guide: a guided order for configuring a new server
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**
