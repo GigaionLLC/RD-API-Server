@@ -4,57 +4,69 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SystemSetting;
+use App\Services\SystemSettings;
+use App\Support\EnvironmentSource;
+use App\Support\SettingsCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * System settings editor: an arbitrary key/value table plus a dedicated SMTP
- * section. Both persist into the system_settings table.
+ * The settings screen: tabs of environment-backed values shown read-only with their source,
+ * the SMTP form (stored in `system_settings`, applied where the environment leaves a gap) and,
+ * under Advanced, the raw key/value table.
  */
 class SettingController extends Controller
 {
-    /**
-     * Keys reserved for the SMTP section (excluded from the generic editor).
-     *
-     * @var array<int, string>
-     */
-    private const SMTP_KEYS = [
-        'smtp.host', 'smtp.port', 'smtp.username', 'smtp.password',
-        'smtp.from', 'smtp.encryption',
-    ];
-
-    public function index(): View
+    public function index(SettingsCatalog $catalog, SystemSettings $settings, EnvironmentSource $env): View
     {
-        $all = SystemSetting::orderBy('key')->get();
+        $raw = SystemSetting::whereNotIn('key', SystemSettings::smtpKeys())->orderBy('key')->get();
 
-        $settings = $all->whereNotIn('key', self::SMTP_KEYS)->values();
-
-        $smtp = [];
-        foreach (self::SMTP_KEYS as $key) {
-            $smtp[$key] = optional($all->firstWhere('key', $key))->value ?? '';
+        $rawMap = [];
+        foreach ($raw as $row) {
+            $rawMap[$row->key] = (string) $row->value;
         }
 
-        return view('admin.settings.index', compact('settings', 'smtp'));
+        // For each SMTP field: the stored value, and the environment variable that overrides
+        // it when one is set. The password is never sent back, from either source.
+        $smtp = [];
+        foreach ($settings->smtpForm() as $key => $stored) {
+            $var = SystemSettings::SMTP_ENV[$key];
+            $envValue = $env->value($var);
+            $smtp[$key] = [
+                'value' => $key === SystemSettings::SMTP_PASSWORD ? '' : ($envValue ?? $stored),
+                'env' => $envValue !== null ? $var : null,
+                'var' => $var,
+            ];
+        }
+
+        return view('admin.settings.index', [
+            'tabs' => $catalog->tabs(),
+            'connection' => $catalog->connection(),
+            'rawSettings' => $rawMap,
+            'smtp' => $smtp,
+            'smtpPasswordSaved' => $settings->hasSecret(SystemSettings::SMTP_PASSWORD),
+        ]);
     }
 
     public function update(Request $request): JsonResponse
     {
         $request->validate([
-            'setting_keys' => ['nullable', 'array'],
+            'setting_keys' => ['nullable', 'array', 'max:500'],
             'setting_keys.*' => ['nullable', 'string', 'max:255'],
-            'setting_values' => ['nullable', 'array'],
-            'setting_values.*' => ['nullable', 'string'],
+            'setting_values' => ['nullable', 'array', 'max:500'],
+            'setting_values.*' => ['nullable', 'string', 'max:65535'],
         ]);
 
         $keys = $request->input('setting_keys', []);
         $values = $request->input('setting_values', []);
+        $reserved = SystemSettings::smtpKeys();
 
         $seen = [];
         foreach ($keys as $i => $key) {
             $key = trim((string) $key);
-            if ($key === '' || in_array($key, self::SMTP_KEYS, true)) {
+            if ($key === '' || in_array($key, $reserved, true)) {
                 continue;
             }
             $seen[] = $key;
@@ -65,37 +77,45 @@ class SettingController extends Controller
         }
 
         // Remove generic settings that were deleted from the editor.
-        SystemSetting::whereNotIn('key', array_merge($seen, self::SMTP_KEYS))->delete();
+        SystemSetting::whereNotIn('key', array_merge($seen, $reserved))->delete();
 
         return response()->json([]);
     }
 
-    public function updateSmtp(Request $request): JsonResponse
+    public function updateSmtp(Request $request, SystemSettings $settings, EnvironmentSource $env): JsonResponse
     {
         $data = $request->validate([
             'host' => ['nullable', 'string', 'max:255'],
             'port' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'username' => ['nullable', 'string', 'max:255'],
             'password' => ['nullable', 'string', 'max:255'],
+            'clear_password' => ['nullable', 'boolean'],
             'from' => ['nullable', 'email', 'max:255'],
             'encryption' => ['nullable', Rule::in(['', 'tls', 'ssl', 'none'])],
         ]);
 
         $map = [
-            'smtp.host' => $data['host'] ?? '',
-            'smtp.port' => isset($data['port']) ? (string) $data['port'] : '',
-            'smtp.username' => $data['username'] ?? '',
-            'smtp.from' => $data['from'] ?? '',
-            'smtp.encryption' => $data['encryption'] ?? '',
+            SystemSettings::SMTP_HOST => $data['host'] ?? '',
+            SystemSettings::SMTP_PORT => isset($data['port']) ? (string) $data['port'] : '',
+            SystemSettings::SMTP_USERNAME => $data['username'] ?? '',
+            SystemSettings::SMTP_FROM => $data['from'] ?? '',
+            SystemSettings::SMTP_ENCRYPTION => $data['encryption'] ?? '',
         ];
 
-        // Only overwrite the password when a new value is supplied.
+        // Only overwrite the password when a new value is supplied, or clear it on request.
         if (! empty($data['password'])) {
-            $map['smtp.password'] = $data['password'];
+            $map[SystemSettings::SMTP_PASSWORD] = (string) $data['password'];
+        } elseif (! empty($data['clear_password'])) {
+            $map[SystemSettings::SMTP_PASSWORD] = '';
         }
 
         foreach ($map as $key => $value) {
-            SystemSetting::updateOrCreate(['key' => $key], ['value' => $value]);
+            // A field pinned by the environment is shown read-only and is not part of the
+            // submitted form; never let a crafted request store a shadow value under it.
+            if ($env->isSet(SystemSettings::SMTP_ENV[$key])) {
+                continue;
+            }
+            $settings->put($key, $value);
         }
 
         return response()->json([]);

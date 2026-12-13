@@ -238,6 +238,11 @@ MAIL_PASSWORD=secret
 MAIL_FROM_ADDRESS=no-reply@example.com
 ```
 
+SMTP can also be set in the console under **System → Settings → E-mail**; those values are stored
+in the database and fill only the fields the environment leaves unset, so an environment variable
+above always wins. The console keeps the password encrypted with `APP_KEY` and never shows it
+again, which makes the key and the database one backup unit.
+
 ## 4. Database support and upgrades
 
 MariaDB with InnoDB is required. SQLite, Oracle MySQL, PostgreSQL, and SQL Server are not

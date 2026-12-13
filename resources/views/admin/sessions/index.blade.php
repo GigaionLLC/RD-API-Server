@@ -13,7 +13,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.sessions.index'])
             <p class="rd-page-header__eyebrow">Devices</p>
             <h1 class="rd-page-header__title">Active sessions</h1>
-            <p class="rd-page-header__description">{{ $sessions->total() }} open {{ $sessions->total() === 1 ? 'connection' : 'connections' }} currently reported by the audit stream.</p>
+            <p class="rd-page-header__description">{{ $sessions->total() }} remote-control {{ $sessions->total() === 1 ? 'connection is' : 'connections are' }} open right now, according to the audit stream the clients report.</p>
         </div>
     </header>
 
@@ -38,7 +38,14 @@
                                     <input type="hidden" name="peer_id" value="{{ $s->peer_id }}">
                                     <input type="hidden" name="conn_id" value="{{ $s->conn_id }}">
                                     <button type="submit" class="rd-btn rd-btn--danger"
-                                            data-confirm="Force-disconnect this session? It will drop on the device's next heartbeat.">
+                                            data-confirm="Force-disconnect the session from peer {{ $s->peer_id }}?"
+                                            data-confirm-title="Force-disconnect"
+                                            data-confirm-action="Disconnect"
+                                            data-confirm-effects="{{ json_encode([
+                                                'The session drops on the device\'s next heartbeat, which can take a few seconds.',
+                                                'Anyone using it is cut off and has to start a new session.',
+                                                'The disconnect is written to the connection history.',
+                                            ]) }}">
                                         <i class="ri-shut-down-line" aria-hidden="true"></i> Disconnect
                                     </button>
                                 </form>
@@ -46,7 +53,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="rd-empty"><i class="rd-empty__icon ri-remote-control-line" aria-hidden="true"></i><p class="rd-empty__title">No active sessions</p><p class="rd-empty__body">Open connections appear here from the audit stream.</p></div></td></tr>
+                    <tr><td colspan="6"><div class="rd-empty"><i class="rd-empty__icon ri-remote-control-line" aria-hidden="true"></i><p class="rd-empty__title">No session is open</p><p class="rd-empty__body">A session appears here while a RustDesk client is connected to a device through this server. When the connection closes it moves to Connection history.</p><div class="rd-empty__actions"><a class="rd-btn rd-btn--ghost" href="{{ route('admin.audit.connections') }}">Open connection history</a></div></div></td></tr>
                 @endforelse
                 </tbody>
             </table>

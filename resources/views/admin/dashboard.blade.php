@@ -26,7 +26,7 @@
                 <p class="rd-page-header__eyebrow">Remote operations</p>
                 <h1 class="rd-page-header__title">Dashboard</h1>
                 <p class="rd-page-header__description">
-                    Monitor availability, recent enrollment, and connection activity from one operational view.
+                    How many devices this server knows, how many are online now, and what connected recently.
                 </p>
             </div>
             @if (auth()->user()?->hasPermission('devices.view'))

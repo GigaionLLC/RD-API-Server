@@ -8,7 +8,7 @@
                 @include('admin.partials.breadcrumb', ['route' => 'admin.client-config.index'])
                 <p class="rd-page-header__eyebrow">Deployment assistant</p>
                 <h1 class="rd-page-header__title">Install &amp; connect</h1>
-                <p class="rd-page-header__description">Client config: set it up once, generate deployment material, and distribute the right format to each RustDesk client.</p>
+                <p class="rd-page-header__description">Everything a new machine needs to reach this server: the connection values, an install command or QR code per platform, and the file name to hand out. Nothing here changes the server's own settings.</p>
             </div>
         </header>
 
@@ -39,22 +39,25 @@
                         <div class="rd-field">
                             <label class="rd-label" for="host">ID / Rendezvous server</label>
                             <input class="rd-input" id="host" name="host" value="{{ old('host', $host) }}" placeholder="rustdesk.example.com" required @error('host') aria-invalid="true" aria-describedby="host-error" @enderror>
-                            <span class="rd-help">Host name used by clients to find the ID server.</span>
+                            <span class="rd-help">{{ \App\Support\RustDeskTerms::explanation('ID server') }}</span>
                             @error('host')<span class="rd-help rd-help--error" id="host-error">{{ $message }}</span>@enderror
                         </div>
                         <div class="rd-field">
                             <label class="rd-label" for="key">Public key</label>
                             <input class="rd-input rd-mono" id="key" name="key" value="{{ old('key', $key) }}" placeholder="hbbs public key (…=)" @error('key') aria-invalid="true" aria-describedby="key-error" @enderror>
+                            <span class="rd-help">{{ \App\Support\RustDeskTerms::explanation('Public key') }}</span>
                             @error('key')<span class="rd-help rd-help--error" id="key-error">{{ $message }}</span>@enderror
                         </div>
                         <div class="rd-field">
                             <label class="rd-label" for="relay">Relay server</label>
                             <input class="rd-input" id="relay" name="relay" value="{{ old('relay', $relay) }}" placeholder="rustdesk.example.com (optional)" @error('relay') aria-invalid="true" aria-describedby="relay-error" @enderror>
+                            <span class="rd-help">{{ \App\Support\RustDeskTerms::explanation('Relay server') }}</span>
                             @error('relay')<span class="rd-help rd-help--error" id="relay-error">{{ $message }}</span>@enderror
                         </div>
                         <div class="rd-field">
                             <label class="rd-label" for="api">API server</label>
                             <input class="rd-input" id="api" name="api" value="{{ old('api', $api) }}" placeholder="https://api.example.com" @error('api') aria-invalid="true" aria-describedby="api-error" @enderror>
+                            <span class="rd-help">{{ \App\Support\RustDeskTerms::explanation('API server') }}</span>
                             @error('api')<span class="rd-help rd-help--error" id="api-error">{{ $message }}</span>@enderror
                         </div>
                         <div class="rd-field">
@@ -64,14 +67,14 @@
                             @error('unlock_pin')<span class="rd-help rd-help--error" id="unlock-pin-error">{{ $message }}</span>@enderror
                         </div>
                         <div class="rd-field">
-                            <label class="rd-label" for="strategy">Install script from Strategy <span class="rd-muted">(optional)</span></label>
+                            <label class="rd-label" for="strategy">Install script from a device policy <span class="rd-muted">(optional)</span></label>
                             <select class="rd-select" id="strategy" name="strategy" @error('strategy') aria-invalid="true" aria-describedby="strategy-error" @enderror>
                                 <option value="">— None —</option>
                                 @foreach ($strategies as $strategy)
                                     <option value="{{ $strategy->id }}" @selected((int) old('strategy', $strategyId) === $strategy->id)>{{ $strategy->name }}</option>
                                 @endforeach
                             </select>
-                            <span class="rd-help">Turns strategy options into <code>rustdesk --option …</code> commands for a deployment script.</span>
+                            <span class="rd-help">Turns the policy's options into <code>rustdesk --option …</code> commands, for a script that configures a client before it first starts. A strategy is what the server stores; a policy is what the device gets.</span>
                             @error('strategy')<span class="rd-help rd-help--error" id="strategy-error">{{ $message }}</span>@enderror
                         </div>
                     </div>
@@ -239,9 +242,11 @@
         @else
             <div class="rd-empty">
                 <i class="ri-qr-code-line rd-empty__icon" aria-hidden="true"></i>
-                <p class="rd-empty__title">Ready when your server details are</p>
-                <p class="rd-empty__body">Enter an ID server or public key above to generate client-ready deployment formats.</p>
+                <p class="rd-empty__title">Nothing to generate yet</p>
+                <p class="rd-empty__body">Fill in the ID server above (or set <code>RUSTDESK_ID_SERVER</code> in the environment) and the install commands, QR code and installer name appear here.</p>
             </div>
         @endif
+
+        @include('admin.partials.glossary')
     </div>
 @endsection

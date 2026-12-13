@@ -7,7 +7,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.ldap.index'])
             <div class="rd-page-header__eyebrow">Sign-in</div>
             <h1 class="rd-page-header__title">LDAP / Active Directory</h1>
-            <p class="rd-page-header__description">Review directory authentication settings and verify the configured connection.</p>
+            <p class="rd-page-header__description">Whether people sign in with a directory account instead of a local password, and a button that proves the connection works.</p>
         </div>
         <div class="rd-page-header__actions">
             <div class="rd-actions rd-actions--wrap">

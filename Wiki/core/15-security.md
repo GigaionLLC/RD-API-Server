@@ -603,6 +603,11 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   results (since v1.7.0), and OAuth provider client secrets, webhook secrets and strategy options
   (since 1.10.0-beta.6), so losing it also loses saved peer passwords, those integration secrets and
   the credentials stored in device policies.
+- The SMTP password saved on the settings screen (`system_settings` key `smtp.password`) is
+  encrypted with the same key and is never rendered back to a browser. Restoring a database
+  without its key leaves it unreadable, and the mailer then runs without a password until one is
+  entered again — the console asks rather than falling back to treating the ciphertext as the
+  password.
 - The runtime uses an explicit `APP_KEY` when configured; otherwise it generates and persists one
   at `storage/app/.appkey`. The database and that key are one backup unit. Restoring the database
   without the matching key makes existing authenticator secrets unreadable and keyed recovery

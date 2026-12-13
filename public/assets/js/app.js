@@ -238,10 +238,22 @@
               '<h2 class="modal-title fs-6" id="rdConfirmTitle">Confirm action</h2>' +
               '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>' +
             '</div>' +
-            '<div class="modal-body" id="rdConfirmMessage"></div>' +
+            '<div class="modal-body">' +
+              '<p class="m-0" id="rdConfirmMessage"></p>' +
+              '<ul class="rd-confirm-effects" data-rd-confirm-effects hidden></ul>' +
+              '<div class="rd-confirm-type" data-rd-confirm-type hidden>' +
+                '<label class="rd-label" for="rdConfirmTypeInput">' +
+                  'Type <code data-rd-confirm-word></code> to confirm' +
+                '</label>' +
+                '<input class="rd-input rd-input--mono" id="rdConfirmTypeInput" data-rd-confirm-input ' +
+                  'type="text" autocomplete="off" autocapitalize="off" spellcheck="false" ' +
+                  'aria-describedby="rdConfirmTypeHelp">' +
+                '<span class="rd-help" id="rdConfirmTypeHelp">This action cannot be undone.</span>' +
+              '</div>' +
+            '</div>' +
             '<div class="modal-footer">' +
               '<button type="button" class="rd-btn rd-btn--ghost" data-bs-dismiss="modal">Cancel</button>' +
-              '<button type="button" class="rd-btn rd-btn--danger" data-rd-confirm-accept>Confirm</button>' +
+              '<button type="button" class="rd-btn rd-btn--danger" data-rd-confirm-accept disabled>Confirm</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -271,10 +283,35 @@
     $dialog.find('#rdConfirmMessage').text(
       message || 'Are you sure? This action cannot be undone.'
     );
+
+    // Side effects, one line each. They are what a dialog that only says "are you
+    // sure" leaves out: what else the delete or the revoke takes with it.
+    var effects = $.isArray(options.effects) ? options.effects : [];
+    var $effects = $dialog.find('[data-rd-confirm-effects]').empty();
+    effects.forEach(function (effect) {
+      $('<li>').text(String(effect)).appendTo($effects);
+    });
+    $effects.prop('hidden', effects.length === 0);
+
+    // Type-to-confirm for the irreversible ones: the accept button stays disabled
+    // until the operator has typed the object's name (or DELETE) exactly.
+    var required = $.trim(options.require || '');
+    var $typeBlock = $dialog.find('[data-rd-confirm-type]');
+    var $typeInput = $dialog.find('[data-rd-confirm-input]');
+    $typeBlock.prop('hidden', required === '');
+    $dialog.find('[data-rd-confirm-word]').text(required);
+    $typeInput.val('');
     $accept
       .text(options.action || 'Confirm')
       .removeClass('rd-btn--danger rd-btn--primary')
-      .addClass(options.danger === false ? 'rd-btn--primary' : 'rd-btn--danger');
+      .addClass(options.danger === false ? 'rd-btn--primary' : 'rd-btn--danger')
+      .prop('disabled', required !== '');
+
+    $typeInput
+      .off('input.rdConfirmType')
+      .on('input.rdConfirmType', function () {
+        $accept.prop('disabled', $.trim($typeInput.val()) !== required);
+      });
 
     function finish(confirmed) {
       if (activeConfirm !== request) {
@@ -331,6 +368,18 @@
       } else {
         modal.show();
       }
+
+      // The header close button is the first focusable element, so without this the
+      // keyboard lands on "close" instead of on the field that has to be typed in.
+      $dialog
+        .off('shown.bs.modal.rdConfirmFocus')
+        .one('shown.bs.modal.rdConfirmFocus', function () {
+          if (required !== '') {
+            $typeInput.trigger('focus');
+          } else {
+            $accept.trigger('focus');
+          }
+        });
     } else {
       finish(false);
       RD.toast('Unable to open the confirmation dialog', 'error');
@@ -347,8 +396,30 @@
         title: $trigger.attr('data-confirm-title') || 'Confirm action',
         action: $trigger.attr('data-confirm-action') || 'Confirm',
         danger: $trigger.attr('data-confirm-tone') !== 'primary',
+        effects: confirmEffects($trigger),
+        require: $trigger.attr('data-confirm-require') || '',
         focusOrigin: focusOrigin || $trigger[0]
       };
+    }
+
+    // `data-confirm-effects` is a JSON array. Blade writes it with json_encode, so a
+    // name containing a quote or a line break cannot break the dialog apart.
+    function confirmEffects($trigger) {
+      var raw = $trigger.attr('data-confirm-effects');
+      if (!raw) {
+        return [];
+      }
+
+      try {
+        var parsed = JSON.parse(raw);
+        if ($.isArray(parsed)) {
+          return parsed.map(function (effect) { return String(effect); });
+        }
+      } catch (error) {
+        return [raw];
+      }
+
+      return [raw];
     }
 
     $root.off('click.rdConfirm', '[data-confirm]');
@@ -930,6 +1001,17 @@
       var $menu = $combo.find('.rd-combo__menu').first();
       var url = $combo.data('url');
 
+      // A combobox can start with a value already chosen — a filter restored from the URL, or
+      // a form re-rendered after a validation error. `data-value` carries the id and the
+      // server renders the matching label into the field.
+      var presetValue = $combo.attr('data-value');
+      if (presetValue && !$hidden.val()) {
+        $hidden.val(presetValue);
+        if (presetValue !== '' && !$input.val()) {
+          $input.val($combo.attr('data-text') || '');
+        }
+      }
+
       // Multi-value mode. Selections become chips and the ids are written to a separate
       // hidden field as a comma-joined list, which is the shape the server already
       // accepts from the multi-selects this replaces — so nothing changes behind it.
@@ -1197,6 +1279,326 @@
     });
   };
 
+  /* Settings screen: tabs, the raw key/value grid and the unsaved-changes bar */
+  function settingRow(key, value, canEdit) {
+    var $row = $(
+      '<div class="rd-card rd-card--quiet" data-setting-row>' +
+        '<div class="rd-card__body rd-stack rd-stack--sm">' +
+          '<div class="rd-form-grid rd-form-grid--2">' +
+            '<input class="rd-input rd-input--mono" name="setting_keys[]" placeholder="key" aria-label="Setting key">' +
+            '<input class="rd-input rd-input--mono" name="setting_values[]" placeholder="value" aria-label="Setting value">' +
+          '</div>' +
+          '<div class="rd-actions rd-actions--end">' +
+            '<button type="button" class="rd-btn rd-btn--ghost rd-set-remove" aria-label="Remove setting">' +
+              '<i class="ri-close-line" aria-hidden="true"></i> Remove' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+    $row.find('input[name="setting_keys[]"]').val(key || '');
+    $row.find('input[name="setting_values[]"]').val(value === null || typeof value === 'undefined' ? '' : String(value));
+    if (!canEdit) {
+      $row.find('.rd-set-remove').remove();
+    }
+    return $row;
+  }
+
+  // A form's comparable state. "pairs" forms compare as a key -> value map, so reordering
+  // nothing and re-adding a removed row are not counted as changes.
+  function trackedState($form) {
+    var state = {};
+    if ($form.attr('data-rd-track') === 'pairs') {
+      $form.find('[data-setting-row]').each(function () {
+        var key = $.trim($(this).find('input[name="setting_keys[]"]').val() || '');
+        if (key !== '') {
+          state[key] = $(this).find('input[name="setting_values[]"]').val() || '';
+        }
+      });
+      return state;
+    }
+
+    $form.find(':input[name]').not(':disabled').each(function () {
+      var $input = $(this);
+      state[$input.attr('name')] = $input.is(':checkbox') ? ($input.is(':checked') ? '1' : '') : String($input.val() || '');
+    });
+    return state;
+  }
+
+  function countChanges(initial, current) {
+    var changes = 0;
+    var seen = {};
+    $.each(current, function (key, value) {
+      seen[key] = true;
+      if (!Object.prototype.hasOwnProperty.call(initial, key) || initial[key] !== value) {
+        changes++;
+      }
+    });
+    $.each(initial, function (key) {
+      if (!seen[key]) {
+        changes++;
+      }
+    });
+    return changes;
+  }
+
+  RD.bindSettings = function (root) {
+    $(root || document).find('[data-rd-settings]').each(function () {
+      var $page = $(this);
+      if ($page.data('rdSettingsBound')) {
+        return;
+      }
+      $page.data('rdSettingsBound', true);
+
+      var canEdit = $page.attr('data-can-edit') === '1';
+      var $tabs = $page.find('[data-settings-tab]');
+      var $forms = $page.find('form[data-rd-track]');
+      var $bar = $page.find('[data-rd-savebar]');
+      var $rows = $page.find('#settingRows');
+      var $pairsForm = $rows.closest('form');
+      var saving = false;
+
+      function selectTab(name, focus) {
+        var $tab = $tabs.filter('[data-settings-tab="' + name + '"]');
+        if (!$tab.length) {
+          return;
+        }
+        $tabs.attr('aria-selected', 'false').attr('tabindex', '-1');
+        $tab.attr('aria-selected', 'true').attr('tabindex', '0');
+        $page.find('[data-settings-pane]').prop('hidden', true);
+        $page.find('[data-settings-pane="' + name + '"]').prop('hidden', false);
+        if (focus) {
+          $tab.trigger('focus');
+        }
+        if (window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(null, '', '#' + name);
+        }
+      }
+
+      $tabs.on('click', function () {
+        selectTab($(this).attr('data-settings-tab'), false);
+      });
+      $tabs.on('keydown', function (event) {
+        var index = $tabs.index(this);
+        var next = null;
+        if (event.key === 'ArrowRight') {
+          next = (index + 1) % $tabs.length;
+        } else if (event.key === 'ArrowLeft') {
+          next = (index - 1 + $tabs.length) % $tabs.length;
+        } else if (event.key === 'Home') {
+          next = 0;
+        } else if (event.key === 'End') {
+          next = $tabs.length - 1;
+        }
+        if (next !== null) {
+          event.preventDefault();
+          selectTab($tabs.eq(next).attr('data-settings-tab'), true);
+        }
+      });
+      var hash = (window.location.hash || '').replace(/^#/, '');
+      if (hash && /^[a-z-]+$/.test(hash)) {
+        selectTab(hash, false);
+      }
+
+      function renderPairs(map) {
+        $rows.empty();
+        var keys = Object.keys(map);
+        if (!keys.length && canEdit) {
+          $rows.append(settingRow('', '', canEdit));
+        }
+        keys.forEach(function (key) {
+          $rows.append(settingRow(key, map[key], canEdit));
+        });
+      }
+
+      if ($pairsForm.length) {
+        var stored = {};
+        try {
+          stored = JSON.parse($pairsForm.attr('data-settings') || '{}') || {};
+        } catch (error) {
+          stored = {};
+        }
+        renderPairs(stored);
+        $page.find('#addSetting').on('click', function () {
+          $rows.append(settingRow('', '', canEdit));
+          $rows.find('input[name="setting_keys[]"]').last().trigger('focus');
+          refresh();
+        });
+        $rows.on('click', '.rd-set-remove', function () {
+          $(this).closest('[data-setting-row]').remove();
+          refresh();
+        });
+      }
+
+      function snapshot() {
+        $forms.each(function () {
+          $(this).data('rdInitial', trackedState($(this)));
+        });
+      }
+
+      function pending() {
+        var total = 0;
+        $forms.each(function () {
+          var $form = $(this);
+          var changes = countChanges($form.data('rdInitial') || {}, trackedState($form));
+          $form.data('rdChanges', changes);
+          total += changes;
+        });
+        return total;
+      }
+
+      function refresh() {
+        if (!canEdit || !$bar.length) {
+          return;
+        }
+        var total = pending();
+        $bar.prop('hidden', total === 0);
+        $bar.find('[data-rd-savebar-count]').text(
+          total === 1 ? '1 unsaved change' : total + ' unsaved changes'
+        );
+      }
+
+      function discard() {
+        $forms.each(function () {
+          var $form = $(this);
+          var initial = $form.data('rdInitial') || {};
+          if ($form.attr('data-rd-track') === 'pairs') {
+            renderPairs(initial);
+            return;
+          }
+          $form.find(':input[name]').not(':disabled').each(function () {
+            var $input = $(this);
+            var value = initial[$input.attr('name')] || '';
+            if ($input.is(':checkbox')) {
+              $input.prop('checked', value === '1');
+            } else {
+              $input.val(value);
+            }
+          });
+        });
+        refresh();
+      }
+
+      function save() {
+        if (saving) {
+          return;
+        }
+        var $dirty = $forms.filter(function () {
+          return ($(this).data('rdChanges') || 0) > 0;
+        });
+        if (!$dirty.length) {
+          return;
+        }
+        saving = true;
+        var $save = $bar.find('[data-rd-savebar-save]');
+        $save.prop('disabled', true).attr('aria-busy', 'true');
+
+        var requests = $dirty.map(function () {
+          var $form = $(this);
+          return RD.api({
+            url: $form.data('url'),
+            method: ($form.data('method') || 'POST').toUpperCase(),
+            json: true,
+            data: serializeLiveForm($form)
+          }).done(function () {
+            var $password = $form.find('input[name="password"]');
+            if ($password.length && $password.val()) {
+              $password.attr('placeholder', $password.attr('data-saved-placeholder') || '');
+            }
+            $password.val('');
+            $form.find('input[name="clear_password"]').prop('checked', false);
+            $form.data('rdInitial', trackedState($form));
+          });
+        }).get();
+
+        $.when.apply($, requests).done(function () {
+          RD.toast('Settings saved', 'success');
+        }).fail(function (xhr) {
+          var response = (xhr && xhr.responseJSON) || {};
+          RD.toast(response.error || response.message || 'Some settings could not be saved', 'error');
+        }).always(function () {
+          saving = false;
+          $save.prop('disabled', false).attr('aria-busy', 'false');
+          refresh();
+        });
+      }
+
+      snapshot();
+      refresh();
+      $forms.on('input change', ':input', refresh);
+      $forms.on('submit', function (event) {
+        event.preventDefault();
+        refresh();
+        save();
+      });
+      $bar.find('[data-rd-savebar-save]').on('click', save);
+      $bar.find('[data-rd-savebar-discard]').on('click', discard);
+      $(window).on('beforeunload.rdSettings', function (event) {
+        if (canEdit && pending() > 0) {
+          event.preventDefault();
+          event.returnValue = '';
+          return '';
+        }
+        return undefined;
+      });
+    });
+  };
+
+  /* "/" focuses the page's search box */
+  RD.bindQuickSearch = function () {
+    // The search is focused on keyup, not keydown. Chromium still delivers a keypress to the
+    // element that holds focus when the key is released, so focusing during keydown would put
+    // the "/" itself into the box the shortcut just opened. Cancelling keydown alone is not
+    // enough to stop that; arming here and acting on keyup is.
+    var armed = false;
+
+    $(document).off('keydown.rdQuickSearch keyup.rdQuickSearch');
+
+    $(document).on('keydown.rdQuickSearch', function (event) {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+
+      // Never steal the key from someone typing in a field, or from a dialog that
+      // owns the keyboard while it is open.
+      var target = event.target;
+      if (target && (target.isContentEditable ||
+          /^(input|textarea|select)$/i.test(target.tagName || ''))) {
+        return;
+      }
+      if ($('.modal.show').length) {
+        return;
+      }
+      if (!$('[data-rd-quick-search]').filter(':visible').length) {
+        return;
+      }
+
+      event.preventDefault();
+      armed = true;
+    });
+
+    $(document).on('keyup.rdQuickSearch', function (event) {
+      if (!armed) {
+        return;
+      }
+      armed = false;
+
+      if (event.key && event.key !== '/') {
+        return;
+      }
+
+      var $search = $('[data-rd-quick-search]').filter(':visible').first();
+      if (!$search.length) {
+        return;
+      }
+
+      $search.trigger('focus');
+      if (typeof $search[0].select === 'function') {
+        $search[0].select();
+      }
+    });
+  };
+
   /* Clipboard buttons */
   function fallbackCopy(source, text) {
     var temporary = null;
@@ -1263,8 +1665,8 @@
 
   RD.bindCopyButtons = function (root) {
     $(root || document)
-      .off('click.rdCopy', '[data-copy]')
-      .on('click.rdCopy', '[data-copy]', function () {
+      .off('click.rdCopy', '[data-copy], [data-copy-text]')
+      .on('click.rdCopy', '[data-copy], [data-copy-text]', function () {
         var selector = $(this).attr('data-copy');
         var source = null;
         try {
@@ -1305,6 +1707,8 @@
     RD.bindConfirms(document);
     RD.bindCombobox(document);
     RD.bindCopyButtons(document);
+    RD.bindSettings(document);
+    RD.bindQuickSearch();
 
     // Page-level Blade scripts register their own ready handlers after this
     // bundle. Publish readiness on the next task so automation and extensions

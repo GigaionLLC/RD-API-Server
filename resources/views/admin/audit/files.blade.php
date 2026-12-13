@@ -7,7 +7,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.audit.files'])
             <p class="rd-page-header__eyebrow">Read-only history</p>
             <h1 class="rd-page-header__title">File transfers</h1>
-            <p class="rd-page-header__description">Inspect files and directories transferred during remote sessions.</p>
+            <p class="rd-page-header__description">Every file and folder a client moved during a remote session, from which device to which, and how large it was.</p>
         </div>
     </header>
 

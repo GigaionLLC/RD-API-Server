@@ -76,5 +76,7 @@
             This page only reads the current configuration. Changing anything happens on the page
             each step links to, so the checklist cannot fall out of step with the server.
         </p>
+
+        @include('admin.partials.glossary')
     </div>
 @endsection

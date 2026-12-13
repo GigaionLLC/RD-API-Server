@@ -7,7 +7,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.audit.connections'])
             <p class="rd-page-header__eyebrow">Read-only history</p>
             <h1 class="rd-page-header__title">Connection history</h1>
-            <p class="rd-page-header__description">Trace remote connection starts, closures, authentication, and controller attribution.</p>
+            <p class="rd-page-header__description">Every remote session that started or ended through this server: which device, who controlled it, how they authenticated and when.</p>
         </div>
     </header>
 

@@ -4,10 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AdminRole;
+use App\Models\AuthToken;
+use App\Models\DeployToken;
+use App\Models\Device;
 use App\Models\Group;
 use App\Models\LdapIdentity;
+use App\Models\StrategyAssignment;
 use App\Models\User;
 use App\Models\UserThird;
+use App\Models\VerifyCode;
 use App\Services\AccountCredentialService;
 use App\Services\AdminScopeService;
 use App\Support\AccountPasswordPolicy;
@@ -73,7 +78,15 @@ class UserController extends Controller
         $canEdit = $request->user()->hasPermission('users.edit');
         $canManageAdminAccess = (bool) $request->user()->is_admin;
 
-        return view('admin.users.index', compact('users', 'q', 'canEdit', 'canManageAdminAccess'));
+        // Devices owned, per user on this page: the delete dialog has to say how many lose
+        // their owner, and one grouped query is cheaper than a count per row.
+        $deviceCounts = Device::query()
+            ->whereIn('user_id', $users->getCollection()->pluck('id'))
+            ->selectRaw('user_id, COUNT(*) as c')
+            ->groupBy('user_id')
+            ->pluck('c', 'user_id');
+
+        return view('admin.users.index', compact('users', 'q', 'canEdit', 'canManageAdminAccess', 'deviceCounts'));
     }
 
     /**
@@ -120,8 +133,8 @@ class UserController extends Controller
                 $msg = "Disabled {$count} user(s).";
                 break;
             case 'delete':
-                $count = User::whereIn('id', $protect($ids))->delete();
-                $msg = "Deleted {$count} user(s).";
+                $count = $this->deleteAccounts($protect($ids));
+                $msg = "Deleted {$count} user(s). Their devices are now unassigned and their tokens revoked.";
                 break;
             default: // group
                 $value = $data['value'] ?? null;
@@ -462,11 +475,48 @@ class UserController extends Controller
                 ->with('status', ProtectedAdministrator::REFUSALS['delete']);
         }
 
-        $user->delete();
+        // Most credential rows carry no foreign key, so deleting the account alone would leave
+        // tokens that authenticate nothing and devices pointing at a user id that no longer
+        // exists. The confirmation dialog says what happens to them; this is that.
+        $this->deleteAccounts([(int) $user->id]);
 
         return redirect()
             ->route('admin.users.index')
-            ->with('status', 'User deleted.');
+            ->with('status', 'User deleted. Their devices are now unassigned and their tokens revoked.');
+    }
+
+    /**
+     * Delete accounts together with everything that pointed at them.
+     *
+     * The rows below have no foreign key to `users` (the schema predates them), so a bare
+     * delete leaves live tokens for a missing account and devices holding an owner id that
+     * resolves to nobody. Both single and bulk delete go through here so the dialog's list of
+     * side effects is true whichever button was used.
+     *
+     * @param  list<int>  $ids
+     * @return int Rows deleted.
+     */
+    private function deleteAccounts(array $ids): int
+    {
+        if ($ids === []) {
+            return 0;
+        }
+
+        return (int) DB::transaction(function () use ($ids): int {
+            AuthToken::query()
+                ->whereIn('user_id', $ids)
+                ->where('status', AuthToken::STATUS_ACTIVE)
+                ->update(['status' => AuthToken::STATUS_REVOKED]);
+            VerifyCode::query()->whereIn('user_id', $ids)->delete();
+            DeployToken::query()->whereIn('user_id', $ids)->delete();
+            StrategyAssignment::query()
+                ->where('target_type', StrategyAssignment::TARGET_USER)
+                ->whereIn('target_id', $ids)
+                ->delete();
+            Device::query()->whereIn('user_id', $ids)->update(['user_id' => null]);
+
+            return User::query()->whereIn('id', $ids)->delete();
+        });
     }
 
     /**

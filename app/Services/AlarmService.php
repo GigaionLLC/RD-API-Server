@@ -94,6 +94,10 @@ class AlarmService
                         'username' => (string) $user->username,
                         'device' => $device->hostname ?: $device->alias ?: $peerId,
                         'message' => $message,
+                        // The template tells the reader where the request came from; without this
+                        // the placeholder would reach them verbatim. An alarm can arrive without a
+                        // recorded address, so say so rather than print "null".
+                        'ip' => $alarm->ip !== null && $alarm->ip !== '' ? (string) $alarm->ip : 'an unknown address',
                     ]
                 );
 

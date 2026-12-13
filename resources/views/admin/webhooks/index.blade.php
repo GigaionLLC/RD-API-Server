@@ -12,7 +12,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.webhooks.index'])
             <p class="rd-page-header__eyebrow">Integrations</p>
             <h1 class="rd-page-header__title">Webhooks</h1>
-            <p class="rd-page-header__description">Send operational events to Slack, Telegram, or a generic HTTP endpoint.</p>
+            <p class="rd-page-header__description">Where this server sends events. A webhook delivers alarms, connection and device events to Slack, Telegram or your own HTTP endpoint.</p>
         </div>
     </header>
 
@@ -136,14 +136,24 @@
                             </form>
                             <form method="POST" action="{{ route('admin.webhooks.destroy', $hook) }}" class="m-0">
                                 @csrf @method('DELETE')
-                                <button type="submit" class="rd-icon-btn rd-icon-btn--danger" data-confirm="Delete webhook '{{ $hook->name }}'?" title="Delete webhook" aria-label="Delete {{ $hook->name }} webhook"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
+                                <button type="submit" class="rd-icon-btn rd-icon-btn--danger"
+                                        data-confirm="Delete the “{{ $hook->name }}” webhook?"
+                                        data-confirm-title="Delete webhook"
+                                        data-confirm-action="Delete webhook"
+                                        data-confirm-require="{{ $hook->name }}"
+                                        data-confirm-effects="{{ json_encode([
+                                            'It stops receiving events from this moment.',
+                                            'Its delivery history and stored signing secret are deleted with it.',
+                                            'The endpoint it pointed at is not told; it simply stops hearing from this server.',
+                                        ]) }}"
+                                        title="Delete webhook" aria-label="Delete the {{ $hook->name }} webhook"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                             </form>
                             @endif
                             </div>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="rd-empty"><i class="rd-empty__icon ri-webhook-line" aria-hidden="true"></i><p class="rd-empty__title">No webhooks yet</p><p class="rd-empty__body">{{ $canEdit ? 'Create a webhook to send operational events elsewhere.' : 'No webhook destinations are configured.' }}</p></div></td></tr>
+                    <tr><td colspan="7"><div class="rd-empty"><i class="rd-empty__icon ri-webhook-line" aria-hidden="true"></i><p class="rd-empty__title">No webhooks yet</p><p class="rd-empty__body">{{ $canEdit ? 'Use the form above to add one. Nothing is sent from this server until you do — alerts and connection events stay in the console.' : 'No webhook destinations are configured. A full administrator can add one above.' }}</p></div></td></tr>
                 @endforelse
                 </tbody>
             </table>

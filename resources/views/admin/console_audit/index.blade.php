@@ -7,7 +7,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.console-audit.index'])
             <p class="rd-page-header__eyebrow">Read-only history</p>
             <h1 class="rd-page-header__title">Admin actions</h1>
-            <p class="rd-page-header__description">Audit administrative requests by user, route, method, path, and source address.</p>
+            <p class="rd-page-header__description">Every request made to this admin console: who made it, which page, what they changed, and from which address.</p>
         </div>
     </header>
 

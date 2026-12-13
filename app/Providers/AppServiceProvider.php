@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\SystemSettings;
 use App\Support\LoginThrottle;
 use App\Support\MariaDbConnectionBoundary;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -29,6 +30,13 @@ class AppServiceProvider extends ServiceProvider
         MariaDbConnectionBoundary::enforce($this->app);
         MariaDbConnectionBoundary::registerLiveGuard($this->app);
         $this->configureRateLimiting();
+
+        // SMTP details saved on the settings screen fill whatever the environment leaves
+        // unset. Applied when the mail manager is first built, so only mail-sending requests
+        // pay for the lookup.
+        $this->app->afterResolving('mail.manager', function (): void {
+            $this->app->make(SystemSettings::class)->applyMailOverrides();
+        });
     }
 
     /**
