@@ -36,7 +36,7 @@ class SsoRoleMappingConsoleTest extends TestCase
 
         $this->actingAs($delegate)->get(route('admin.sso-role-mappings.index'))->assertOk();
 
-        $this->actingAs($delegate)->post(route('admin.sso-role-mappings.store'), [
+        $this->actingAs($delegate)->confirmSensitiveAction()->post(route('admin.sso-role-mappings.store'), [
             'provider_kind' => 'oidc',
             'provider_key' => 'authentik',
             'group_value' => 'admins',
@@ -70,7 +70,7 @@ class SsoRoleMappingConsoleTest extends TestCase
             'scope' => [], 'perms' => ['devices.view'],
         ]);
 
-        $this->actingAs($this->fullAdmin())->post(route('admin.sso-role-mappings.store'), [
+        $this->actingAs($this->fullAdmin())->confirmSensitiveAction()->post(route('admin.sso-role-mappings.store'), [
             'provider_kind' => 'ldap',
             'provider_key' => 'dir-a',
             'group_value' => 'CN=Helpdesk, DC=example, DC=com',
@@ -90,7 +90,7 @@ class SsoRoleMappingConsoleTest extends TestCase
             'name' => 'Everything', 'type' => AdminRole::TYPE_GLOBAL, 'scope' => [], 'perms' => [],
         ]);
 
-        $this->actingAs($this->fullAdmin())->post(route('admin.sso-role-mappings.store'), [
+        $this->actingAs($this->fullAdmin())->confirmSensitiveAction()->post(route('admin.sso-role-mappings.store'), [
             'provider_kind' => 'oidc',
             'provider_key' => 'authentik',
             'group_value' => 'admins',
@@ -118,7 +118,7 @@ class SsoRoleMappingConsoleTest extends TestCase
         ]);
         $member->adminRoles()->attach($target->id, ['origin' => 'idp:oidc:authentik']);
 
-        $this->actingAs($this->fullAdmin())
+        $this->actingAs($this->fullAdmin())->confirmSensitiveAction()
             ->delete(route('admin.sso-role-mappings.destroy', $mapping))
             ->assertRedirect(route('admin.sso-role-mappings.index'));
 
@@ -138,7 +138,7 @@ class SsoRoleMappingConsoleTest extends TestCase
             'admin_role_id' => $target->id, 'enabled' => true,
         ]);
 
-        $this->actingAs($this->fullAdmin())->post(route('admin.sso-role-mappings.store'), [
+        $this->actingAs($this->fullAdmin())->confirmSensitiveAction()->post(route('admin.sso-role-mappings.store'), [
             'provider_kind' => 'oidc',
             'provider_key' => 'authentik',
             'group_value' => 'ADMINS',
@@ -194,7 +194,7 @@ class SsoRoleMappingConsoleTest extends TestCase
         ]);
         $member->adminRoles()->attach($oldRole->id, ['origin' => 'idp:oidc:authentik']);
 
-        $this->actingAs($this->fullAdmin())->put(route('admin.sso-role-mappings.update', $mapping), [
+        $this->actingAs($this->fullAdmin())->confirmSensitiveAction()->put(route('admin.sso-role-mappings.update', $mapping), [
             'provider_kind' => 'oidc',
             'provider_key' => 'authentik',
             'group_value' => 'staff',
@@ -228,7 +228,7 @@ class SsoRoleMappingConsoleTest extends TestCase
         ]);
         $member->adminRoles()->attach($role->id, ['origin' => 'idp:oidc:authentik']);
 
-        $this->actingAs($this->fullAdmin())
+        $this->actingAs($this->fullAdmin())->confirmSensitiveAction()
             ->delete(route('admin.sso-role-mappings.destroy', $first))
             ->assertRedirect(route('admin.sso-role-mappings.index'));
 
@@ -238,7 +238,7 @@ class SsoRoleMappingConsoleTest extends TestCase
 
     public function test_a_provider_groups_claim_can_be_configured_from_the_console(): void
     {
-        $this->actingAs($this->fullAdmin())->post(route('admin.oauth-providers.store'), [
+        $this->actingAs($this->fullAdmin())->confirmSensitiveAction()->post(route('admin.oauth-providers.store'), [
             'op' => 'authentik',
             'type' => 'oidc',
             'client_id' => 'rustdesk',

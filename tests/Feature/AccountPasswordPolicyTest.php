@@ -41,20 +41,20 @@ class AccountPasswordPolicyTest extends TestCase
         $target = $this->user('reset-boundary-target', 'old-password');
         $originalHash = $target->password;
 
-        $this->actingAs($admin)
+        $this->actingAs($admin)->confirmSensitiveAction()
             ->putJson(route('admin.users.password', $target), ['password' => str_repeat('d', 11)])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('password');
         $this->assertSame($originalHash, $target->refresh()->password);
         $this->assertSame(1, $target->credential_version);
 
-        $this->actingAs($admin)
+        $this->actingAs($admin)->confirmSensitiveAction()
             ->putJson(route('admin.users.password', $target), ['password' => str_repeat('d', 12)])
             ->assertOk();
         $this->assertTrue(Hash::check(str_repeat('d', 12), $target->refresh()->password));
         $this->assertSame(2, $target->credential_version);
 
-        $this->actingAs($admin)
+        $this->actingAs($admin)->confirmSensitiveAction()
             ->putJson(route('admin.users.password', $target), ['password' => str_repeat('e', 256)])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('password');

@@ -161,7 +161,7 @@ class SharedAddressBookTest extends TestCase
         $collab = $this->user('teammate');
         $book = AddressBook::create(['user_id' => $owner->id, 'name' => 'Team']);
 
-        $this->actingAs($admin)->put(route('admin.address-books.sharing', $book), [
+        $this->actingAs($admin)->confirmSensitiveAction()->put(route('admin.address-books.sharing', $book), [
             'is_shared' => '1', 'note' => 'Ops machines',
         ])->assertRedirect();
         $this->assertTrue($book->refresh()->is_shared);

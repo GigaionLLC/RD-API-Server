@@ -143,7 +143,7 @@ class AdminAddressBookTest extends TestCase
 
     public function test_invalid_sharing_submission_reopens_the_share_dialog_with_old_input(): void
     {
-        $response = $this->actingAs($this->admin)->put(route('admin.address-books.sharing', $this->book), [
+        $response = $this->actingAs($this->admin)->confirmSensitiveAction()->put(route('admin.address-books.sharing', $this->book), [
             'is_shared' => '1',
             'note' => 'Team & Operations',
             'max_peers' => -1,
@@ -167,7 +167,7 @@ class AdminAddressBookTest extends TestCase
 
     public function test_invalid_collaborator_submission_reopens_share_dialog_and_preserves_search(): void
     {
-        $response = $this->actingAs($this->admin)->post(route('admin.address-books.collaborators.store', $this->book), [
+        $response = $this->actingAs($this->admin)->confirmSensitiveAction()->post(route('admin.address-books.collaborators.store', $this->book), [
             'user_id' => '',
             'user_search' => 'Alice & Bob',
             'rule' => AddressBookCollaborator::RULE_READ_WRITE,

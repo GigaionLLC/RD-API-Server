@@ -74,7 +74,7 @@ class ApiKeyHardeningTest extends TestCase
         [, $plain, $key] = $this->makeKey(null);
         $oldHash = $key->token_hash;
 
-        $this->actingAs($admin)
+        $this->actingAs($admin)->confirmSensitiveAction()
             ->post(route('admin.api-keys.rotate', $key))
             ->assertSessionHas('new_api_key');
 
