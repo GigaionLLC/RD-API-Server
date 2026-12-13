@@ -64,6 +64,55 @@ class StrategyCatalogTest extends TestCase
             ->assertSee('Proxy');
     }
 
+    public function test_editor_labels_options_a_strategy_push_cannot_apply(): void
+    {
+        $strategy = Strategy::create(['name' => 'P', 'enabled' => true, 'options' => [], 'modified_at' => 1]);
+
+        $content = (string) $this->actingAs($this->admin())
+            ->get(route('admin.strategies.edit', $strategy))
+            ->assertOk()
+            ->getContent();
+
+        // Builtin keys live only in a custom-built client, local and display keys only in the
+        // per-user settings files; neither list is KEYS_SETTINGS, so a strategy push cannot apply
+        // them (docs/modernization/18-client-option-apply-routes.md §4). e() because the sentence
+        // carries an apostrophe, which Blade escapes.
+        $builtin = e('RustDesk 1.5 reads this only from a custom-built client, so pushing it in a strategy has no effect.');
+        $perUser = e("RustDesk 1.5 keeps this in each user's own settings file, so pushing it in a strategy has no effect. See Client Config → Available options.");
+
+        $this->assertStringContainsString($builtin, $this->optionBlock($content, 'hide-tray'));
+        $this->assertStringNotContainsString($perUser, $this->optionBlock($content, 'hide-tray'));
+
+        $this->assertStringContainsString($perUser, $this->optionBlock($content, 'enable-udp-punch'));
+        $this->assertStringNotContainsString($builtin, $this->optionBlock($content, 'enable-udp-punch'));
+
+        // A settings key a strategy does push keeps no such line.
+        $this->assertStringNotContainsString($builtin, $this->optionBlock($content, 'enable-keyboard'));
+        $this->assertStringNotContainsString($perUser, $this->optionBlock($content, 'enable-keyboard'));
+
+        // `file-transfer-max-files` is builtin, so the "no effect via strategy" line covers it too.
+        $this->assertStringContainsString($builtin, $this->optionBlock($content, 'file-transfer-max-files'));
+        $this->assertStringContainsString('Max files per transfer request', $this->optionBlock($content, 'file-transfer-max-files'));
+
+        // The whole inert set, not just the sampled controls: 29 builtin + 5 local + 1 display.
+        $this->assertSame(29, substr_count($content, $builtin));
+        $this->assertSame(6, substr_count($content, $perUser));
+    }
+
+    /**
+     * One rendered option of the editor: from its label's `for` up to the next option's label.
+     */
+    private function optionBlock(string $html, string $key): string
+    {
+        $needle = 'for="strategy-opt-'.$key.'"';
+        $start = strpos($html, $needle);
+        $this->assertNotFalse($start, "The strategy editor does not render {$key}.");
+
+        $next = strpos($html, 'for="strategy-opt-', (int) $start + strlen($needle));
+
+        return substr($html, (int) $start, ($next === false ? strlen($html) : $next) - (int) $start);
+    }
+
     public function test_new_options_persist_on_save(): void
     {
         $strategy = Strategy::create(['name' => 'P', 'enabled' => true, 'options' => [], 'modified_at' => 1]);

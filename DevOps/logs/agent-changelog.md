@@ -3,6 +3,18 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-12 21:00] - Client Config "Available options" page, Strategy editor labels, docs (client config builder P1.3–P1.5)
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `app/Http/Controllers/Admin/ClientConfigController.php` (`options()` + the routes/tiers/rows it derives from `ClientOptionCatalog`), `routes/web.php` (`GET /admin/client-config/options`, `permission:deploy.view`)
+- `resources/views/admin/client_config/options.blade.php` (new), `resources/views/admin/client_config/subnav.blade.php` (new), `resources/views/admin/client_config/index.blade.php` (sub-nav)
+- `resources/views/admin/strategies/edit.blade.php` (one "no effect via strategy" line per inert control), `config/strategy_options.php`, `config/client_options.php` (`file-transfer-max-files` label corrected to "Max files per transfer request")
+- `public/assets/css/theme-dark.css` (`.rd-subnav`, `.rd-legend`, `.rd-option-flags`, hidden table rows), `Wiki/core/06-design-system.md` (component vocabulary), `e2e/accessibility.spec.ts`
+- `tests/Feature/ClientConfigOptionsPageTest.php` (new), `tests/Feature/StrategyCatalogTest.php`
+- `docs/modernization/10-client-config-keys.md` (the editor does offer the builtin/local keys, labelled), `docs/compatibility.md` (key-snapshot step)
+**Database/API Changes:** None. One new read-only GET admin route (`admin.client-config.options`); the client API, the heartbeat `config_options` push and every stored value are unchanged.
+**Summary:** Added the read-only "Available options" page (199 catalog keys, tier then key, apply routes, deny-list/secret/min-client badges, client-side filters, no strategy value or secret rendered), labelled the 35 Strategy-editor controls a 1.5.x strategy push cannot apply, and corrected the docs that claimed those keys were absent from the editor.
+
 ## [2026-12-10 12:00] - RustDesk 1.5.5 compatibility (docs only, unreleased)
 **Agent:** dev-ai-brain session (Claude Opus 5.5, ai-dev1)
 **Files Modified:**

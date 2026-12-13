@@ -383,16 +383,20 @@ via `get_builtin_option` (the hard/preset layer), e.g. `hide-security-settings`,
 `default-connect-password`, `register-device`, `allow-hostname-as-id`, `hide-powered-by-me`,
 `main-window-always-on-top`, `enable-perm-change-in-accept-window`,
 `allow-command-line-settings-when-settings-disabled`. These configure the *client build*, not
-a per-device strategy, and are surfaced via the Custom Client Generator rather than the
-Strategy editor.
+a per-device strategy: only a signed custom client applies them. The Strategy editor still offers
+several of them, labelled as having no effect via strategy (see
+[18-client-option-apply-routes.md §4](18-client-option-apply-routes.md)).
 
 **Why that matters for 1.5.x keys.** `BUILTIN_SETTINGS` is filled *only* from a custom client's
 `custom.txt` default/override settings (`src/common.rs:2563` at `a0c0963c`); `Config::set_options`
 writes `CONFIG2.options` and nothing copies it into the builtin layer. So the 1.5.x additions in
 that list — `hide-general-settings` (`keys.rs:119`), `hide-account-password-login`
 (`keys.rs:127`), `quit-button-text` (`keys.rs:128`), and 1.5.5's controller-menu switches `hide-view-camera-menu`,
-`hide-terminal-menu`, `hide-tcp-tunneling-menu` (#17442, read via `mainGetBuildinOption`) — are **inert when pushed by a strategy** and
-are deliberately absent from the editor. The same is true for the new `KEYS_LOCAL_SETTINGS` keys
+`hide-terminal-menu`, `hide-tcp-tunneling-menu` (#17442, read via `mainGetBuildinOption`) — are **inert
+when pushed by a strategy**. The Strategy editor still offers 35 such keys (29 builtin, 5 local,
+1 display), each labelled in the editor as having no effect via strategy; the route that does apply
+them is per key in [18-client-option-apply-routes.md](18-client-option-apply-routes.md) §4.
+The same is true for the new `KEYS_LOCAL_SETTINGS` keys
 read through `LocalConfig` / `mainGetLocalOption`: `keep-awake-during-outgoing-sessions`
 (`keys.rs:184`), `relay-fallback-delay` (`keys.rs:138`), `hide-recording-button` (`keys.rs:65`), and 1.5.5's
 `allow-close-other-connections-on-remote-desktop-window-close` (#17447, read via `LocalConfig::get_bool_option`).

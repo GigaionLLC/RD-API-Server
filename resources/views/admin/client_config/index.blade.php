@@ -12,6 +12,8 @@
             </div>
         </header>
 
+        @include('admin.client_config.subnav', ['clientConfigPage' => 'generate'])
+
         <ol class="rd-config-steps" aria-label="Client configuration workflow">
             <li class="rd-config-steps__item {{ $configString ? 'is-complete' : 'is-current' }}"><div><strong>Configure</strong><small>Server endpoints and key</small></div></li>
             <li class="rd-config-steps__item {{ $configString ? 'is-complete' : '' }}"><div><strong>Generate</strong><small>Build client-ready outputs</small></div></li>

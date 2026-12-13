@@ -21,9 +21,15 @@ example pins.
 1. Diff the client between the last verified tag and the new one (`src/hbbs_http/`,
    `libs/base/src/config/keys.rs`, `src/ui_interface.rs`, `src/common.rs`) and record what changed
    for this server as a new row in the contract table, newest last.
-2. Add any new strategy-pushable option to `config/strategy_options.php` and
+2. Regenerate the key snapshot and classify new keys
+   ([`18-client-option-apply-routes.md`](modernization/18-client-option-apply-routes.md) §6): run
+   `scripts/rustdesk-keys-snapshot.php` against the release checkout, commit
+   `tests/Fixtures/rustdesk/keys-<version>.tsv`, then give every key `ClientOptionCatalogTest`
+   reports as new, moved, removed or newly deny-listed its `tier` and label in
+   `config/client_options.php`.
+3. Add any new strategy-pushable option to `config/strategy_options.php` and
    [`docs/modernization/10-client-config-keys.md`](modernization/10-client-config-keys.md).
-3. Update the **Compatibility** line above, then copy it into the release's CHANGELOG section and
+4. Update the **Compatibility** line above, then copy it into the release's CHANGELOG section and
    GitHub release notes. A docs-only verification that is not released yet puts the line under
    `## [Unreleased]`; it moves with that section when the next release is cut.
 

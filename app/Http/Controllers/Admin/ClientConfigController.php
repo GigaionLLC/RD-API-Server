@@ -7,20 +7,47 @@ use App\Models\Strategy;
 use App\Services\AdminScopeService;
 use App\Services\ClientConfigService;
 use App\Services\ServerKeyService;
+use App\Support\ClientOptionCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\View\View;
 use InvalidArgumentException;
 
 /**
  * "Client Config" generator: produces the RustDesk server-config string, the mobile QR code,
  * and the renamed-installer filename so admins can roll out pre-configured clients without
  * editing each one by hand (the open-source equivalent of Pro's client generator).
+ *
+ * `options()` is the read-only companion page: every option the client defines, and the route
+ * that can actually apply it (docs/modernization/18-client-option-apply-routes.md).
  */
 class ClientConfigController extends Controller
 {
+    /**
+     * Human words for the derived apply routes, in the order a builder should offer them.
+     *
+     * @var array<string, string>
+     */
+    private const ROUTE_LABELS = [
+        ClientOptionCatalog::ROUTE_STRATEGY => 'Strategy',
+        ClientOptionCatalog::ROUTE_OPTION_CLI => '--option',
+        ClientOptionCatalog::ROUTE_LOCAL_TOML => 'RustDesk_local.toml',
+        ClientOptionCatalog::ROUTE_DEFAULT_TOML => 'RustDesk_default.toml',
+        ClientOptionCatalog::ROUTE_CUSTOM_CLIENT => 'Custom-built client only',
+    ];
+
+    /** Human words for the client key list a key lives in. */
+    private const TIER_LABELS = [
+        'settings' => 'Settings',
+        'local' => 'Local',
+        'display' => 'Display',
+        'builtin' => 'Built-in',
+        'other' => 'Not in 1.5.5',
+    ];
+
     public function __construct(private readonly AdminScopeService $scope) {}
 
     public function index(Request $request, ClientConfigService $config): Response
@@ -30,6 +57,34 @@ class ClientConfigController extends Controller
         return $this->renderPage($request, $config, $request->only([
             'host', 'relay', 'api', 'key', 'strategy',
         ]));
+    }
+
+    /**
+     * Read-only catalog of every client option RustDesk 1.5.5 defines, with the apply routes that
+     * can reach it. Nothing is read from a strategy here, so no stored value — and no secret —
+     * can reach this page. The only input is optional GET filter parameters, which merely
+     * pre-select the filter controls: filtering runs in the page, so the whole table is
+     * server-rendered and stays complete without JavaScript.
+     */
+    public function options(Request $request): View
+    {
+        $tiers = ClientOptionCatalog::tiers();
+        $tierParam = $request->query('tier');
+        $routeParam = $request->query('route');
+
+        $filters = [
+            'q' => mb_substr(trim(is_string($request->query('q')) ? $request->query('q') : ''), 0, 100),
+            'tier' => is_string($tierParam) && in_array($tierParam, $tiers, true) ? $tierParam : '',
+            'route' => is_string($routeParam) && array_key_exists($routeParam, self::ROUTE_LABELS) ? $routeParam : '',
+            'deny' => $request->boolean('deny'),
+        ];
+
+        return view('admin.client_config.options', [
+            'rows' => $this->optionRows(),
+            'filters' => $filters,
+            'routeLabels' => self::ROUTE_LABELS,
+            'tierLabels' => self::TIER_LABELS,
+        ]);
     }
 
     public function generate(Request $request, ClientConfigService $config): Response|RedirectResponse
@@ -148,6 +203,38 @@ class ClientConfigController extends Controller
         $response->headers->set('Pragma', 'no-cache');
         $response->headers->set('Expires', '0');
         $response->headers->set('Referrer-Policy', 'no-referrer');
+    }
+
+    /**
+     * Every catalog key with the routes derived for it, sorted by tier (the order the client reads
+     * its config layers) and then by key.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function optionRows(): array
+    {
+        $tiers = ClientOptionCatalog::tiers();
+
+        return collect(ClientOptionCatalog::all())
+            ->map(function (array $option, string $key) use ($tiers): array {
+                $tier = (string) ($option['tier'] ?? '');
+                $rank = array_search($tier, $tiers, true);
+
+                return [
+                    'key' => $key,
+                    'label' => (string) ($option['label'] ?? $key),
+                    'tier' => $tier,
+                    'tier_rank' => $rank === false ? count($tiers) : $rank,
+                    'routes' => ClientOptionCatalog::routes($key),
+                    'sensitive' => (bool) ($option['sensitive'] ?? false),
+                    'deny_listed_since' => $option['deny_listed_since'] ?? null,
+                    'min_client' => $option['min_client'] ?? null,
+                    'note' => $option['note'] ?? null,
+                ];
+            })
+            ->sortBy([['tier_rank', 'asc'], ['key', 'asc']])
+            ->values()
+            ->all();
     }
 
     /**

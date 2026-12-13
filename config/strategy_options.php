@@ -109,7 +109,7 @@ return [
                         ['key' => 'enable-perm-change-in-accept-window', 'label' => 'Allow choosing permissions in the accept dialog', 'type' => 'toggle'],
                         ['key' => 'one-way-file-transfer', 'label' => 'One-way file transfer (receive only)', 'type' => 'toggle'],
                         ['key' => 'one-way-clipboard-redirection', 'label' => 'One-way clipboard (remote → local only)', 'type' => 'toggle'],
-                        ['key' => 'file-transfer-max-files', 'label' => 'Max files per transfer (0 = unlimited)', 'type' => 'number'],
+                        ['key' => 'file-transfer-max-files', 'label' => 'Max files per transfer request', 'type' => 'number'],
                     ],
                 ],
                 [

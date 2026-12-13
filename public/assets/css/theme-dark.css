@@ -81,11 +81,11 @@
   --rd-primary-soft: rgba(133, 64, 31, 0.12);
   --rd-success: #3f6934;
   --rd-success-soft: rgba(63, 105, 52, 0.12);
-  --rd-warning: #93650b;
+  --rd-warning: #835a08;
   --rd-warning-soft: rgba(147, 101, 11, 0.12);
-  --rd-danger: #a84f42;
+  --rd-danger: #9d493c;
   --rd-danger-soft: rgba(168, 79, 66, 0.12);
-  --rd-info: #39786f;
+  --rd-info: #336d66;
   --rd-info-soft: rgba(57, 120, 111, 0.12);
 
   --rd-shadow-sm: 0 1px 2px rgba(37, 34, 27, 0.08);
@@ -2132,6 +2132,84 @@ textarea.form-control {
   margin-top: 30px;
 }
 
+.rd-subnav {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--rd-border);
+  border-radius: var(--rd-radius-sm);
+  background: var(--rd-surface);
+}
+
+.rd-subnav__link {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--rd-radius-xs);
+  color: var(--rd-text-secondary);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.rd-subnav__link:hover {
+  border-color: var(--rd-border);
+  background: var(--rd-surface-hover);
+  color: var(--rd-text-bright);
+}
+
+.rd-subnav__link[aria-current="page"] {
+  border-color: var(--rd-primary);
+  background: var(--rd-primary-soft);
+  color: var(--rd-primary);
+}
+
+.rd-subnav__link > i {
+  color: currentColor;
+}
+
+.rd-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+  margin: 0;
+}
+
+.rd-legend__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.rd-legend__item dt {
+  color: var(--rd-text-bright);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rd-legend__item dd {
+  margin: 0;
+  color: var(--rd-text-secondary);
+  font-size: 12px;
+}
+
+.rd-option-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rd-table tr[hidden] {
+  display: none;
+}
+
 .rd-config-steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2438,6 +2516,10 @@ textarea.form-control {
 
   .rd-address-book__rail {
     position: static;
+  }
+
+  .rd-legend {
+    grid-template-columns: 1fr;
   }
 
   .rd-peer-grid {

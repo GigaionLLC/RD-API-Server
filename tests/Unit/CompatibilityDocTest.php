@@ -77,7 +77,7 @@ class CompatibilityDocTest extends TestCase
             return;
         }
 
-        $this->assertSame(1, preg_match('/^## \[(\d+\.\d+\.\d+)\][^\n]*\n(.*?)(?=^## \[|\z)/ms', $changelog, $m),
+        $this->assertSame(1, preg_match('/^## \[(\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?)\][^\n]*\n(.*?)(?=^## \[|\z)/ms', $changelog, $m),
             'CHANGELOG.md has no released section');
         $this->assertStringContainsString($line, $m[2], "CHANGELOG.md [{$m[1]}] must contain the line from docs/compatibility.md");
     }
