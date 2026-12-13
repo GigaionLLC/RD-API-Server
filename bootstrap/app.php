@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureCredentialVersion;
 use App\Http\Middleware\LogConsoleOperation;
 use App\Http\Middleware\RustAuth;
 use App\Http\Middleware\SecurityHeaders;
+use App\Support\HashingBusyException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -44,4 +45,16 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request): bool => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // No password-hashing slot freed up in time (App\Support\HashingConcurrency). That is
+        // load, not a bug: answer 429 with the message instead of a stack trace. The client API
+        // gets the {error} shape it already understands, the console gets the form error back so
+        // the operator's typing is not lost.
+        $exceptions->render(function (HashingBusyException $e, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json(['error' => $e->getMessage()], 429);
+            }
+
+            return back()->withInput()->withErrors(['username' => $e->getMessage()]);
+        });
     })->create();
