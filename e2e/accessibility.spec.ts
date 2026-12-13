@@ -40,3 +40,19 @@ test('representative authenticated pages pass automated accessibility checks', a
         await expectNoAxeViolations(page);
     }
 });
+
+test('the client config builder output passes automated accessibility checks', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/admin/client-config/options', { waitUntil: 'domcontentloaded' });
+
+    // Editing a value includes its row, so two controls are enough to build a selection.
+    await page.locator('#option-value-enable-keyboard').selectOption('Y');
+    await page.locator('#option-value-theme').fill('dark');
+    await expect(page.locator('#builderCount')).toHaveText('2 selected');
+
+    await page.getByRole('button', { name: 'Generate commands' }).click();
+    await expect(page.getByRole('heading', { name: 'Commands and file edits' })).toBeVisible();
+    await expect(page.locator('#builder-output pre').first()).toContainText('--option');
+
+    await expectNoAxeViolations(page);
+});
