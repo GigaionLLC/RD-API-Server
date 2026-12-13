@@ -10,6 +10,7 @@ use App\Services\LocalPasswordHashService;
 use App\Services\OauthService;
 use App\Services\SsoRoleSyncService;
 use App\Support\AccountPasswordPolicy;
+use App\Support\ConsoleSignIn;
 use App\Support\InitialAdminPassword;
 use App\Support\LoginThrottle;
 use App\Support\ProtectedAdministrator;
@@ -36,6 +37,7 @@ class AuthController extends Controller
         private readonly OauthService $oauth,
         private readonly LocalPasswordHashService $passwordHashes,
         private readonly SsoRoleSyncService $ssoRoleSync,
+        private readonly ConsoleSignIn $signIn,
     ) {}
 
     public function showLogin(): View|RedirectResponse
@@ -285,15 +287,9 @@ class AuthController extends Controller
             return TwoFactorController::startEmailChallenge($request, $user, $request->boolean('remember'));
         }
 
-        $request->session()->regenerate();
-
-        $user->forceFill([
-            'last_login_at' => now(),
-            'last_login_ip' => $request->ip(),
-        ])->save();
-        $this->retireInitialPasswordFile($user);
-
-        return redirect()->intended(route('admin.dashboard'));
+        // Local credentials are the proving factor from here on, so the shared sign-in funnel
+        // records the session, the login-log row and the credential marker.
+        return $this->signIn->complete($request, $user, $request->boolean('remember'), ConsoleSignIn::METHOD_PASSWORD);
     }
 
     private static function dummyHash(): string
