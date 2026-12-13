@@ -6,6 +6,8 @@
     $filtersActive = $q !== '' || $statusFilter !== '';
     $pageOnline = $devices->getCollection()->where('is_online', true)->count();
     $canEdit = auth()->user()->hasPermission('devices.edit');
+    // Per-status counts for the filter (App\Http\Controllers\Admin\DeviceController::statusCounts).
+    $filterCounts = $filterCounts ?? ['all' => 0, 'online' => 0, 'offline' => 0];
 @endphp
 
 @section('content')
@@ -52,9 +54,9 @@
                     <input class="rd-input rd-toolbar__search" id="deviceSearch" type="search" name="q" value="{{ $q }}" placeholder="Search ID, hostname, or alias">
                     <label class="visually-hidden" for="deviceStatus">Filter by status</label>
                     <select class="rd-select rd-toolbar__control" id="deviceStatus" name="status" onchange="this.form.submit()">
-                        <option value="">All statuses</option>
-                        <option value="online" @selected($statusFilter === 'online')>Online</option>
-                        <option value="offline" @selected($statusFilter === 'offline')>Offline</option>
+                        <option value="">All statuses ({{ number_format($filterCounts['all']) }})</option>
+                        <option value="online" @selected($statusFilter === 'online')>Online ({{ number_format($filterCounts['online']) }})</option>
+                        <option value="offline" @selected($statusFilter === 'offline')>Offline ({{ number_format($filterCounts['offline']) }})</option>
                     </select>
                     <button class="rd-btn rd-btn--primary" type="submit"><i class="ri-search-line" aria-hidden="true"></i> Search</button>
                     @if ($filtersActive)
