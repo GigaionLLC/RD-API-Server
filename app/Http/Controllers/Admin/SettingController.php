@@ -4,14 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SystemSetting;
+use App\Support\DashboardAnnouncement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * System settings editor: an arbitrary key/value table plus a dedicated SMTP
- * section. Both persist into the system_settings table.
+ * System settings editor: an arbitrary key/value table plus dedicated SMTP and dashboard
+ * announcement sections. All three persist into the system_settings table.
  */
 class SettingController extends Controller
 {
@@ -25,18 +26,33 @@ class SettingController extends Controller
         'smtp.from', 'smtp.encryption',
     ];
 
+    /**
+     * Keys reserved for the dashboard announcement section. They are listed here for the same
+     * reason as SMTP: the generic editor deletes every row it does not post, so a section whose
+     * keys were not excluded would lose its content on the next unrelated save.
+     *
+     * @var array<int, string>
+     */
+    private const ANNOUNCEMENT_KEYS = [
+        DashboardAnnouncement::KEY_TEXT,
+        DashboardAnnouncement::KEY_LEVEL,
+    ];
+
     public function index(): View
     {
         $all = SystemSetting::orderBy('key')->get();
 
-        $settings = $all->whereNotIn('key', self::SMTP_KEYS)->values();
+        $reserved = array_merge(self::SMTP_KEYS, self::ANNOUNCEMENT_KEYS);
+        $settings = $all->whereNotIn('key', $reserved)->values();
 
         $smtp = [];
         foreach (self::SMTP_KEYS as $key) {
             $smtp[$key] = optional($all->firstWhere('key', $key))->value ?? '';
         }
 
-        return view('admin.settings.index', compact('settings', 'smtp'));
+        $announcement = app(DashboardAnnouncement::class)->current();
+
+        return view('admin.settings.index', compact('settings', 'smtp', 'announcement'));
     }
 
     public function update(Request $request): JsonResponse
@@ -51,10 +67,11 @@ class SettingController extends Controller
         $keys = $request->input('setting_keys', []);
         $values = $request->input('setting_values', []);
 
+        $reserved = array_merge(self::SMTP_KEYS, self::ANNOUNCEMENT_KEYS);
         $seen = [];
         foreach ($keys as $i => $key) {
             $key = trim((string) $key);
-            if ($key === '' || in_array($key, self::SMTP_KEYS, true)) {
+            if ($key === '' || in_array($key, $reserved, true)) {
                 continue;
             }
             $seen[] = $key;
@@ -65,7 +82,25 @@ class SettingController extends Controller
         }
 
         // Remove generic settings that were deleted from the editor.
-        SystemSetting::whereNotIn('key', array_merge($seen, self::SMTP_KEYS))->delete();
+        SystemSetting::whereNotIn('key', array_merge($seen, $reserved))->delete();
+
+        return response()->json([]);
+    }
+
+    /**
+     * The dashboard announcement: Markdown text plus a tone. An empty text removes the notice.
+     */
+    public function updateAnnouncement(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'announcement' => ['nullable', 'string', 'max:'.DashboardAnnouncement::MAX_LENGTH],
+            'level' => ['nullable', Rule::in(DashboardAnnouncement::LEVELS)],
+        ]);
+
+        app(DashboardAnnouncement::class)->save(
+            (string) ($data['announcement'] ?? ''),
+            (string) ($data['level'] ?? 'info'),
+        );
 
         return response()->json([]);
     }

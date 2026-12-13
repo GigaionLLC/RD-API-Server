@@ -97,6 +97,43 @@
                 </form>
             </div>
         </section>
+
+        {{-- Dashboard announcement (Markdown; rendered with raw HTML stripped) --}}
+        <section class="rd-card rd-card--quiet rd-form-grid__full" aria-labelledby="announcement-settings-title">
+            <div class="rd-card__header">
+                <h2 class="rd-card__title" id="announcement-settings-title">Dashboard announcement</h2>
+            </div>
+            <div class="rd-card__body">
+                <form class="rd-liveform rd-stack rd-stack--lg" data-url="{{ route('admin.settings.announcement') }}" data-method="PUT">
+                    <fieldset class="rd-fieldset-reset rd-stack rd-stack--lg" @disabled(! $canEdit)>
+                    <div class="rd-field">
+                        <label class="rd-label" for="announcement">Message</label>
+                        <textarea class="rd-input" id="announcement" name="announcement" rows="5"
+                                  maxlength="{{ \App\Support\DashboardAnnouncement::MAX_LENGTH }}"
+                                  aria-describedby="announcement-help"
+                                  placeholder="Scheduled maintenance on Friday 20:00–22:00 UTC. Remote sessions will drop.">{{ $announcement['text'] }}</textarea>
+                        <span class="rd-help" id="announcement-help">
+                            Markdown is supported (**bold**, lists, links). Raw HTML is stripped and unsafe links are refused.
+                            Leave blank to hide the announcement.
+                        </span>
+                    </div>
+                    <div class="rd-field">
+                        <label class="rd-label" for="announcement-level">Tone</label>
+                        <select class="rd-select" id="announcement-level" name="level">
+                            <option value="info" @selected($announcement['level'] === 'info')>Information</option>
+                            <option value="warning" @selected($announcement['level'] === 'warning')>Warning</option>
+                            <option value="critical" @selected($announcement['level'] === 'critical')>Critical</option>
+                        </select>
+                    </div>
+                    <div class="rd-actions">
+                        @if ($canEdit)
+                        <button type="submit" class="rd-btn rd-btn--primary rd-btn--save" data-state="idle">Save announcement</button>
+                        @endif
+                    </div>
+                    </fieldset>
+                </form>
+            </div>
+        </section>
     </div>
 @endsection
 

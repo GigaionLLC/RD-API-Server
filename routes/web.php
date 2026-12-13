@@ -166,6 +166,7 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::get('/admin/settings', [SettingController::class, 'index'])->middleware('permission:settings.view')->name('admin.settings.index');
     Route::put('/admin/settings', [SettingController::class, 'update'])->middleware('permission:settings.edit')->name('admin.settings.update');
     Route::put('/admin/settings/smtp', [SettingController::class, 'updateSmtp'])->middleware('permission:settings.edit')->name('admin.settings.smtp');
+    Route::put('/admin/settings/announcement', [SettingController::class, 'updateAnnouncement'])->middleware('permission:settings.edit')->name('admin.settings.announcement');
 
     // Recordings
     Route::get('/admin/recordings', [RecordingController::class, 'index'])->middleware('permission:recordings.view')->name('admin.recordings.index');
