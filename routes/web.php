@@ -26,10 +26,26 @@ use App\Http\Controllers\Admin\TwoFactorController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WebClientController;
 use App\Http\Controllers\Admin\WebhookController;
+use App\Http\Controllers\Me\AddressBookController as MeAddressBookController;
+use App\Http\Controllers\Me\DeviceController as MeDeviceController;
+use App\Http\Controllers\Me\ProfileController;
+use App\Http\Controllers\Me\SessionController as MeSessionController;
 use App\Http\Controllers\MetricsController;
+use App\Models\User;
+use App\Support\PostLoginDestination;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/admin');
+// The site root sends a signed-in account to its own area: the console for administrators and
+// delegated admins, the self-service area for everyone else. Guests keep the historical hop to
+// `/admin`, whose own guest redirect lands on the sign-in page.
+Route::get('/', function () {
+    $user = Auth::user();
+
+    return $user instanceof User
+        ? redirect()->to(PostLoginDestination::homeUrl($user))
+        : redirect('/admin');
+});
 
 // Prometheus metrics (token-gated in the controller; 404 when no token is configured).
 Route::get('/metrics', [MetricsController::class, 'index'])->name('metrics');
@@ -232,4 +248,51 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::get('/admin/sso-role-mappings/{ssoRoleMapping}/edit', [SsoRoleMappingController::class, 'edit'])->middleware('permission:sso_mappings.view')->name('admin.sso-role-mappings.edit');
     Route::put('/admin/sso-role-mappings/{ssoRoleMapping}', [SsoRoleMappingController::class, 'update'])->middleware('permission:sso_mappings.view')->name('admin.sso-role-mappings.update');
     Route::delete('/admin/sso-role-mappings/{ssoRoleMapping}', [SsoRoleMappingController::class, 'destroy'])->middleware('permission:sso_mappings.view')->name('admin.sso-role-mappings.destroy');
+});
+
+/*
+ * Self-service area (`/me`) — every signed-in account, administrators included.
+ *
+ * Nothing here is authorised by a console permission: each controller scopes its queries to the
+ * signed-in account, so holding no admin role grants access to your own records and nothing
+ * else. `me.account` refuses a session whose account was disabled or is still unverified;
+ * `EnsureCredentialVersion` (web group) already signs out sessions older than the last password
+ * replacement.
+ */
+Route::middleware(['auth', 'me.account'])->prefix('me')->name('me.')->group(function () {
+    // Profile & security: own password, own second factor, linked identities.
+    Route::get('/', [ProfileController::class, 'index'])->name('index');
+    Route::post('/password', [ProfileController::class, 'updatePassword'])->name('password.update');
+
+    // The same TOTP implementation the console uses, rendered in the self-service shell.
+    Route::get('/two-factor', [TwoFactorController::class, 'show'])->name('two-factor.show');
+    Route::post('/two-factor/enable', [TwoFactorController::class, 'enable'])->name('two-factor.enable');
+    Route::post('/two-factor/confirm', [TwoFactorController::class, 'confirm'])->name('two-factor.confirm');
+    Route::delete('/two-factor/setup', [TwoFactorController::class, 'cancel'])->name('two-factor.cancel');
+    Route::post('/two-factor/reauthenticate', [TwoFactorController::class, 'reauthenticate'])->name('two-factor.reauthenticate');
+    Route::delete('/two-factor', [TwoFactorController::class, 'disable'])->name('two-factor.disable');
+
+    // Sessions: browser sign-ins and RustDesk client tokens belonging to this account.
+    Route::get('/sessions', [MeSessionController::class, 'index'])->name('sessions.index');
+    Route::delete('/sessions/client', [MeSessionController::class, 'destroyAllClientTokens'])->name('sessions.client.destroy-all');
+    Route::delete('/sessions/client/{token}', [MeSessionController::class, 'destroyClientToken'])->name('sessions.client.destroy');
+    Route::delete('/sessions/console', [MeSessionController::class, 'destroyOtherConsoleSessions'])->name('sessions.console.destroy-others');
+    Route::delete('/sessions/console/{session}', [MeSessionController::class, 'destroyConsoleSession'])->name('sessions.console.destroy');
+
+    // Devices this account owns.
+    Route::get('/devices', [MeDeviceController::class, 'index'])->name('devices.index');
+    Route::put('/devices/{device}', [MeDeviceController::class, 'update'])->name('devices.update');
+
+    // Address books: the personal book plus shared books this account collaborates on.
+    Route::get('/address-books', [MeAddressBookController::class, 'index'])->name('address-books.index');
+    Route::post('/address-books/{addressBook}/peers', [MeAddressBookController::class, 'storePeer'])->name('address-books.peers.store');
+    Route::put('/address-books/peers/{peer}', [MeAddressBookController::class, 'updatePeer'])->name('address-books.peers.update');
+    Route::delete('/address-books/peers/{peer}', [MeAddressBookController::class, 'destroyPeer'])->name('address-books.peers.destroy');
+    Route::post('/address-books/{addressBook}/tags', [MeAddressBookController::class, 'storeTag'])->name('address-books.tags.store');
+    Route::put('/address-books/tags/{tag}', [MeAddressBookController::class, 'updateTag'])->name('address-books.tags.update');
+    Route::delete('/address-books/tags/{tag}', [MeAddressBookController::class, 'destroyTag'])->name('address-books.tags.destroy');
+    Route::get('/address-books/{addressBook}', [MeAddressBookController::class, 'show'])->name('address-books.show');
+
+    // Sign out is available to every account; the console's own logout route stays admin-only.
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 });

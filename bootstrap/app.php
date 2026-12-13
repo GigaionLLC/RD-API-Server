@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\ApiKeyAuth;
 use App\Http\Middleware\CheckPermission;
+use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureCredentialVersion;
 use App\Http\Middleware\LogConsoleOperation;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'admin' => EnsureAdmin::class,
+            'me.account' => EnsureActiveAccount::class,
             'permission' => CheckPermission::class,
             'rustauth' => RustAuth::class,
             'console.audit' => LogConsoleOperation::class,

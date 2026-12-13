@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\TwoFactorService;
+use App\Support\PostLoginDestination;
 use App\Support\RecentAdminAuthentication;
 use App\Support\TotpSecretFormat;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -24,10 +25,16 @@ use JsonException;
 use Throwable;
 
 /**
- * TOTP two-factor authentication for the admin console. Reuses the same secret/columns as
- * the client login 2FA (TwoFactorService), so enabling it here also protects this account's
- * client login. The post-password challenge step (challenge/verifyChallenge) runs while the
- * user is NOT yet authenticated — it is gated by a one-time session marker, not `auth`.
+ * TOTP two-factor authentication for every signed-in account. Reuses the same
+ * secret/columns as the client login 2FA (TwoFactorService), so enabling it here also
+ * protects this account's client login. The post-password challenge step
+ * (challenge/verifyChallenge) runs while the user is NOT yet authenticated — it is gated by a
+ * one-time session marker, not `auth`.
+ *
+ * Two screens render this one implementation: the console page under `/admin/2fa`
+ * (`admin.2fa.*`) and the self-service page under `/me/two-factor` (`me.two-factor.*`). The
+ * routes differ only in where a finished action returns to, which is why every redirect goes
+ * through screenRoute() instead of a hard-coded route name.
  */
 class TwoFactorController extends Controller
 {
@@ -92,7 +99,7 @@ class TwoFactorController extends Controller
         // rendered once in a no-store response and never persisted in the session.
         $request->session()->forget('2fa.recovery_codes');
 
-        return response()->view('admin.two_factor.show', [
+        return response()->view($this->screenView($request), [
             'enabled' => (bool) $user->two_factor_enabled,
             'setupSecret' => $setupSecret,
             'setupUri' => $uri,
@@ -100,6 +107,7 @@ class TwoFactorController extends Controller
             'recentlyAuthenticated' => $recentlyAuthenticated,
             'factorRecentlyVerified' => $factorRecentlyVerified,
             'recentAuthenticationWindow' => $this->recentAuthenticationWindow(),
+            'routePrefix' => $this->screenRoutePrefix($request),
         ])->withHeaders(self::sensitiveResponseHeaders());
     }
 
@@ -111,14 +119,14 @@ class TwoFactorController extends Controller
         if ($user->two_factor_enabled) {
             $request->session()->forget(self::SETUP_KEY);
 
-            return redirect()->route('admin.2fa.show');
+            return redirect()->route($this->screenRoute($request));
         }
 
         $nonce = $this->recentAuthentication->nonce($request->session(), $user);
         if ($nonce === null) {
             $request->session()->forget(self::SETUP_KEY);
 
-            return $this->recentAuthenticationRequired();
+            return $this->recentAuthenticationRequired($request);
         }
 
         $createdAt = now()->getTimestamp();
@@ -136,7 +144,7 @@ class TwoFactorController extends Controller
         // the complete account-bound state because database sessions are not encrypted globally.
         $request->session()->put(self::SETUP_KEY, Crypt::encryptString($payload));
 
-        return redirect()->route('admin.2fa.show');
+        return redirect()->route($this->screenRoute($request));
     }
 
     public function confirm(Request $request): Response|RedirectResponse
@@ -146,14 +154,14 @@ class TwoFactorController extends Controller
         if (! $this->recentAuthentication->isValid($request->session(), $user)) {
             $request->session()->forget(self::SETUP_KEY);
 
-            return $this->recentAuthenticationRequired();
+            return $this->recentAuthenticationRequired($request);
         }
 
         $request->validate(['code' => ['required', 'string', 'max:32']]);
 
         $secret = $this->setupSecret($request, $user);
         if ($secret === null) {
-            return redirect()->route('admin.2fa.show')
+            return redirect()->route($this->screenRoute($request))
                 ->with('warning', 'Two-factor setup expired or no longer matches this account. Restart setup to continue.');
         }
 
@@ -200,13 +208,13 @@ class TwoFactorController extends Controller
         if ($outcome['status'] === 'stale') {
             $request->session()->forget(self::SETUP_KEY);
 
-            return $this->recentAuthenticationRequired();
+            return $this->recentAuthenticationRequired($request);
         }
 
         if ($outcome['status'] === 'already_enabled') {
             $request->session()->forget(self::SETUP_KEY);
 
-            return redirect()->route('admin.2fa.show')
+            return redirect()->route($this->screenRoute($request))
                 ->with('status', 'Two-factor authentication is already enabled.');
         }
 
@@ -218,7 +226,7 @@ class TwoFactorController extends Controller
 
         // Surface plaintext recovery codes exactly once without writing them to the database
         // session or allowing a browser/proxy cache to retain the response.
-        return response()->view('admin.two_factor.show', [
+        return response()->view($this->screenView($request), [
             'enabled' => true,
             'setupSecret' => null,
             'setupUri' => null,
@@ -226,6 +234,7 @@ class TwoFactorController extends Controller
             'recentlyAuthenticated' => false,
             'factorRecentlyVerified' => false,
             'recentAuthenticationWindow' => $this->recentAuthenticationWindow(),
+            'routePrefix' => $this->screenRoutePrefix($request),
         ])->withHeaders(self::sensitiveResponseHeaders());
     }
 
@@ -235,7 +244,7 @@ class TwoFactorController extends Controller
         $user = $request->user();
 
         if (! $this->recentAuthentication->isValid($request->session(), $user)) {
-            return $this->recentAuthenticationRequired();
+            return $this->recentAuthenticationRequired($request);
         }
 
         $factorRecentlyVerified = $this->recentAuthentication
@@ -290,26 +299,26 @@ class TwoFactorController extends Controller
         }
 
         if ($outcome === 'stale') {
-            return $this->recentAuthenticationRequired();
+            return $this->recentAuthenticationRequired($request);
         }
 
         RateLimiter::clear($throttleKey);
 
         $request->session()->forget(self::SETUP_KEY);
         if ($outcome === 'already_disabled') {
-            return redirect()->route('admin.2fa.show');
+            return redirect()->route($this->screenRoute($request));
         }
 
         $this->recentAuthentication->clear($request->session());
 
-        return redirect()->route('admin.2fa.show')->with('status', 'Two-factor authentication disabled.');
+        return redirect()->route($this->screenRoute($request))->with('status', 'Two-factor authentication disabled.');
     }
 
     public function cancel(Request $request): RedirectResponse
     {
         $request->session()->forget(self::SETUP_KEY);
 
-        return redirect()->route('admin.2fa.show')->with('status', 'Two-factor setup cancelled.');
+        return redirect()->route($this->screenRoute($request))->with('status', 'Two-factor setup cancelled.');
     }
 
     public function reauthenticate(Request $request): RedirectResponse
@@ -317,7 +326,7 @@ class TwoFactorController extends Controller
         Auth::logoutCurrentDevice();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        $request->session()->put('url.intended', route('admin.2fa.show'));
+        $request->session()->put('url.intended', route($this->screenRoute($request)));
 
         return redirect()->route('admin.login')
             ->with('status', 'Complete your normal sign-in to change two-factor authentication.');
@@ -397,7 +406,7 @@ class TwoFactorController extends Controller
             'last_login_ip' => $request->ip(),
         ])->save();
 
-        return redirect()->intended(route('admin.dashboard'));
+        return PostLoginDestination::redirect($request, $user);
     }
 
     /**
@@ -490,12 +499,13 @@ class TwoFactorController extends Controller
             : $user->two_factor_enabled
                 && is_string($user->two_factor_secret)
                 && $user->two_factor_secret !== '');
+        // Any active account may complete a deferred sign-in: the second factor protects the
+        // account, not a console role, and the destination is decided after it succeeds.
         $valid = $user instanceof User
             && is_string($fingerprint)
             && is_numeric($expiresAt)
             && (int) $expiresAt > now()->getTimestamp()
             && $user->isActive()
-            && ($user->is_admin || $user->adminRoles()->exists())
             && $factorStillRequired
             && hash_equals(self::passwordFingerprint($user), $fingerprint);
 
@@ -583,9 +593,9 @@ class TwoFactorController extends Controller
         return '2fa-management:'.$action.':'.$user->getAuthIdentifier().'|'.$request->ip();
     }
 
-    private function recentAuthenticationRequired(): RedirectResponse
+    private function recentAuthenticationRequired(Request $request): RedirectResponse
     {
-        return redirect()->route('admin.2fa.show')
+        return redirect()->route($this->screenRoute($request))
             ->with('warning', 'Sign in again to change two-factor authentication.');
     }
 
@@ -599,6 +609,32 @@ class TwoFactorController extends Controller
         }
 
         return $seconds.' seconds';
+    }
+
+    /**
+     * Route-name prefix of the second-factor screen this request belongs to: the console page
+     * (`admin.2fa`) or the self-service page (`me.two-factor`). Derived from the matched route
+     * rather than from the account, so an administrator who opens the self-service screen stays
+     * in the self-service layout.
+     */
+    private function screenRoutePrefix(Request $request): string
+    {
+        return $request->routeIs('me.*') ? 'me.two-factor' : 'admin.2fa';
+    }
+
+    private function screenRoute(Request $request): string
+    {
+        return $this->screenRoutePrefix($request).'.show';
+    }
+
+    /**
+     * The Blade screen for this request's area.
+     */
+    private function screenView(Request $request): string
+    {
+        return $this->screenRoutePrefix($request) === 'me.two-factor'
+            ? 'me.two_factor.show'
+            : 'admin.two_factor.show';
     }
 
     /**
