@@ -286,6 +286,15 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   the application key via the model's `encrypted` cast; the client API returns the same plaintext.
   See the Authenticator Secret and Application-Key Boundary below — the key and the database are
   one backup unit.
+- Strategy `options` are encrypted the same way (`strategies.options`, `encrypted:array`). A
+  strategy push can carry credentials: `proxy-password`, `default-connect-password`, TURN
+  credentials inside `ice-servers`, and any secret an administrator pasted under a custom key. The
+  whole map is encrypted rather than a list of "sensitive" keys, because custom keys are free-form
+  and a key list would always lag behind. The heartbeat push and the client API still send the
+  plaintext values — the client needs them — and nothing queries inside the column. The strategy
+  editor never sends a stored credential back to the browser: the field renders empty with "Stored
+  — leave blank to keep", an empty submission keeps the stored value, and a separate "Clear the
+  stored value" checkbox removes it.
 - New deploy tokens without an explicit expiry expire after `RUSTDESK_DEPLOY_TOKEN_TTL_DAYS`
   (default 365).
 
@@ -493,7 +502,8 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   referrer disclosure. A database or session disclosure without the application key therefore
   does not reveal a usable seed.
 - The same key also encrypts address-book peer passwords/hashes and undelivered OIDC sign-in
-  results (since v1.7.0), so losing it also loses saved peer passwords.
+  results (since v1.7.0), so losing it also loses saved peer passwords and the credentials stored
+  in strategy options (since 1.10.0-beta.6).
 - The runtime uses an explicit `APP_KEY` when configured; otherwise it generates and persists one
   at `storage/app/.appkey`. The database and that key are one backup unit. Restoring the database
   without the matching key makes existing authenticator secrets unreadable and keyed recovery

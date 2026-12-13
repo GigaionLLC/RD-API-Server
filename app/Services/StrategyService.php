@@ -89,7 +89,8 @@ class StrategyService
     public function heartbeatPayloadFor(Device $device, ?Strategy $strategy, int $clientModifiedAt): array
     {
         $options = $strategy?->pushableOptions() ?? [];
-        $extra = $this->stringMap((array) ($strategy?->extra ?? []));
+        $strategyExtra = $strategy?->extra;
+        $extra = $this->stringMap((array) $strategyExtra);
         $version = self::pushVersion($options, $extra);
 
         $managed = $this->managedKeys($device, $clientModifiedAt);
@@ -168,7 +169,7 @@ class StrategyService
     {
         $stored = $device->strategy_managed_keys;
         if (is_array($stored)) {
-            return array_values(array_map(strval(...), $stored));
+            return array_map(strval(...), $stored);
         }
 
         if ($clientModifiedAt <= 0) {
@@ -188,7 +189,8 @@ class StrategyService
      */
     private function rememberManagedKeys(Device $device, array $keys): void
     {
-        $keys = array_values(array_unique(array_map(strval(...), $keys)));
+        // sort() reindexes, so the stored column is always a JSON array.
+        $keys = array_unique(array_map(strval(...), $keys));
         sort($keys, SORT_STRING);
 
         if ($device->strategy_managed_keys === $keys) {

@@ -181,6 +181,8 @@ class StrategyController extends Controller
             }],
             'drop_retired' => ['nullable', 'array'],
             'drop_retired.*' => ['nullable', 'string', 'max:255'],
+            'clear_secret' => ['nullable', 'array'],
+            'clear_secret.*' => ['nullable', 'string', 'max:255'],
         ]);
 
         foreach (array_keys((array) $request->input('opt', [])) as $key) {
@@ -199,10 +201,24 @@ class StrategyController extends Controller
 
         // Known catalog options post as opt[<key>]=<value>; an empty value means "leave the
         // client's own default" (option2bool treats "" as the per-key default), so it's omitted.
+        // A credential field is rendered empty (its value never goes back to the browser), so for
+        // those an empty value keeps the stored one unless "Clear the stored value" was ticked.
+        $clearSecrets = array_map(strval(...), (array) $request->input('clear_secret', []));
         foreach ((array) $request->input('opt', []) as $key => $val) {
             $key = trim((string) $key);
             $val = (string) $val;
-            if ($key === '' || $val === '') {
+            if ($key === '') {
+                continue;
+            }
+            if ($val === '' && StrategyOptionCatalog::isSensitive($key) && ! in_array($key, $clearSecrets, true)) {
+                $stored = (string) ($storedOptions[$key] ?? '');
+                if ($stored !== '') {
+                    $options[$key] = $stored;
+                }
+
+                continue;
+            }
+            if ($val === '') {
                 continue;
             }
             $options[$key] = $val;
@@ -421,8 +437,11 @@ class StrategyController extends Controller
             return null;
         }
 
+        // A credential is never echoed back, not even inside a notice.
+        $shown = StrategyOptionCatalog::isSensitive((string) ($definition['key'] ?? '')) ? 'a value' : "`{$value}`";
+
         return "Added as a built-in control in RD-API {$addedIn}. This strategy already had "
-            ."`{$value}` set by hand; it was kept and is still pushed.";
+            ."{$shown} set by hand; it was kept and is still pushed.";
     }
 
     /**
