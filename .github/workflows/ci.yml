@@ -62,6 +62,11 @@ jobs:
           coverage: none
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
+      # `composer audit` plus a reviewed baseline (scripts/audit-baseline.json): a new advisory
+      # fails the build, and the known ones stay visible with the reason they are still present.
+      # Fix one by updating the affected package and deleting its baseline entry.
+      - name: Composer audit (no unreviewed advisories)
+        run: php scripts/dependency-audit.php
       - name: Prepare env
         run: cp .env.example .env && php artisan key:generate
       - name: Shell script syntax
@@ -108,6 +113,10 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
+      # Runtime dependencies only, high and critical only: the lint/test/build toolchain never
+      # reaches a deployment. `--omit=dev` keeps the check meaningful for what actually ships.
+      - name: npm audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=high
       - name: Verify checked-in admin vendor assets
         run: npm run check:vendor
       - name: ESLint

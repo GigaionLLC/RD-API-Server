@@ -1,0 +1,69 @@
+{
+    "comment": "Reviewed `composer audit` findings. Delete an entry in the change that updates the package; `php scripts/dependency-audit.php` fails on anything not listed here.",
+    "advisories": {
+        "PKSA-3hwq-8887-7jyg": {
+            "package": "laravel/framework",
+            "reason": "13.44.1 does not have the fix; `composer update laravel/framework` (>=13.46.0) removes this and the other framework rows in one deliberate lock refresh."
+        },
+        "PKSA-3vmw-783p-b41f": {
+            "package": "guzzlehttp/guzzle",
+            "reason": "8.6.1; fixed in >=8.6.4 by the same lock refresh."
+        },
+        "PKSA-4m8w-st5d-6d84": {
+            "package": "nesbot/carbon",
+            "reason": "3.15.1; the quadratic CarbonInterval::fromString path follows the lock refresh."
+        },
+        "PKSA-5dj2-fd25-jhbd": {
+            "package": "laravel/framework",
+            "reason": "13.44.1 does not have the fix; part of the framework lock refresh."
+        },
+        "PKSA-5x6q-bzm1-kg3t": {
+            "package": "phpseclib/phpseclib",
+            "reason": "4.0.3 arrives through laravel/socialite; this application never uses phpseclib's SSH2/PBKDF2 transport, and the lock refresh removes the row."
+        },
+        "PKSA-6mz8-zz6m-8jbg": {
+            "package": "phpseclib/phpseclib",
+            "reason": "4.0.3 arrives through laravel/socialite; no SSH2 client is constructed by this application, and the lock refresh removes the row."
+        },
+        "PKSA-72qz-99bg-gc1h": {
+            "package": "laravel/framework",
+            "reason": "13.44.1 does not have the fix; part of the framework lock refresh."
+        },
+        "PKSA-8xww-thk8-8pd2": {
+            "package": "laravel/framework",
+            "reason": "13.44.1 does not have the fix; part of the framework lock refresh."
+        },
+        "PKSA-9k58-88tz-n56v": {
+            "package": "laravel/framework",
+            "reason": "13.44.1 does not have the fix; part of the framework lock refresh."
+        },
+        "PKSA-d6ry-5qks-bts3": {
+            "package": "laravel/framework",
+            "reason": "13.44.1 does not have the fix; part of the framework lock refresh."
+        },
+        "PKSA-f7y1-63y2-26n7": {
+            "package": "nesbot/carbon",
+            "reason": "3.15.1; the quadratic isoFormat/translatedFormat path follows the lock refresh."
+        },
+        "PKSA-h3t8-9js4-fnmt": {
+            "package": "laravel/framework",
+            "reason": "13.44.1 does not have the fix; part of the framework lock refresh."
+        },
+        "PKSA-pk8b-hbrx-nn4d": {
+            "package": "phpseclib/phpseclib",
+            "reason": "4.0.3 arrives through laravel/socialite; no SSH2 transport is used, and the lock refresh removes the row."
+        },
+        "PKSA-t3j2-z489-s8s7": {
+            "package": "laravel/framework",
+            "reason": "13.44.1 does not have the fix; part of the framework lock refresh."
+        },
+        "PKSA-wc5q-4dzj-9kcd": {
+            "package": "laravel/framework",
+            "reason": "13.44.1 does not have the fix; part of the framework lock refresh."
+        },
+        "PKSA-xdzw-wz88-g4fr": {
+            "package": "laravel/framework",
+            "reason": "13.44.1 does not have the fix; part of the framework lock refresh."
+        }
+    }
+}
