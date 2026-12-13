@@ -3,7 +3,7 @@
 ## 📊 State Dashboard
 | Metric | Value |
 | :--- | :--- |
-| **Status** | `Phase 1 in review (PR #106) — waiting for Jake's OK to merge` |
+| **Status** | `Phases 1-3 done — v1.10.0-beta.1 (P1), v1.10.0-beta.2 (P2+P3) pre-releases` |
 | **Version** | `v1.0.0` (no tag/release without Jake's OK) |
 | **Active Persona** | `Coordinator (Claude Opus) + DeepSeek implementer` |
 | **Last Updated** | 2026-12-12 |
@@ -37,7 +37,7 @@ a step is done when it is ticked here **and** its commit is on `origin/feat/clie
 
 ## 3️⃣ Phase 3: User Clarification
 * **Open Questions:**
-  - `[ ]` 35 keys in the Strategy editor are inert via strategy on 1.5.x (doc 18 §4). Phase 1 only
+  - `[ ]` (still open) 35 keys in the Strategy editor are inert via strategy on 1.5.x (doc 18 §4). Phase 1 only
     labels them in the editor. Remove them, keep them labelled, or move them to a "custom client
     only" section? -> **Answer:** (Jake)
 
@@ -74,15 +74,15 @@ Steps:
 - `[x]` P1.5 docs: doc 10 correction, doc 18 links, `docs/compatibility.md` step, CHANGELOG
   `[Unreleased]` (under the 1.5.5 line), agent changelog
   — `09f510b` + coordinator commit (doc 10 leftover sentence, CHANGELOG, `q` length cap)
-- `[ ]` P1.6 coordinator review + security note in the PR, CI green, Jake's OK to merge
+- `[x]` P1.6 coordinator review + security note in the PR, CI green, Jake's OK to merge
 
 ### Phase 2 — builder outputs (PR 2)
-- `[ ]` pick options + values; outputs per target: PowerShell / bash `--option`, TOML snippets with
+- `[x]` pick options + values; outputs per target: PowerShell / bash `--option`, TOML snippets with
   per-OS paths, "use a strategy" for pushable keys; adversarial quoting tests; delegated admins never
   see `FULL_ADMIN_ONLY_OPTION_KEYS`; secrets only on no-store POST responses; security review.
 
 ### Phase 3 — import + diff (optional, PR 3)
-- `[ ]` paste `RustDesk2.toml` / `RustDesk_local.toml` (refuse `RustDesk.toml`), parse server-side
+- `[x]` paste `RustDesk2.toml` / `RustDesk_local.toml` (refuse `RustDesk.toml`), parse server-side
   as untrusted, size limits, never stored; show what the builder output would change.
 
 * **Test Verification Plan:**
@@ -96,3 +96,7 @@ Steps:
 
 ## 6️⃣ Phase 6: Senior Dev Hygiene Review
 * **Status:** `PENDING`
+
+## Done log
+- 2026-12-13: P1 merged #106 → v1.10.0-beta.1. P2 (defaults/examples by DeepSeek C, builder by D; merge templates by the
+  coordinator, tested on mawk/BusyBox/pwsh 7) + P3 (compare, E) on `feat/ccb-builder` → v1.10.0-beta.2.
