@@ -15,6 +15,20 @@
             'linux' => 'ri-ubuntu-fill',
             'macos' => 'ri-apple-fill',
         ];
+        $changeBadges = [
+            \App\Services\ClientConfigBuilder::CHANGE_ADD => 'rd-badge--info',
+            \App\Services\ClientConfigBuilder::CHANGE_CHANGE => 'rd-badge--warning',
+            \App\Services\ClientConfigBuilder::CHANGE_REMOVE => 'rd-badge--danger',
+            \App\Services\ClientConfigBuilder::CHANGE_UNCHANGED => 'rd-badge--muted',
+            \App\Services\ClientConfigBuilder::CHANGE_NOT_SET => 'rd-badge--muted',
+        ];
+        $compareFileLabels = [
+            'settings' => 'RustDesk2.toml — device settings',
+            'local' => 'RustDesk_local.toml — this user',
+            'display' => 'RustDesk_default.toml — this user\'s defaults',
+        ];
+        $compareOpen = $comparison !== null || $errors->has('current_config') || $errors->has('current_config_file');
+        $compareFile = (string) old('current_config_file', $comparison['tier'] ?? 'settings');
     @endphp
 
     <div class="rd-stack rd-stack--lg">
@@ -92,6 +106,93 @@
                     <p>No option was selected, so there is nothing to run. Tick <strong>Include</strong> next to the options you want and generate again.</p>
                 </div>
             @endif
+        @endif
+
+        @if ($comparison !== null)
+            <section class="rd-stack rd-stack--md" id="builder-comparison" aria-labelledby="builder-comparison-title">
+                <div class="rd-page-header rd-page-header--section">
+                    <div class="rd-page-header__copy">
+                        <p class="rd-page-header__eyebrow">Compared</p>
+                        <h2 class="rd-page-header__title" id="builder-comparison-title">What this would change in {{ $comparison['file'] }}</h2>
+                        <p class="rd-page-header__description">The selected keys that live in {{ $comparison['file'] }}, with the value the pasted file holds now and the value the output above would set. An empty new value removes the key, so the client falls back to its own default.</p>
+                    </div>
+                </div>
+
+                <div class="rd-card rd-card--flush">
+                    <div class="rd-table-wrap" role="region" tabindex="0" aria-label="Selected keys compared with the pasted file">
+                        <table class="rd-table rd-table--compact" id="builderDiff">
+                            <caption class="visually-hidden">Selected keys of {{ $comparison['file'] }}: the current value, the new value and the change</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Key</th>
+                                    <th scope="col">Current value</th>
+                                    <th scope="col">New value</th>
+                                    <th scope="col">Change</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($comparison['rows'] as $row)
+                                    <tr data-diff-row data-key="{{ $row['key'] }}">
+                                        <td class="rd-table__primary">
+                                            <code class="rd-code">{{ $row['key'] }}</code>
+                                            <p class="rd-help">{{ $row['label'] }}</p>
+                                        </td>
+                                        <td><code class="rd-code">{{ $row['current'] }}</code></td>
+                                        <td><code class="rd-code">{{ $row['new'] }}</code></td>
+                                        <td><span class="rd-badge {{ $changeBadges[$row['change']] ?? 'rd-badge--muted' }}">{{ $row['change'] }}</span></td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="4">
+                                            <p class="rd-help">No selected key lives in {{ $comparison['file'] }}. Select a key of that tier, or paste another file.</p>
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                @if ($comparison['unknown'] !== [] || $comparison['unknown_hidden'] > 0 || $comparison['foreign'] !== [] || $comparison['unparsed'] > 0)
+                    <div class="rd-card">
+                        <div class="rd-card__header">
+                            <div>
+                                <p class="rd-card__eyebrow">Not compared</p>
+                                <h3 class="rd-card__title">The rest of the pasted file</h3>
+                            </div>
+                        </div>
+                        <div class="rd-card__body rd-stack rd-stack--sm">
+                            @if ($comparison['unknown'] !== [])
+                                <div>
+                                    <p class="rd-label">Keys the catalog does not know</p>
+                                    <p class="rd-help">Names only: these are in the pasted <code class="rd-code">[options]</code> table but in no RustDesk 1.5.5 key list, so nothing here sets them.</p>
+                                    <p class="rd-key-list">
+                                        @foreach ($comparison['unknown'] as $unknownKey)
+                                            <code class="rd-code">{{ $unknownKey }}</code>
+                                        @endforeach
+                                    </p>
+                                </div>
+                            @endif
+                            @if ($comparison['unknown_hidden'] > 0)
+                                <p class="rd-help">{{ $comparison['unknown_hidden'] }} further {{ $comparison['unknown_hidden'] === 1 ? 'name is' : 'names are' }} not shown, because {{ $comparison['unknown_hidden'] === 1 ? 'it is' : 'they are' }} not shaped like an option key.</p>
+                            @endif
+                            @if ($comparison['foreign'] !== [])
+                                <div>
+                                    <p class="rd-label">Keys that live in another file</p>
+                                    <ul class="rd-compare-list">
+                                        @foreach ($comparison['foreign'] as $entry)
+                                            <li><code class="rd-code">{{ $entry['key'] }}</code> lives in {{ $entry['file'] }}, has no effect here.</li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
+                            @if ($comparison['unparsed'] > 0)
+                                <p class="rd-help">{{ $comparison['unparsed'] }} {{ $comparison['unparsed'] === 1 ? 'line' : 'lines' }} inside <code class="rd-code">[options]</code> could not be read as <code class="rd-code">key = "value"</code> and {{ $comparison['unparsed'] === 1 ? 'was' : 'were' }} skipped.</p>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+            </section>
         @endif
 
         <section class="rd-card" aria-labelledby="option-legend-title">
@@ -184,6 +285,32 @@
                     <i class="ri-terminal-line" aria-hidden="true"></i> Generate commands
                 </button>
             </div>
+
+            {{-- Optional compare step. The textarea is never filled in again: the paste is read in
+                 the request that reported the diff and is never stored, logged or flashed back. --}}
+            <details class="rd-card rd-card--quiet rd-compare" id="builderCompare" @if ($compareOpen) open @endif>
+                <summary class="rd-compare__summary">
+                    <i class="ri-file-diff-line" aria-hidden="true"></i>
+                    <span>Compare with a client's current config</span>
+                    <span class="rd-compare__optional">Optional</span>
+                </summary>
+                <div class="rd-card__body rd-stack rd-stack--sm">
+                    <div class="rd-field">
+                        <label class="rd-label" for="currentConfigFile">Which file is it?</label>
+                        <select class="rd-select" id="currentConfigFile" name="current_config_file">
+                            @foreach ($compareFiles as $tier)
+                                <option value="{{ $tier }}" @selected($compareFile === $tier)>{{ $compareFileLabels[$tier] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="rd-field">
+                        <label class="rd-label" for="currentConfig">File contents</label>
+                        <textarea class="rd-textarea" id="currentConfig" name="current_config" rows="10" spellcheck="false" autocomplete="off" aria-describedby="currentConfigHelp currentConfigLimits"></textarea>
+                        <p class="rd-help" id="currentConfigHelp">Paste the file's contents. Never paste RustDesk.toml: it holds the device ID, password and keys.</p>
+                        <p class="rd-help" id="currentConfigLimits">At most 64 KiB and 2,000 lines of the <code class="rd-code">[options]</code> table are read. Nothing is stored, and the paste is not shown again.</p>
+                    </div>
+                </div>
+            </details>
 
             <section class="rd-card rd-card--flush" aria-labelledby="option-table-title">
                 <div class="rd-card__header">

@@ -9,6 +9,7 @@ use App\Services\ClientConfigBuilder;
 use App\Services\ClientConfigService;
 use App\Services\ServerKeyService;
 use App\Support\ClientOptionCatalog;
+use App\Support\RustDeskTomlOptions;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -59,6 +60,15 @@ class ClientConfigController extends Controller
      */
     private const SETTABLE_TIERS = ['settings', 'local', 'display'];
 
+    /**
+     * The files an administrator may paste for the compare step, by the tier whose keys each one
+     * holds. RustDesk.toml is deliberately absent: it carries the device ID, the password and the
+     * key pair (docs/modernization/18-client-option-apply-routes.md §3).
+     *
+     * @var list<string>
+     */
+    private const COMPARABLE_TIERS = ['settings', 'local', 'display'];
+
     public function __construct(private readonly AdminScopeService $scope) {}
 
     public function index(Request $request, ClientConfigService $config): Response
@@ -92,12 +102,21 @@ class ClientConfigController extends Controller
      * from the POST body only (never a query string, where they would enter browser and proxy
      * logs), never logged, and never flashed to the session for a sensitive key. The response
      * carries no-store headers because its output can contain a secret.
+     *
+     * The optional compare step reads one pasted client config file to say what the output
+     * below would change in it. The paste is parsed in this request only: it is never stored,
+     * never logged, never flashed back, and only the diffed values of non-secret keys reach the
+     * page.
      */
     public function build(Request $request, ClientConfigBuilder $builder): Response|RedirectResponse
     {
         $payload = $request->request->all();
         $canSetFullAdminOnly = $this->scope->isUnrestricted($request->user(), 'deploy.view');
         $included = $this->requestedIncludeKeys($payload, $canSetFullAdminOnly);
+
+        // Empty textareas arrive as null (ConvertEmptyStringsToNull), so a paste is a string here.
+        $currentConfig = is_string($payload['current_config'] ?? null) ? $payload['current_config'] : '';
+        $compareTier = is_string($payload['current_config_file'] ?? null) ? $payload['current_config_file'] : '';
 
         $rules = [
             'include' => ['nullable', 'array', 'max:200'],
@@ -119,9 +138,28 @@ class ClientConfigController extends Controller
                 },
             ],
             'values' => ['nullable', 'array'],
+            'current_config_file' => ['nullable', 'string', Rule::in(self::COMPARABLE_TIERS)],
+            'current_config' => [
+                'nullable',
+                'string',
+                function (string $attribute, mixed $value, Closure $fail) use ($compareTier): void {
+                    // The parser's own message states the rule and repeats nothing it read.
+                    $problem = RustDeskTomlOptions::problem(is_string($value) ? $value : '');
+                    if ($problem !== null) {
+                        $fail($problem);
+
+                        return;
+                    }
+                    if (! in_array($compareTier, self::COMPARABLE_TIERS, true)) {
+                        $fail('Choose which file you pasted, so the comparison knows where its keys live.');
+                    }
+                },
+            ],
         ];
 
-        $messages = [];
+        $messages = [
+            'current_config_file.in' => 'Choose RustDesk2.toml, RustDesk_local.toml or RustDesk_default.toml.',
+        ];
         foreach ($included as $key) {
             $option = ClientOptionCatalog::get($key) ?? [];
             $rules['values.'.$key] = $this->valueRules($option);
@@ -164,10 +202,18 @@ class ClientConfigController extends Controller
             $selection[$key] = (bool) ((ClientOptionCatalog::get($key) ?? [])['sensitive'] ?? false) ? '' : $value;
         }
 
+        // The paste is parsed here and dropped with the request: nothing is stored or logged.
+        $comparison = null;
+        if ($currentConfig !== '') {
+            $parsed = RustDeskTomlOptions::parse($currentConfig);
+            $comparison = $builder->compare($values, $compareTier, $parsed['options'], $parsed['unparsed']);
+        }
+
         $response = response()->view('admin.client_config.options', $this->optionViewData(
             $request,
             ['include' => $included, 'values' => $selection],
             $builder->build($values, $hasSensitive),
+            $comparison,
         ));
         $this->applyNoStoreHeaders($response);
 
@@ -373,13 +419,14 @@ class ClientConfigController extends Controller
 
     /**
      * The whole page: the catalog table, the filters, the builder form controls and — after a
-     * POST — the generated output.
+     * POST — the generated output and, when a file was pasted, what it would change there.
      *
      * @param  array{include: list<string>, values: array<string, string>}  $selection
      * @param  array<string, mixed>|null  $output
+     * @param  array<string, mixed>|null  $comparison
      * @return array<string, mixed>
      */
-    private function optionViewData(Request $request, array $selection, ?array $output): array
+    private function optionViewData(Request $request, array $selection, ?array $output, ?array $comparison = null): array
     {
         $tiers = ClientOptionCatalog::tiers();
         $tierParam = $request->query('tier');
@@ -397,8 +444,10 @@ class ClientConfigController extends Controller
             'filters' => $filters,
             'routeLabels' => self::ROUTE_LABELS,
             'tierLabels' => self::TIER_LABELS,
+            'compareFiles' => self::COMPARABLE_TIERS,
             'selection' => $selection,
             'output' => $output,
+            'comparison' => $comparison,
             'canSetFullAdminOnly' => $this->scope->isUnrestricted($request->user(), 'deploy.view'),
         ];
     }
@@ -511,11 +560,13 @@ class ClientConfigController extends Controller
 
     /**
      * The part of a rejected submission the form may show again: catalog keys this request was
-     * allowed to include, one-line values only, and never a secret.
+     * allowed to include, one-line values only, and never a secret. The pasted client config is
+     * deliberately absent — only the file it was meant for comes back, so the operator can pick
+     * the comparison again without the paste entering the session.
      *
      * @param  array<string, mixed>  $payload
      * @param  list<string>  $included
-     * @return array{include: list<string>, values: array<string, string>}
+     * @return array{include: list<string>, values: array<string, string>, current_config_file: string}
      */
     private function safeInput(array $payload, array $included): array
     {
@@ -535,7 +586,13 @@ class ClientConfigController extends Controller
             $values[$key] = $value;
         }
 
-        return ['include' => $included, 'values' => $values];
+        $tier = $payload['current_config_file'] ?? '';
+
+        return [
+            'include' => $included,
+            'values' => $values,
+            'current_config_file' => is_string($tier) && in_array($tier, self::COMPARABLE_TIERS, true) ? $tier : '',
+        ];
     }
 
     /**

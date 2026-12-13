@@ -336,6 +336,36 @@ class ClientConfigBuilderTest extends TestCase
         }
     }
 
+    public function test_a_comparison_refuses_a_tier_no_client_config_file_holds(): void
+    {
+        try {
+            (new ClientConfigBuilder)->compare(['hide-tray' => 'Y'], 'builtin', [], 0);
+            $this->fail('A comparison was built for a tier no client config file holds.');
+        } catch (InvalidArgumentException) {
+            $this->addToAssertionCount(1);
+        }
+    }
+
+    public function test_a_comparison_covers_the_selected_keys_of_the_pasted_files_tier_only(): void
+    {
+        $comparison = (new ClientConfigBuilder)->compare(
+            ['enable-keyboard' => 'Y', 'theme' => 'dark'],
+            'local',
+            ['theme' => 'light', 'enable-keyboard' => 'N', 'mystery-key' => 'x'],
+            2,
+        );
+
+        $this->assertSame('RustDesk_local.toml', $comparison['file']);
+        $this->assertSame(['theme'], array_column($comparison['rows'], 'key'));
+        $this->assertSame('change', $comparison['rows'][0]['change']);
+        $this->assertSame('light', $comparison['rows'][0]['current']);
+        $this->assertSame('dark', $comparison['rows'][0]['new']);
+        // A settings key pasted into a per-user file is named with its own file, never applied.
+        $this->assertSame(['mystery-key'], $comparison['unknown']);
+        $this->assertSame([['key' => 'enable-keyboard', 'file' => 'RustDesk2.toml']], $comparison['foreign']);
+        $this->assertSame(2, $comparison['unparsed']);
+    }
+
     /**
      * @param  array<string, array<string, mixed>>  $output
      * @return array<string, mixed>

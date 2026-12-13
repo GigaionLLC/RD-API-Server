@@ -2242,6 +2242,50 @@ textarea.form-control {
   font-size: 12px;
 }
 
+/* The optional compare step: a disclosure that works without JavaScript, so the paste field is
+   reachable and the page stays one form. */
+.rd-compare__summary {
+  display: list-item;
+  padding: 15px 18px;
+  color: var(--rd-text-bright);
+  font-size: 15px;
+  font-weight: 680;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.rd-compare__summary:hover,
+.rd-compare__summary:focus-visible {
+  background: var(--rd-surface-hover);
+  border-radius: var(--rd-radius);
+}
+
+.rd-compare__summary:focus-visible {
+  outline: 2px solid var(--rd-primary);
+  outline-offset: -2px;
+}
+
+.rd-compare__optional {
+  margin-left: 8px;
+  color: var(--rd-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.rd-key-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 0;
+}
+
+.rd-compare-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--rd-text-secondary);
+  font-size: 12px;
+}
+
 .rd-table tr[hidden] {
   display: none;
 }

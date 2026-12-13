@@ -253,7 +253,11 @@ class ClientConfigOptionsPageTest extends TestCase
             ->assertDontSee('not-a-route');
 
         $content = (string) $response->getContent();
-        $this->assertStringNotContainsString('<option value="settings" selected', $content);
+
+        // The compare step's file select has its own default, so check the tier filter itself:
+        // an unknown ?tier= must leave every option of it unselected.
+        $this->assertSame(1, preg_match('/<select[^>]*id="optionTier".*?<\/select>/s', $content, $tierFilter));
+        $this->assertStringNotContainsString('selected', $tierFilter[0]);
         $this->assertStringNotContainsString('id="optionDeny" checked', $content);
     }
 }

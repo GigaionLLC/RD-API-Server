@@ -56,3 +56,24 @@ test('the client config builder output passes automated accessibility checks', a
 
     await expectNoAxeViolations(page);
 });
+
+test('the client config compare step shows what the output would change', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/admin/client-config/options', { waitUntil: 'domcontentloaded' });
+
+    await page.locator('#option-value-enable-keyboard').selectOption('Y');
+
+    // The compare step is a native disclosure: it opens without any script of its own.
+    await page.locator('#builderCompare > summary').click();
+    await page.locator('#currentConfigFile').selectOption('settings');
+    await page.locator('#currentConfig').fill("[options]\nenable-keyboard = 'N'\n");
+
+    await page.getByRole('button', { name: 'Generate commands' }).click();
+
+    await expect(page.getByRole('heading', { name: 'What this would change in RustDesk2.toml' })).toBeVisible();
+    await expect(page.locator('[data-diff-row][data-key="enable-keyboard"]')).toContainText('change');
+    // The paste is read once and never put back in the form.
+    await expect(page.locator('#currentConfig')).toHaveValue('');
+
+    await expectNoAxeViolations(page);
+});

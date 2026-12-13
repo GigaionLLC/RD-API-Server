@@ -31,10 +31,47 @@ final class ClientConfigBuilder
     /** Shown whenever the generated output carries a value the catalog marks as a secret. */
     public const SECRET_WARNING = 'Contains a secret value: do not paste this into tickets or chat.';
 
+    /** The value cell of a secret-bearing key: never the value itself, only that it is there. */
+    public const MASKED_SET = '••••• (set)';
+
+    /** The value cell of a secret-bearing key that is absent, or that the output removes. */
+    public const MASKED_UNSET = '(not set)';
+
+    /** The value cell of a key the pasted file does not carry at all. */
+    public const ABSENT_VALUE = '—';
+
+    /** The value cell of a non-secret key that is present with an empty value. */
+    public const EMPTY_VALUE = '(empty)';
+
+    /** What the builder would do to one key of the pasted file. */
+    public const CHANGE_ADD = 'add';
+
+    public const CHANGE_CHANGE = 'change';
+
+    public const CHANGE_REMOVE = 'remove';
+
+    public const CHANGE_UNCHANGED = 'unchanged';
+
+    public const CHANGE_NOT_SET = 'not set';
+
     /** Tier => the per-user file its keys belong in (the only two files a builder may edit). */
     public const TOML_FILES = [
         'local' => 'RustDesk_local.toml',
         'display' => 'RustDesk_default.toml',
+    ];
+
+    /**
+     * Tier => the file (or the client build) its keys live in, for the keys of a pasted file that
+     * a comparison must send somewhere else (doc 18 §1).
+     *
+     * @var array<string, string>
+     */
+    private const TIER_FILES = [
+        'settings' => 'RustDesk2.toml',
+        'local' => 'RustDesk_local.toml',
+        'display' => 'RustDesk_default.toml',
+        'builtin' => 'a custom-built client',
+        'other' => 'no RustDesk 1.5.5 key list',
     ];
 
     /**
@@ -122,6 +159,132 @@ final class ClientConfigBuilder
         }
 
         return $result;
+    }
+
+    /**
+     * What the generated output would change in one file the administrator pasted: one row per
+     * selected key that lives in that file's tier, then the pasted keys that belong to another
+     * tier or to no catalog entry at all.
+     *
+     * Nothing the administrator did not select is reported, and a secret-bearing value is only
+     * ever described as set or not set — never as the characters the file holds.
+     *
+     * @param  array<string, string>  $values  the validated selection, catalog key => value
+     * @param  array<string, string>  $current  the pasted `[options]` table, catalog key => value
+     * @return array{
+     *     tier: string,
+     *     file: string,
+     *     rows: list<array{key: string, label: string, sensitive: bool, current: string, new: string, change: string}>,
+     *     unknown: list<string>,
+     *     unknown_hidden: int,
+     *     foreign: list<array{key: string, file: string}>,
+     *     unparsed: int
+     * }
+     *
+     * @throws InvalidArgumentException when the tier is not one a client config file holds
+     */
+    public function compare(array $values, string $tier, array $current, int $unparsed): array
+    {
+        $file = in_array($tier, ['settings', 'local', 'display'], true) ? self::TIER_FILES[$tier] : null;
+        if ($file === null) {
+            throw new InvalidArgumentException('Only RustDesk2.toml, RustDesk_local.toml and RustDesk_default.toml can be compared.');
+        }
+
+        $rows = [];
+        $keys = array_map(static fn (int|string $key): string => (string) $key, array_keys($values));
+        sort($keys, SORT_STRING);
+
+        foreach ($keys as $key) {
+            $option = ClientOptionCatalog::get($key);
+            if ($option === null || (string) ($option['tier'] ?? '') !== $tier) {
+                continue;
+            }
+
+            $sensitive = (bool) ($option['sensitive'] ?? false);
+            $new = (string) $values[$key];
+            $present = array_key_exists($key, $current);
+            $currentValue = $present ? (string) $current[$key] : null;
+
+            $rows[] = [
+                'key' => $key,
+                'label' => (string) ($option['label'] ?? $key),
+                'sensitive' => $sensitive,
+                'current' => self::cell($currentValue, $sensitive),
+                'new' => self::cell($new, $sensitive),
+                'change' => self::change($present, $currentValue, $new),
+            ];
+        }
+
+        $unknown = [];
+        $unknownHidden = 0;
+        $foreign = [];
+
+        foreach ($current as $key => $value) {
+            $key = (string) $key;
+            $option = ClientOptionCatalog::get($key);
+
+            if ($option === null) {
+                // A name is shown only when it is a shape an option key could have; anything
+                // else is counted, so a pasted line can never become page text.
+                if (ClientConfigService::isValidOptionKey($key)) {
+                    $unknown[$key] = true;
+                } else {
+                    $unknownHidden++;
+                }
+
+                continue;
+            }
+
+            $other = (string) ($option['tier'] ?? '');
+            if ($other !== $tier) {
+                $foreign[$key] = ['key' => $key, 'file' => self::TIER_FILES[$other] ?? self::TIER_FILES['other']];
+            }
+        }
+
+        $unknownKeys = array_keys($unknown);
+        sort($unknownKeys, SORT_STRING);
+        ksort($foreign, SORT_STRING);
+
+        return [
+            'tier' => $tier,
+            'file' => $file,
+            'rows' => $rows,
+            'unknown' => $unknownKeys,
+            'unknown_hidden' => $unknownHidden,
+            'foreign' => array_values($foreign),
+            'unparsed' => $unparsed,
+        ];
+    }
+
+    /**
+     * How one selected key changes: absent-and-removed is "not set", absent-and-set is "add",
+     * present-and-removed is "remove", and a present key is either "unchanged" or a "change".
+     */
+    private static function change(bool $present, ?string $current, string $new): string
+    {
+        if ($new === '') {
+            return $present ? self::CHANGE_REMOVE : self::CHANGE_NOT_SET;
+        }
+        if (! $present) {
+            return self::CHANGE_ADD;
+        }
+
+        return $current === $new ? self::CHANGE_UNCHANGED : self::CHANGE_CHANGE;
+    }
+
+    /**
+     * One cell of the diff table: the value for a normal key, and set/not set for a secret one.
+     */
+    private static function cell(?string $value, bool $sensitive): string
+    {
+        if ($sensitive) {
+            return $value === null || $value === '' ? self::MASKED_UNSET : self::MASKED_SET;
+        }
+        if ($value === null) {
+            return self::ABSENT_VALUE;
+        }
+
+        return $value === '' ? self::EMPTY_VALUE : $value;
     }
 
     /**
