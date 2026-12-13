@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', 'Edit Strategy')
+@section('title', 'Edit device policy')
 
 @php
     use App\Models\StrategyAssignment;
@@ -26,7 +26,7 @@
         }
         $strategyInertNotes[$catalogKey] = match ($catalogOption['tier'] ?? null) {
             'builtin' => 'RustDesk 1.5 reads this only from a custom-built client, so pushing it in a strategy has no effect.',
-            'local', 'display' => "RustDesk 1.5 keeps this in each user's own settings file, so pushing it in a strategy has no effect. See Client Config → Available options.",
+            'local', 'display' => "RustDesk 1.5 keeps this in each user's own settings file, so pushing it in a strategy has no effect. See Install & connect → Client settings builder.",
             default => null,
         };
     }
@@ -37,7 +37,7 @@
     <div class="rd-stack rd-stack--lg">
         <header class="rd-page-header">
             <div class="rd-page-header__copy">
-                <div class="rd-breadcrumb" aria-label="Breadcrumb">Policies &amp; Rollout / Strategies / {{ $strategy->name }}</div>
+                @include('admin.partials.breadcrumb', ['route' => 'admin.strategies.index', 'leaf' => $strategy->name])
                 <p class="rd-page-header__eyebrow">Client policy</p>
                 <h1 class="rd-page-header__title">{{ $strategy->name }}</h1>
                 <p class="rd-page-header__description">{{ $canEdit ? 'Set client defaults, make intentional overrides, and control which devices or people receive this strategy.' : 'Review client defaults, overrides, and rollout assignments.' }}</p>
@@ -46,7 +46,7 @@
                 <span class="rd-badge rd-badge--{{ $strategy->enabled ? 'online' : 'muted' }}">
                     <span class="dot" aria-hidden="true"></span>{{ $strategy->enabled ? 'Enabled' : 'Disabled' }}
                 </span>
-                <a href="{{ route('admin.strategies.index') }}" class="rd-btn rd-btn--ghost"><i class="ri-arrow-left-line" aria-hidden="true"></i> Back to strategies</a>
+                <a href="{{ route('admin.strategies.index') }}" class="rd-btn rd-btn--ghost"><i class="ri-arrow-left-line" aria-hidden="true"></i> Back to device policies</a>
             </div>
         </header>
 

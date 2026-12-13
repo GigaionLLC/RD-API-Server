@@ -1,14 +1,14 @@
 @extends('layouts.admin')
-@section('title', 'Client Config')
+@section('title', 'Install & connect')
 
 @section('content')
     <div class="rd-stack rd-stack--lg">
         <header class="rd-page-header">
             <div class="rd-page-header__copy">
-                <div class="rd-breadcrumb" aria-label="Breadcrumb">Policies &amp; Rollout / Client Config</div>
+                @include('admin.partials.breadcrumb', ['route' => 'admin.client-config.index'])
                 <p class="rd-page-header__eyebrow">Deployment assistant</p>
-                <h1 class="rd-page-header__title">Client Config</h1>
-                <p class="rd-page-header__description">Configure once, generate deployment material, and distribute the right format to each RustDesk client.</p>
+                <h1 class="rd-page-header__title">Install &amp; connect</h1>
+                <p class="rd-page-header__description">Client config: set it up once, generate deployment material, and distribute the right format to each RustDesk client.</p>
             </div>
         </header>
 

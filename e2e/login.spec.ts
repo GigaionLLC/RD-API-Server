@@ -30,19 +30,19 @@ test('admin can sign in and reach the dashboard', async ({ page }) => {
     await signIn(page);
     await expect(page).toHaveURL(/\/admin$/);
     await expect(page.locator('.rd-sidebar__brand')).toContainText('RD-API-Server');
-    await expect(page.getByRole('heading', { name: 'Fleet overview' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 });
 
 test('admin can open the strategies page', async ({ page }) => {
     await signIn(page);
     await page.goto('/admin/strategies');
     await expect(page).toHaveURL(/\/admin\/strategies$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Strategies' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Device policies' })).toBeVisible();
 });
 
 test('admin can open the devices page', async ({ page }) => {
     await signIn(page);
     await page.goto('/admin/devices');
     await expect(page).toHaveURL(/\/admin\/devices$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Devices' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'All devices' })).toBeVisible();
 });

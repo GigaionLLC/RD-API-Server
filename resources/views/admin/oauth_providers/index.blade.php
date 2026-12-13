@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', 'OAuth Providers')
+@section('title', 'Single sign-on')
 @php($canEdit = (bool) auth()->user()->is_admin)
 
 @section('content')
@@ -7,9 +7,10 @@
 
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <p class="rd-page-header__eyebrow">Integrations</p>
-            <h1 class="rd-page-header__title">OAuth / OIDC Providers</h1>
-            <p class="rd-page-header__description">Manage external identity providers and automatic user registration.</p>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.oauth-providers.index'])
+            <p class="rd-page-header__eyebrow">Sign-in</p>
+            <h1 class="rd-page-header__title">Single sign-on</h1>
+            <p class="rd-page-header__description">OAuth/OIDC identity providers, their client credentials, and automatic user registration.</p>
         </div>
         @if ($canEdit)
         <div class="rd-page-header__actions">

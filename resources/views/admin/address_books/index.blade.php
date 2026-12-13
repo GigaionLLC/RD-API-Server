@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', 'Address Books')
+@section('title', 'Shared address books')
 
 @php($canEdit = auth()->user()?->hasPermission('address_books.edit') ?? false)
 
@@ -8,8 +8,9 @@
 
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <p class="rd-page-header__eyebrow">People &amp; Access</p>
-            <h1 class="rd-page-header__title">Address Books</h1>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.address-books.index'])
+            <p class="rd-page-header__eyebrow">People</p>
+            <h1 class="rd-page-header__title">Shared address books</h1>
             <p class="rd-page-header__description">Review shared contact collections, their owners, and the peers they contain.</p>
         </div>
     </header>

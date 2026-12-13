@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', 'Devices')
+@section('title', 'All devices')
 
 @php
     $statusFilter = in_array($status, ['online', 'offline'], true) ? $status : '';
@@ -13,9 +13,9 @@
     <div class="rd-stack rd-stack--lg">
         <header class="rd-page-header">
             <div class="rd-page-header__copy">
-                <div class="rd-breadcrumb" aria-label="Breadcrumb">Fleet / Devices</div>
-                <p class="rd-page-header__eyebrow">Fleet inventory</p>
-                <h1 class="rd-page-header__title">Devices</h1>
+                @include('admin.partials.breadcrumb', ['route' => 'admin.devices.index'])
+                <p class="rd-page-header__eyebrow">Device inventory</p>
+                <h1 class="rd-page-header__title">All devices</h1>
                 <p class="rd-page-header__description">Find endpoints, assess their current state, and update ownership or rollout policy in bulk.</p>
             </div>
             <div class="rd-page-header__actions">

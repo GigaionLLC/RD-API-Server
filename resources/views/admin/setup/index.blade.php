@@ -5,7 +5,7 @@
     <div class="rd-stack rd-stack--lg">
         <header class="rd-page-header">
             <div class="rd-page-header__copy">
-                <div class="rd-breadcrumb" aria-label="Breadcrumb">Overview / Setup guide</div>
+                @include('admin.partials.breadcrumb', ['route' => 'admin.setup'])
                 <p class="rd-page-header__eyebrow">Guided setup</p>
                 <h1 class="rd-page-header__title">Setup guide</h1>
                 <p class="rd-page-header__description">

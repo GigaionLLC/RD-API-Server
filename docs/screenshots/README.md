@@ -23,12 +23,12 @@ a recent-devices list.
 
 ## Devices
 
-Searchable inventory with owner, device group, strategy, OS, version, and live online status,
-plus bulk assignment of owner, group, or strategy.
+Searchable inventory (`All devices` in the sidebar) with owner, device group, policy, OS, version,
+and live online status, plus bulk assignment of owner, group, or policy.
 
 ![Devices](devices.png)
 
-## Strategy (security settings) editor
+## Device policies (RustDesk strategies) editor
 
 The signature Strategy editor follows the RustDesk client's Settings organization (General,
 Security, and Network), with tri-state toggles, set-all controls, custom keys, and device,
@@ -36,14 +36,14 @@ user, or group assignment pushed to clients over heartbeat.
 
 ![Strategy editor](strategy-editor.png)
 
-## Address books
+## Shared address books
 
 Personal and shared/team books with peer and tag counts. Opening a book provides the
 RustDesk-client-style manager with peer cards, colored tags, and add/edit dialogs.
 
 ![Address books](address-books.png)
 
-## Connection logs (audit)
+## Connection history (audit)
 
 Connection audit with the RustDesk 1.4.9 additions: an Auth column describing how the session
 authenticated (click, one-time/permanent password plus TOTP, or trusted device) and a
@@ -58,14 +58,14 @@ endpoint, with per-hook test and delivery status.
 
 ![Webhooks](webhooks.png)
 
-## Alarms
+## Alerts
 
 Security and connection alarms for non-whitelisted IPs, session-scope violations, excessive
 logins, and new connections with authentication details.
 
 ![Alarms](alarms.png)
 
-## Live sessions
+## Active sessions
 
 Currently connected devices with force-disconnect controls.
 
@@ -77,7 +77,7 @@ Scoped keys for the admin REST API (`/api/v1`).
 
 ![API keys](api-keys.png)
 
-## Client config generator
+## Install & connect (client config)
 
 Produce a server-config string, mobile QR code, per-OS `--config` command, and renamed-installer
 filename for preconfigured client rollout.

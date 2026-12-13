@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', 'Recordings')
+@section('title', 'Session recordings')
 
 @php
     $canEdit = auth()->user()->hasPermission('recordings.edit');
@@ -10,8 +10,9 @@
 
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <p class="rd-page-header__eyebrow">Activity &amp; Security</p>
-            <h1 class="rd-page-header__title">Recordings</h1>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.recordings.index'])
+            <p class="rd-page-header__eyebrow">Activity &amp; security</p>
+            <h1 class="rd-page-header__title">Session recordings</h1>
             <p class="rd-page-header__description">Find, download, and manage remote-session recordings.</p>
         </div>
     </header>

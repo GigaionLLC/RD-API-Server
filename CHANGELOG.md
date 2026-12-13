@@ -6,6 +6,24 @@ notes.
 
 ## [Unreleased]
 
+## [1.10.0-beta.5] - 2026-12-13
+
+Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.5`
+(also `next`); `latest` stays on 1.9.0.
+
+**Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16
+
+### Changed
+
+- **Reorganised admin menu.** The sidebar is now eight task-based, collapsible groups (Home, Devices,
+  Deploy & configure clients, People, Sign-in & identity, Activity & audit, Integrations, System) with
+  plain page names, e.g. Strategies → **Device policies**, Client config → **Install & connect**,
+  Available options → **Client settings builder**, Deploy tokens → **Install tokens**. Each renamed page
+  keeps its previous/RustDesk name as a hint. The group holding the current page opens automatically,
+  other groups remember being opened or closed, and a **Find a page** box filters by new or old names.
+  Page titles and breadcrumbs use the same names (one menu definition, `App\Support\AdminMenu`). URLs,
+  routes and permissions are unchanged. See `docs/admin-navigation.md` for the old → new map.
+
 ## [1.10.0-beta.4] - 2026-12-13
 
 Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.4`
@@ -996,7 +1014,8 @@ First stable release of the independent RD-API-Server application.
 See the [complete v1.0.0 release notes](docs/releases/v1.0.0.md) for installation, upgrade,
 security, and verification details.
 
-[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.4...HEAD
+[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.5...HEAD
+[1.10.0-beta.5]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.4...v1.10.0-beta.5
 [1.10.0-beta.4]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.3...v1.10.0-beta.4
 [1.10.0-beta.3]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.2...v1.10.0-beta.3
 [1.10.0-beta.2]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.1...v1.10.0-beta.2

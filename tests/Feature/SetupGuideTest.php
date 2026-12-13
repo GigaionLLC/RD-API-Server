@@ -117,15 +117,17 @@ class SetupGuideTest extends TestCase
             ->assertSee('No device group is marked as the default.')
             ->assertSee('No strategy is marked as the default.');
 
-        // Every step is a link to the page where it is done, never a form.
-        $response->assertSee('Open Client config')
+        // Every step is a link to the page where it is done, never a form, and it names that
+        // page the way the sidebar does.
+        $response->assertSee('Open Install & connect')
             ->assertSee('Open two-factor settings')
             ->assertSee('Open Device groups')
-            ->assertSee('Open Strategies')
-            ->assertSee('Open Available options');
+            ->assertSee('Open Device policies')
+            ->assertSee('Open Client settings builder');
 
-        // Nothing on this page writes: the only form in the markup is the layout's sign-out menu.
-        $response->assertDontSee(route('admin.settings.update'), false);
+        // Nothing on this page writes: no form targets the settings endpoint (the sidebar links to
+        // that page, which is a link, not a submission).
+        $response->assertDontSee('action="'.route('admin.settings.update').'"', false);
     }
 
     public function test_finishing_the_required_steps_marks_them_done_and_counts_progress(): void
@@ -210,10 +212,10 @@ class SetupGuideTest extends TestCase
         $this->actingAs($delegate)->get(route('admin.setup'))
             ->assertOk()
             ->assertSee('Default strategy')
-            ->assertSee('Open Strategies')
+            ->assertSee('Open Device policies')
             ->assertDontSee('Default device group')
             ->assertDontSee('Open Device groups')
-            ->assertDontSee('Open Client config')
+            ->assertDontSee('Open Install & connect')
             ->assertDontSee('Open Users')
             // Only the two required steps this user may open are counted.
             ->assertSee('0 of 2 required steps done');

@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', 'Available client options')
+@section('title', 'Client settings builder')
 
 @section('content')
     @php
@@ -34,9 +34,9 @@
     <div class="rd-stack rd-stack--lg">
         <header class="rd-page-header">
             <div class="rd-page-header__copy">
-                <div class="rd-breadcrumb" aria-label="Breadcrumb">Policies &amp; Rollout / Client Config / Available options</div>
+                @include('admin.partials.breadcrumb', ['route' => 'admin.client-config.options'])
                 <p class="rd-page-header__eyebrow">Builder</p>
-                <h1 class="rd-page-header__title">Available options</h1>
+                <h1 class="rd-page-header__title">Client settings builder</h1>
                 <p class="rd-page-header__description">Every option the RustDesk client defines, the route that actually applies it, and the commands or file edits a user can run by hand. The server cannot push these itself.</p>
             </div>
         </header>

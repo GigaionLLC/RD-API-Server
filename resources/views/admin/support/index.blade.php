@@ -15,6 +15,7 @@
 @section('content')
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
+            @include('admin.partials.breadcrumb', ['route' => 'admin.support'])
             <h1 class="rd-page-title">Support report</h1>
             <p class="rd-page-subtitle">
                 Everything a maintainer usually has to ask for, in one paste — version, environment,

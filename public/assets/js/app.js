@@ -632,9 +632,72 @@
       var hasActivePage = $toggle
         .closest('.rd-nav__group')
         .find('[aria-current="page"], .rd-nav__item.active').length > 0;
-      var expanded = hasActivePage || state[id] !== false;
+      // The group holding the current page stays open because it answers "where am I"; every
+      // other group follows an explicit choice only, so a first visit shows eight readable
+      // headers instead of every page at once. Without JavaScript nothing runs and all groups
+      // stay expanded, which is how the server rendered them.
+      var expanded = hasActivePage || state[id] === true;
       $toggle.attr('aria-expanded', expanded ? 'true' : 'false');
     });
+  }
+
+  function navFilterQuery(value) {
+    return String(value || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+
+  function restoreNavFilter() {
+    var $nav = $('.rd-nav');
+    if (!$nav.length) {
+      return;
+    }
+
+    $nav.removeClass('is-filtering');
+    $nav.find('[data-nav-group]').each(function () {
+      var $group = $(this);
+      $group.removeAttr('hidden');
+      $group.find('[data-nav-item]').removeClass('is-filtered-out');
+    });
+    $nav.find('[data-nav-empty]').prop('hidden', true);
+    restoreNavGroupState();
+  }
+
+  function applyNavFilter(value) {
+    var $nav = $('.rd-nav');
+    if (!$nav.length) {
+      return;
+    }
+
+    var query = navFilterQuery(value);
+    if (query === '') {
+      restoreNavFilter();
+      return;
+    }
+
+    var matches = 0;
+    $nav.addClass('is-filtering');
+
+    $nav.find('[data-nav-group]').each(function () {
+      var $group = $(this);
+      var visible = 0;
+
+      $group.find('[data-nav-item]').each(function () {
+        var $item = $(this);
+        var hit = String($item.text() || '').toLowerCase().indexOf(query) !== -1;
+        $item.toggleClass('is-filtered-out', !hit);
+        if (hit) {
+          visible += 1;
+        }
+      });
+
+      $group.prop('hidden', visible === 0);
+      if (visible > 0) {
+        $group.find('.rd-nav__group-toggle').attr('aria-expanded', 'true');
+      }
+
+      matches += visible;
+    });
+
+    $nav.find('[data-nav-empty]').prop('hidden', matches > 0);
   }
 
   function dismissTopModalOnEscape(event) {
@@ -678,6 +741,9 @@
   RD.bindShell = function () {
     var initial = readStoredTheme() || 'dark';
     RD.setTheme(initial, false);
+    // A browser may restore a previous search into the box on reload; the list is rendered
+    // unfiltered, so start from a known empty query.
+    $('[data-nav-filter]').val('');
     restoreNavGroupState();
 
     $(document)
@@ -705,6 +771,18 @@
         var next = !expanded;
         $toggle.attr('aria-expanded', next ? 'true' : 'false');
         saveNavGroupState($toggle.attr('aria-controls'), next);
+      })
+      .off('input.rdNavFilter', '[data-nav-filter]')
+      .on('input.rdNavFilter', '[data-nav-filter]', function () {
+        applyNavFilter(this.value);
+      })
+      .off('keydown.rdNavFilter', '[data-nav-filter]')
+      .on('keydown.rdNavFilter', '[data-nav-filter]', function (event) {
+        if (event.key === 'Escape' && this.value !== '') {
+          event.preventDefault();
+          this.value = '';
+          applyNavFilter('');
+        }
       })
       .off('keydown.rdShell')
       .on('keydown.rdShell', function (event) {

@@ -58,7 +58,7 @@ In the RustDesk client, set **API Server** to your `RUSTDESK_API_SERVER` and log
 
 ### The setup guide in the console
 
-**Setup guide** (Overview, directly under Dashboard) lists what a new server needs in the order
+**Setup guide** (Home, directly under Dashboard) lists what a new server needs in the order
 it is needed, and says for each step whether this installation has already done it — read from
 the database and the environment, never from a tick box, so it cannot drift from the server:
 
@@ -76,7 +76,7 @@ a link back to the guide.
 
 ### Rolling out configured clients and enrolling devices
 
-**Client Config** (Policies & Rollout) turns this server's own values into a **config string**
+**Install & connect** (Deploy & configure clients) turns this server's own values into a **config string**
 (paste into *Settings → Network → ID/Relay server → Import Server Config*, or pass it to
 `rustdesk --config <string>`), a mobile **QR** code, and a Windows **renamed-installer
 filename**. Two limits of the renamed installer belong to the client, not to this server:
@@ -91,11 +91,11 @@ filename**. Two limits of the renamed installer belong to the client, not to thi
   https on port 443, distribute the config string or the `--config` command instead — both carry
   the API server.
 
-**Devices do not appear under Devices or Pending Devices?** That is the default enrollment
+**Devices do not appear under All devices or Waiting for approval?** That is the default enrollment
 policy (§5): an unknown client is answered with `{}` from heartbeat and `ID_NOT_FOUND` from
-sysinfo and **no row is created**, so it cannot show up in either list. *Pending Devices* lists
+sysinfo and **no row is created**, so it cannot show up in either list. *Waiting for approval* lists
 devices an administrator set to *not approved*; it is not a queue that unknown clients land in.
-Enroll devices with a deploy token (Policies & Rollout → Deploy Tokens), with the client's **API
+Enroll devices with an install token (Deploy & configure clients → Install tokens), with the client's **API
 Server** pointing at this server:
 
 ```powershell
@@ -366,8 +366,8 @@ The provider's hostname is resolved through DNS first and the container's `/etc/
 so Compose `extra_hosts` and Kubernetes `hostAliases` entries work — but only for IPv4. An
 identity provider published solely at an IPv6 address needs a real `AAAA` record.
 
-**Granting console roles from a directory or SSO group.** Under **People & Access → SSO role
-mappings** you can declare that membership of an identity-provider group grants a console role.
+**Granting console roles from a directory or SSO group.** Under **Sign-in & identity → SSO role
+mapping** you can declare that membership of an identity-provider group grants a console role.
 Roles are reconciled at every sign-in: joining the group grants the role, leaving it revokes the
 role. Hand-assigned roles are never touched.
 

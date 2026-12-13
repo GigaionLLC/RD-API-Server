@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Remote desktop diagnostics')
+@section('title', 'Diagnostics')
 
 @push('styles')
     <style>
@@ -19,12 +19,13 @@
 @section('content')
     <div class="d-flex align-items-center justify-content-between mb-3">
         <div>
-            <h1 class="h4 mb-1">Remote desktop diagnostics</h1>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.web-client.diagnostics'])
+            <h1 class="h4 mb-1">Diagnostics</h1>
             <div class="text-muted small">
                 Whether this deployment can run the browser remote desktop, and what to change if not.
             </div>
         </div>
-        <a href="{{ route('admin.devices.index') }}" class="btn btn-sm btn-outline-secondary">Back to devices</a>
+        <a href="{{ route('admin.devices.index') }}" class="btn btn-sm btn-outline-secondary">Back to all devices</a>
     </div>
 
     @php

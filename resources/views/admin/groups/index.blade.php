@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', 'Groups')
+@section('title', 'User groups')
 
 @php
     $typeLabels = [
@@ -15,8 +15,9 @@
 
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <p class="rd-page-header__eyebrow">People &amp; Access</p>
-            <h1 class="rd-page-header__title">User Groups</h1>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.groups.index'])
+            <p class="rd-page-header__eyebrow">People</p>
+            <h1 class="rd-page-header__title">User groups</h1>
             <p class="rd-page-header__description">Organize users for shared access, policy assignment, and delegated administration.</p>
         </div>
         <div class="rd-page-header__actions rd-actions--wrap">

@@ -1,11 +1,12 @@
 @extends('layouts.admin')
-@section('title', 'Connection Logs')
+@section('title', 'Connection history')
 
 @section('content')
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <p class="rd-page-header__eyebrow">Activity &amp; Security</p>
-            <h1 class="rd-page-header__title">Connection Logs</h1>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.audit.connections'])
+            <p class="rd-page-header__eyebrow">Read-only history</p>
+            <h1 class="rd-page-header__title">Connection history</h1>
             <p class="rd-page-header__description">Trace remote connection starts, closures, authentication, and controller attribution.</p>
         </div>
     </header>

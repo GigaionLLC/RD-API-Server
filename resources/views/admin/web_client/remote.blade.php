@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Remote control')
+@section('title', 'Connect in browser')
 
 @push('styles')
     <style>
@@ -18,10 +18,11 @@
 @section('content')
     <div class="d-flex align-items-center justify-content-between mb-3">
         <div>
-            <h1 class="h4 mb-1">Remote control</h1>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.remote'])
+            <h1 class="h4 mb-1">Connect in browser</h1>
             <div class="text-muted small">
-                Connect to a machine by its RustDesk ID. Server details are filled in from this
-                deployment's own configuration.
+                Remote control, in this console: connect to a machine by its RustDesk ID. Server
+                details are filled in from this deployment's own configuration.
             </div>
         </div>
         <a href="{{ $diagnostics }}" class="btn btn-sm btn-outline-secondary">Diagnostics</a>

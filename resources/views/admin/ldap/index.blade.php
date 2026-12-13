@@ -4,7 +4,8 @@
 @section('content')
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <div class="rd-page-header__eyebrow">Integrations</div>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.ldap.index'])
+            <div class="rd-page-header__eyebrow">Sign-in</div>
             <h1 class="rd-page-header__title">LDAP / Active Directory</h1>
             <p class="rd-page-header__description">Review directory authentication settings and verify the configured connection.</p>
         </div>

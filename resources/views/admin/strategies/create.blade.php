@@ -1,12 +1,12 @@
 @extends('layouts.admin')
-@section('title', 'New Strategy')
+@section('title', 'New device policy')
 
 @section('content')
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <div class="rd-page-header__eyebrow">Policies &amp; Rollout / Strategies</div>
-            <h1 class="rd-page-header__title">Create strategy</h1>
-            <p class="rd-page-header__description">Start a policy container, then configure and assign client options from its editor.</p>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.strategies.index'])
+            <h1 class="rd-page-header__title">Create device policy</h1>
+            <p class="rd-page-header__description">Start a policy container — a strategy, in RustDesk terms — then configure and assign client options from its editor.</p>
         </div>
         <div class="rd-page-header__actions">
             <a href="{{ route('admin.strategies.index') }}" class="rd-btn rd-btn--ghost"><i class="ri-arrow-left-line" aria-hidden="true"></i> Back</a>

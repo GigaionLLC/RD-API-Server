@@ -300,6 +300,105 @@ p {
   scrollbar-width: thin;
 }
 
+/* Sidebar filter: hides rows that are already in the DOM, so it works on any page without a
+   request. The help line explains that old page names also match, which is the point. */
+.rd-nav__filter {
+  padding: 0 1px 12px;
+  border-bottom: 1px solid var(--rd-border);
+  margin-bottom: 6px;
+}
+
+.rd-nav__filter-label {
+  display: block;
+  padding: 0 10px 6px;
+  color: var(--rd-text-muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.rd-nav__filter-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.rd-nav__filter-field > i {
+  position: absolute;
+  left: 10px;
+  color: var(--rd-text-muted);
+  font-size: 15px;
+  pointer-events: none;
+}
+
+.rd-nav__filter-input {
+  width: 100%;
+  padding: 8px 10px 8px 32px;
+  border: 1px solid var(--rd-border);
+  border-radius: var(--rd-radius-sm);
+  background: var(--rd-surface);
+  color: var(--rd-text);
+  font-size: 12px;
+}
+
+.rd-nav__filter-input::placeholder {
+  color: var(--rd-text-muted);
+}
+
+.rd-nav__filter-help {
+  margin: 6px 0 0;
+  padding: 0 2px;
+  color: var(--rd-text-muted);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.rd-nav__empty {
+  margin: 0 2px 8px;
+  padding: 10px 11px;
+  border: 1px dashed var(--rd-border);
+  border-radius: var(--rd-radius-sm);
+  color: var(--rd-text-muted);
+  font-size: 12px;
+}
+
+.rd-nav__group[hidden],
+.rd-nav__item.is-filtered-out {
+  display: none !important;
+}
+
+/* The term a page used to be called. Kept in the DOM for assistive technology and for the
+   filter's matching text, then shown inline once the operator is searching — that is the moment
+   the mapping ("Device policies" was "Strategies") is worth the space. */
+.rd-nav__item-hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.rd-nav.is-filtering .rd-nav__item-hint {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0 0 0 auto;
+  padding-left: 8px;
+  overflow: hidden;
+  clip: auto;
+  color: var(--rd-text-muted);
+  font-size: 10px;
+  font-weight: 620;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .rd-nav__group + .rd-nav__group {
   margin-top: 7px;
 }
@@ -358,6 +457,19 @@ p {
   color: var(--rd-text-muted);
   font-size: 18px;
   text-align: center;
+}
+
+/* The sidebar clips horizontally, so a ring drawn outside a full-width row would be cut off. */
+.rd-nav__group-toggle:focus-visible,
+.rd-nav__item:focus-visible {
+  outline-offset: -2px;
+}
+
+.rd-nav__item-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .rd-nav__item:hover {

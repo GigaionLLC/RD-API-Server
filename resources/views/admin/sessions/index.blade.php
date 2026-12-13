@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', 'Live Sessions')
+@section('title', 'Active sessions')
 
 @php
     $connTypes = [0 => 'Remote Desktop', 1 => 'File Transfer', 2 => 'Port Transfer', 3 => 'View Camera', 4 => 'Terminal'];
@@ -10,8 +10,9 @@
 
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
-            <p class="rd-page-header__eyebrow">Fleet</p>
-            <h1 class="rd-page-header__title">Live Sessions</h1>
+            @include('admin.partials.breadcrumb', ['route' => 'admin.sessions.index'])
+            <p class="rd-page-header__eyebrow">Devices</p>
+            <h1 class="rd-page-header__title">Active sessions</h1>
             <p class="rd-page-header__description">{{ $sessions->total() }} open {{ $sessions->total() === 1 ? 'connection' : 'connections' }} currently reported by the audit stream.</p>
         </div>
     </header>
