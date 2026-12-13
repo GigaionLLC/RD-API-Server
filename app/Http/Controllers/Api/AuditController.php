@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\AccessService;
 use App\Services\AlarmService;
 use App\Services\AuditIngestionGuard;
+use App\Services\SessionAccessEnforcer;
 use App\Services\WebhookService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -42,6 +43,7 @@ class AuditController extends Controller
     public function __construct(
         private AuditIngestionGuard $ingestion,
         private AccessService $access,
+        private SessionAccessEnforcer $enforcement,
     ) {}
 
     /**
@@ -191,6 +193,20 @@ class AuditController extends Controller
                 );
             } catch (Throwable $e) {
                 Log::error('AlarmService raise failed in audit conn', [
+                    'peer_id' => $peerId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        // Connection rules are enforced after the fact: the session is already up (the API server
+        // is not in the connection path), so a denied one is queued for the force-disconnect
+        // channel the device honours on its next heartbeat. Best-effort like the alarm above.
+        if ($action === AuditConn::ACTION_NEW) {
+            try {
+                $this->enforcement->enforce($audit, $device);
+            } catch (Throwable $e) {
+                Log::error('Access rule enforcement failed in audit conn', [
                     'peer_id' => $peerId,
                     'error' => $e->getMessage(),
                 ]);
