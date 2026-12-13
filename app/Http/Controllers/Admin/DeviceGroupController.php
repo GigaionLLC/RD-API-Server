@@ -3,13 +3,16 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\DeviceGroupAccess;
 use App\Models\Group;
+use App\Models\StrategyAssignment;
 use App\Services\AdminScopeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
@@ -159,11 +162,28 @@ class DeviceGroupController extends Controller
     public function destroy(Request $request, DeviceGroup $deviceGroup): RedirectResponse
     {
         $this->scope->authorizeDeviceGroup($request->user(), (int) $deviceGroup->id, 'device_groups.edit');
-        $deviceGroup->delete();
+
+        // `devices.device_group_id` has no foreign key, so the delete has to carry the
+        // references itself. Without this the devices keep a group id that resolves to nothing
+        // — they are ungrouped in every view a person reads, and orphaned in the table. The
+        // confirmation dialog promises exactly this, so it has to be true.
+        $ungrouped = DB::transaction(function () use ($deviceGroup): int {
+            $ungrouped = Device::query()->where('device_group_id', $deviceGroup->id)->update(['device_group_id' => null]);
+            DeviceGroupAccess::query()->where('device_group_id', $deviceGroup->id)->delete();
+            StrategyAssignment::query()
+                ->where('target_type', StrategyAssignment::TARGET_DEVICE_GROUP)
+                ->where('target_id', $deviceGroup->id)
+                ->delete();
+            $deviceGroup->delete();
+
+            return $ungrouped;
+        });
+
+        $suffix = $ungrouped === 1 ? '1 device is now ungrouped.' : "{$ungrouped} devices are now ungrouped.";
 
         return redirect()
             ->route('admin.device-groups.index')
-            ->with('status', 'Device group deleted.');
+            ->with('status', 'Device group deleted. '.$suffix);
     }
 
     /**

@@ -38,69 +38,93 @@ class ClientConfigTest extends TestCase
         $this->assertStringStartsWith('config=', (new ClientConfigService)->qrPayload('h', 'r', 'a', 'k'));
     }
 
-    public function test_installer_filename_matches_the_client_parser(): void
+    public function test_installer_filename_is_the_encoded_config_the_client_parses(): void
     {
-        // host first (the client requires it), then key/relay, and a trailing "," terminator.
-        // The API server is never included: an api= value needs a scheme and Windows file names
-        // reject ':' and '/'.
+        // The `host=...,key=...,.exe` comma form cannot carry a base64 key with '/' or an API
+        // URL (both need characters Windows forbids in a file name), and the client adds no
+        // scheme to a bare `api=host`. The encoded form carries all four as [A-Za-z0-9_-] only.
+        $name = (new ClientConfigService)->installerFilename('h.example.com', 'r.example.com', 'https://api.example.com', 'KEY/with+slash=');
+
+        $this->assertStringStartsWith(ClientConfigService::INSTALLER_PREFIX, $name);
+        $this->assertStringEndsWith('.exe', $name);
         $this->assertSame(
-            'rustdesk-host=h,key=k,relay=r,.exe',
-            (new ClientConfigService)->installerFilename('h', 'r', 'a', 'k'),
+            ['host' => 'h.example.com', 'key' => 'KEY/with+slash=', 'api' => 'https://api.example.com', 'relay' => 'r.example.com'],
+            $this->parseInstallerName($name),
         );
     }
 
     public function test_installer_filename_is_a_usable_windows_file_name(): void
     {
         $svc = new ClientConfigService;
-        // A realistic hbbs key: standard base64, so '=' padding and '+' are expected (a '/'
-        // cannot appear in a file name and is covered separately below).
-        $key = 'abcDEF0123456789+xyzABCdef0123456789xyzABC=';
+        // A realistic hbbs key: standard base64, so '=' padding, '+' and (for some keys) '/'
+        // are expected. None may survive into the file name, and none may be lost.
+        $key = 'abcDEF0123456789+xyz/BCdef0123456789xyzABC=';
         $name = $svc->installerFilename('rd.example.com', 'relay.example.com', 'https://api.example.com', $key);
 
         $this->assertDoesNotMatchRegularExpression('/[<>:"\/\\\\|?*\x00-\x1F]/', $name);
-        $this->assertStringEndsWith(',.exe', $name);
+        $this->assertLessThanOrEqual(ClientConfigService::FILENAME_MAX_LENGTH, strlen($name));
         $this->assertSame(
-            ['host' => 'rd.example.com', 'key' => $key, 'api' => '', 'relay' => 'relay.example.com'],
+            ['host' => 'rd.example.com', 'key' => $key, 'api' => 'https://api.example.com', 'relay' => 'relay.example.com'],
             $this->parseInstallerName($name),
         );
     }
 
     public function test_installer_filename_survives_a_duplicate_download_suffix(): void
     {
-        // Windows renames a second copy to "… (1).exe". The trailing comma keeps the last value
-        // (relay here) intact instead of letting the suffix become part of it.
-        $name = (new ClientConfigService)->installerFilename('rd.example.com', 'relay.example.com', '', 'K');
+        // Windows renames a second and a third copy to " (1).exe" and " (1) (2).exe". The client
+        // retries the part before every "(", so the suffix never becomes part of the payload.
+        $name = (new ClientConfigService)->installerFilename('rd.example.com', 'relay.example.com', 'https://api.example.com', 'K');
+        $expected = ['host' => 'rd.example.com', 'key' => 'K', 'api' => 'https://api.example.com', 'relay' => 'relay.example.com'];
 
-        $this->assertSame(
-            ['host' => 'rd.example.com', 'key' => 'K', 'api' => '', 'relay' => 'relay.example.com'],
-            $this->parseInstallerName(substr($name, 0, -4).' (1).exe'),
-        );
+        $this->assertSame($expected, $this->parseInstallerName(substr($name, 0, -4).' (1).exe'));
+        $this->assertSame($expected, $this->parseInstallerName(substr($name, 0, -4).' (1) (2).exe'));
     }
 
-    public function test_installer_filename_problems_block_impossible_file_names(): void
+    public function test_encoded_installer_names_avoid_every_trap_in_the_client_parser(): void
+    {
+        // The client rewrites `-licensed-` to `--` and splits on it, so a payload containing
+        // `--`, starting with `-`, or ending in `exe` (a name ending in `.exe.exe` loses four more
+        // characters first) would be cut in the wrong place and silently ignored.
+        $svc = new ClientConfigService;
+
+        for ($i = 0; $i < 250; $i++) {
+            $key = base64_encode(hash('sha256', 'installer-key-'.$i, true));
+            $host = 'host'.$i.'.example.com';
+            $relay = 'relay'.$i.'.example.com';
+            $api = 'https://api'.$i.'.example.com:21114';
+            $name = $svc->installerFilename($host, $relay, $api, $key);
+            $payload = substr($name, strlen(ClientConfigService::INSTALLER_PREFIX), -4);
+
+            $this->assertStringNotContainsString('--', $payload, $name);
+            $this->assertStringStartsNotWith('-', $payload, $name);
+            $this->assertStringEndsNotWith('exe', strtolower($payload), $name);
+            $this->assertLessThanOrEqual(ClientConfigService::FILENAME_MAX_LENGTH, strlen($name));
+            $this->assertSame(
+                ['host' => $host, 'key' => $key, 'api' => $api, 'relay' => $relay],
+                $this->parseInstallerName($name),
+            );
+        }
+    }
+
+    public function test_installer_filename_problems_only_block_a_name_a_client_could_not_use(): void
     {
         $svc = new ClientConfigService;
 
-        // '=' padding and '+' are fine.
-        $this->assertSame([], $svc->installerFilenameProblems('h.example.com', 'r.example.com', 'abc+def='));
+        // A key with '/' and '=' plus an https API URL used to be impossible; they are fine now.
+        $this->assertSame([], $svc->installerFilenameProblems('h.example.com', 'r.example.com', 'https://api.example.com', 'ab/cd='));
 
-        // '/' in a base64 key cannot exist in a Windows file name, and must not be stripped
-        // (that would silently break server authentication).
-        $problems = $svc->installerFilenameProblems('h.example.com', 'r.example.com', 'ab/cd=');
-        $this->assertArrayHasKey('key', $problems);
-        $this->assertStringContainsString('Public key', $problems['key']);
+        // No host at all: the client would have nothing to connect to.
+        $this->assertArrayHasKey('host', $svc->installerFilenameProblems('', 'r.example.com', 'https://api.example.com', 'K'));
 
-        // A host with a port is only kept out because ':' is illegal too.
-        $this->assertArrayHasKey('host', $svc->installerFilenameProblems('h.example.com:21116', '', ''));
+        // Values long enough to push the name past the filesystem limit.
+        $problems = $svc->installerFilenameProblems(str_repeat('h', 250).'.example.com', 'r.example.com', 'https://api.example.com', 'K');
+        $this->assertArrayHasKey('name', $problems);
+        $this->assertStringContainsString('at most 255', $problems['name']);
 
-        // No host at all: the client cannot parse the comma form.
-        $this->assertArrayHasKey('host', $svc->installerFilenameProblems('', 'r.example.com', 'K'));
-
-        // The API server is not a filename field, so it is never a problem.
-        $this->assertSame([], $svc->installerFilenameProblems('h.example.com', '', 'K'));
+        $this->assertSame([], $svc->installerFilenameProblems('h.example.com', '', '', 'K'));
     }
 
-    public function test_page_refuses_a_renamed_installer_for_a_key_windows_cannot_store(): void
+    public function test_page_shows_a_renamed_installer_for_a_key_that_contains_a_slash(): void
     {
         $admin = User::create([
             'username' => 'admin', 'password' => 'secret12345',
@@ -110,12 +134,13 @@ class ClientConfigTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.client-config.generate'), [
                 'host' => 'rd.example.com',
+                'api' => 'https://api.example.com',
                 'key' => 'ab/cd=',
             ])
             ->assertOk()
-            ->assertDontSee('rustdesk-host=')
-            ->assertSee('Windows forbids in a file name')
-            ->assertSee('Use the config string or the');
+            ->assertSee(ClientConfigService::INSTALLER_PREFIX)
+            ->assertDontSee('Windows forbids in a file name')
+            ->assertSee('carries the ID server, the public key, the relay server and the API server');
     }
 
     public function test_page_renders_an_svg_qr_for_an_admin(): void
@@ -391,30 +416,98 @@ class ClientConfigTest extends TestCase
             ['host' => 'server.example.net', 'key' => 'Zm9vYmFyLiwyCg==', 'api' => '', 'relay' => 'server.example.net'],
             $this->parseInstallerName('rustdesk-Host=server.example.net,Key=Zm9vYmFyLiwyCg==,RELAY=server.example.net.exe'),
         );
+
+        // The encoded (`-licensed-`) branch, with the client's own fixture payload.
+        $encoded = 'rustdesk-licensed-0nI900VsFHZVBVdIlncwpHS4V0bOZ0dtVldrpVO4JHdCp0YV5WdzUGZzdnYRVjI6ISeltmIsISMuEjLx4SMiojI0N3boJye';
+        $expected = ['host' => '1.1.1.1', 'key' => '5Qbwsde3unUcJBtrx9ZkvUmwFNoExHzpryHuPUdqlWM=', 'api' => '', 'relay' => ''];
+        $this->assertSame($expected, $this->parseInstallerName($encoded.'.exe'));
+        $this->assertSame($expected, $this->parseInstallerName($encoded.'(1).exe'));
+        $this->assertSame($expected, $this->parseInstallerName($encoded.' (1) (2).exe'));
+        $this->assertSame($expected, $this->parseInstallerName('rustdesk--'.substr($encoded, 18).'.exe'));
     }
 
     /**
      * The parse the RustDesk client performs on a renamed installer
-     * (src/custom_server.rs::get_custom_server_from_string, comma branch).
+     * (`src/custom_server.rs::get_custom_server_from_string`, both branches, at every supported
+     * tag 1.4.9-1.5.5): strip `.exe.exe`/`.exe`, take the comma form when the name contains
+     * `host=`, otherwise rewrite `-licensed-` to `--` and decode the fragments between them
+     * (retrying the part before each `(` so Windows' duplicate-download suffix cannot corrupt it).
      *
      * @return array{host: string, key: string, api: string, relay: string}
      */
     private function parseInstallerName(string $fileName): array
     {
-        $name = (string) preg_replace('/\.exe$/i', '', $fileName);
-        $start = stripos($name, 'host=');
-        $this->assertNotFalse($start, 'The client only parses the comma form when the name contains host=');
+        $name = $fileName;
+        if (str_ends_with(strtolower($name), '.exe.exe')) {
+            $name = substr($name, 0, -8);
+        } elseif (str_ends_with(strtolower($name), '.exe')) {
+            $name = substr($name, 0, -4);
+        }
 
-        $parsed = ['host' => '', 'key' => '', 'api' => '', 'relay' => ''];
-        foreach (explode(',', substr($name, (int) $start)) as $part) {
-            $lower = strtolower($part);
-            foreach (['host' => 5, 'key' => 4, 'api' => 4, 'relay' => 6] as $field => $skip) {
-                if (str_starts_with($lower, $field.'=')) {
-                    $parsed[$field] = substr($part, $skip);
+        if (str_contains(strtolower($name), 'host=')) {
+            $start = stripos($name, 'host=');
+            $parsed = ['host' => '', 'key' => '', 'api' => '', 'relay' => ''];
+            foreach (explode(',', substr($name, (int) $start)) as $part) {
+                $lower = strtolower($part);
+                foreach (['host' => 5, 'key' => 4, 'api' => 4, 'relay' => 6] as $field => $skip) {
+                    if (str_starts_with($lower, $field.'=')) {
+                        $parsed[$field] = substr($part, $skip);
+                    }
+                }
+            }
+
+            return $parsed;
+        }
+
+        // One replacement at a time, in the client's order: `-licensed---`, then `-licensed--`,
+        // then `-licensed-`, each rewriting to the `--` separator.
+        foreach (['-licensed---', '-licensed--', '-licensed-'] as $pattern) {
+            $name = str_replace($pattern, '--', $name);
+        }
+
+        foreach (explode('--', $name) as $fragment) {
+            if (($server = $this->decodeConfigFragment($fragment)) !== null) {
+                return $server;
+            }
+            if (str_contains($fragment, '(')) {
+                foreach (explode('(', $fragment) as $part) {
+                    if (($server = $this->decodeConfigFragment($part)) !== null) {
+                        return $server;
+                    }
                 }
             }
         }
 
-        return $parsed;
+        $this->fail("The client cannot parse this installer name: {$fileName}");
+
+        return ['host' => '', 'key' => '', 'api' => '', 'relay' => ''];
+    }
+
+    /**
+     * reverse → url-safe base64 (padding tolerant) → JSON, as
+     * `custom_server::get_custom_server_from_config_string` does it.
+     *
+     * @return array{host: string, key: string, api: string, relay: string}|null
+     */
+    private function decodeConfigFragment(string $fragment): ?array
+    {
+        $decoded = base64_decode(strtr(strrev(trim($fragment)), '-_', '+/'), true);
+        if ($decoded === false) {
+            return null;
+        }
+
+        $json = json_decode($decoded, true);
+        if (! is_array($json)) {
+            return null;
+        }
+
+        $server = [];
+        foreach (['host', 'key', 'api', 'relay'] as $field) {
+            // Every field is `#[serde(default)] String`, so a missing one is an empty string.
+            $value = $json[$field] ?? '';
+            $server[$field] = is_string($value) ? $value : '';
+        }
+
+        return $server;
     }
 }

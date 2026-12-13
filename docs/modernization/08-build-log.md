@@ -2,6 +2,45 @@
 
 Chronological record of what was built and its verification state. Newest at top.
 
+## 2026-12-13 - 1.10.0-beta.6 strategy push correctness, strategy secrets, installer name (verified)
+
+- **Stale options after a strategy change.** The client merges `config_options` into its settings
+  and leaves an omitted key untouched, so a device moved off a strategy (or whose strategy set a
+  key back to "Default") kept the old value. Verified in the client at every supported tag
+  1.4.9-1.5.5 (`handle_config_options`, `src/hbbs_http/sync.rs:360-378`): a key pushed as `""` is
+  removed (built-in default) or set empty (where the client ships a `DEFAULT_SETTINGS` value);
+  every other key is left alone. Each device now records the keys earlier pushes set
+  (`devices.strategy_managed_keys`) and receives `""` for each of them the effective strategy no
+  longer sets, including when no strategy applies any more. A key in the client's
+  `BLOCKED_CONFIG_OPTIONS` is never cleared. See
+  [02-client-api-contract.md](02-client-api-contract.md) §1 "Clearing and versioning".
+- **Push versioning.** The wire `modified_at` was `time()`, so two saves within a second, or a
+  switch between two strategies saved in the same second, produced no push. The client only
+  compares it for equality (`sync.rs:287-293`) and stores it as `strategy_timestamp`, so the value
+  is now `StrategyService::pushVersion()`: the first 52 bits of a SHA-256 over the sorted
+  `config_options` + `extra` maps, still a JSON integer the client reads as `i64`, never 0.
+- **Strategy secrets at rest.** `strategies.options` holds credentials (`proxy-password`,
+  `default-connect-password`, TURN credentials in `ice-servers`, any custom secret), so the column
+  is encrypted with the application key (`encrypted:array` cast +
+  `2026_12_13_300002_encrypt_strategy_options`, reversible and idempotent). The whole map is
+  encrypted rather than a "sensitive keys" list, because custom keys are free-form and such a list
+  would always lag behind; nothing queries inside the column. `ice-servers` is now marked
+  `sensitive` in `config/client_options.php`. The editor never echoes a stored credential: the
+  field renders empty ("Stored — leave blank to keep"), blank keeps it, and "Clear the stored
+  value" removes it. See [Wiki/core/15-security.md](../../Wiki/core/15-security.md) §Credential
+  Storage Boundary.
+- **Renamed installer.** `rustdesk-host=…,key=…,.exe` cannot carry the API server (a file name
+  cannot hold `:` or `/`, and the client takes `lic.api` verbatim with no scheme) and breaks on a
+  base64 key containing `/`. The client also parses `rustdesk-licensed-<reversed base64url
+  json>.exe` — at every tag 1.4.9-1.5.5 (`src/custom_server.rs:93-112`) — which carries host, relay,
+  API server and key as `[A-Za-z0-9_-]` only. The generator emits that form, retrying with JSON
+  leading whitespace until the payload avoids the parser's traps (`--`, a leading `-`, a trailing
+  `exe`). `installerFilenameProblems()` now only refuses a missing ID server or a name over 255
+  characters. See [11-client-feature-opportunities.md](11-client-feature-opportunities.md) §6.
+- Verified in the toolchain: Pint (365 files), PHPStan (`--memory-limit=512M`), full PHPUnit
+  (`--profile test`: 1044 passed, 7 skipped), ESLint, and Playwright (`--profile e2e`: 89 passed,
+  31 skipped).
+
 ## 2026-09-28 - v1.7.0 security hardening from the adversarial review (verified)
 
 - **Presets (F1):** `/api/sysinfo` presets apply on the first accepted upload only

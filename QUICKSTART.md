@@ -79,17 +79,16 @@ a link back to the guide.
 **Install & connect** (Deploy & configure clients) turns this server's own values into a **config string**
 (paste into *Settings → Network → ID/Relay server → Import Server Config*, or pass it to
 `rustdesk --config <string>`), a mobile **QR** code, and a Windows **renamed-installer
-filename**. Two limits of the renamed installer belong to the client, not to this server:
+filename**. The values live in the **file name only**: the client shows them under **About** and
+uses them for the connection, but **Settings → Network stays empty** and nothing is stored until
+the client is *installed* from that renamed file (installing writes the ID server, key and API
+server; a relay server in the name is applied on install and by `--config`).
 
-- The values live in the **file name only**. The client shows them under **About** and uses them
-  for the connection, but **Settings → Network stays empty** and nothing is stored until the
-  client is *installed* from that renamed file (installing writes ID server, key and API server;
-  the client derives the relay itself).
-- **An API server cannot be part of a file name.** The client needs `api=http://…`/`https://…`,
-  and Windows forbids `:` and `/` in file names. The generator therefore leaves `api=` out and
-  the client derives `http://<ID server>:21114` on its own. If your API is reachable only over
-  https on port 443, distribute the config string or the `--config` command instead — both carry
-  the API server.
+The renamed installer carries all four values — ID server, public key, relay server and API
+server — encoded exactly like the config string (`rustdesk-licensed-<payload>.exe`), so it works
+for a key that contains `/` and for an API server that is only reachable over https on port 443.
+Keep the name exactly as generated: the client stops reading it at the first `--` it finds, so
+editing the encoded part breaks it.
 
 **Devices do not appear under All devices or Waiting for approval?** That is the default enrollment
 policy (§5): an unknown client is answered with `{}` from heartbeat and `ID_NOT_FOUND` from
@@ -239,6 +238,11 @@ MAIL_PASSWORD=secret
 MAIL_FROM_ADDRESS=no-reply@example.com
 ```
 
+SMTP can also be set in the console under **System → Settings → E-mail**; those values are stored
+in the database and fill only the fields the environment leaves unset, so an environment variable
+above always wins. The console keeps the password encrypted with `APP_KEY` and never shows it
+again, which makes the key and the database one backup unit.
+
 ## 4. Database support and upgrades
 
 MariaDB with InnoDB is required. SQLite, Oracle MySQL, PostgreSQL, and SQL Server are not
@@ -286,6 +290,19 @@ up the database, storage, and application key first, then follow the
 **[manual SQLite-to-MariaDB migration boundary](docs/sqlite-to-mariadb.md)**. Otherwise, remain
 on the last compatible release.
 
+### Back up the application key with the database
+
+OAuth/OIDC provider client secrets, webhook signing secrets, authenticator seeds, address-book
+peer passwords and pending OIDC sign-in results are encrypted in the database with the
+application key (`APP_KEY`, or the generated `storage/app/.appkey`). The key and the database are
+one backup unit: a database restored without its key loses those secrets, and they must be
+re-entered. Upgrading to 1.10.0-beta.6 encrypts existing OAuth client secrets and webhook
+secrets in place (the migration is idempotent and reversible while the same key is present), so
+back up both before upgrading.
+
+The same upgrade changes the audit retention default from "keep forever" to 180 days. To keep
+the old behaviour, set `RUSTDESK_AUDIT_RETENTION_DAYS=0` before the first scheduler run.
+
 ## 5. Optional settings
 
 ```env
@@ -300,9 +317,21 @@ RUSTDESK_METRICS_TOKEN=
 RUSTDESK_REQUIRE_DEPLOYMENT=true
 RUSTDESK_AUTO_REGISTER=false
 
-# Delete audit logs + alarms older than N days (0 = keep forever). Pruned daily by the scheduler.
-RUSTDESK_AUDIT_RETENTION_DAYS=0
+# Retention in days (0 = keep forever), pruned daily by the scheduler (`audit:prune`).
+# Audit = connection / file / sign-in logs, alarms, SSO role-sync log. A connection whose
+# session is still open is never deleted.
+RUSTDESK_AUDIT_RETENTION_DAYS=180
+RUSTDESK_CONSOLE_AUDIT_RETENTION_DAYS=365
+RUSTDESK_MAIL_LOG_RETENTION_DAYS=90
+
+# Days after expiry before dead records are deleted (`rd:prune-expired`, daily): expired or
+# revoked client tokens, used/expired verification codes, expired share links, expired deploy
+# tokens that were never used (used ones wait for the audit window), stale OIDC sign-in states.
+RUSTDESK_EXPIRED_RECORD_GRACE_DAYS=7
 ```
+
+Both prune commands need the scheduler cron (`* * * * * php artisan schedule:run`); they can
+also be run by hand: `php artisan audit:prune [--days=N]`, `php artisan rd:prune-expired [--grace=N]`.
 
 These are the secure defaults. Existing approved devices continue reporting normally, while an
 unknown stock client receives `{}` from heartbeat and `ID_NOT_FOUND` from sysinfo until it is
@@ -411,6 +440,11 @@ docker compose logs -f rustdesk-api      # view logs
 docker compose exec rustdesk-api php artisan rustdesk:user alice --admin   # securely prompts twice
 docker compose down                      # stop (data is kept in the volume)
 docker compose pull && docker compose up -d   # update
+
+# Readiness probe: 200 {"status":"ok"} only when MariaDB answers, otherwise 503. Leaks no detail,
+# starts no session, and is what the image's own HEALTHCHECK calls.
+curl -fsS http://localhost:21114/healthz
+docker inspect --format '{{.State.Health.Status}}' rustdesk-api
 ```
 
 ---

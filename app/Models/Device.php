@@ -14,7 +14,12 @@ use Illuminate\Support\Carbon;
  * `presets_applied_at` is set on the first accepted `/api/sysinfo` upload; device-supplied
  * OPTION_PRESET_* values are honoured only before then (see SystemController::sysinfo).
  *
+ * `strategy_managed_keys` lists the option keys earlier strategy pushes set on the client, so a
+ * later push can clear the ones the effective strategy no longer sets (StrategyService). Null
+ * means "not tracked yet" (a device from before the column existed).
+ *
  * @property Carbon|null $presets_applied_at
+ * @property list<string>|null $strategy_managed_keys
  */
 #[Fillable([
     'rustdesk_id', 'uuid', 'cpu', 'hostname', 'memory', 'os', 'username', 'version',
@@ -38,6 +43,7 @@ class Device extends Model
             'online_until' => 'datetime',
             'approved' => 'boolean',
             'presets_applied_at' => 'datetime',
+            'strategy_managed_keys' => 'array',
         ];
     }
 

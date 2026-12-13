@@ -17,7 +17,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.roles.index'])
             <p class="rd-page-header__eyebrow">People</p>
             <h1 class="rd-page-header__title">Admin roles</h1>
-            <p class="rd-page-header__description">Control administrative access with global, individual, and group-scoped roles.</p>
+            <p class="rd-page-header__description">What a delegated administrator may do. A role holds permissions and, optionally, the user groups it is limited to; a full administrator passes every check.</p>
         </div>
         @if ($canEdit)
         <div class="rd-page-header__actions">
@@ -58,7 +58,20 @@
                                 <form method="POST" action="{{ route('admin.roles.destroy', $role) }}" class="m-0">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="rd-btn rd-btn--danger" data-confirm="Delete role '{{ $role->name }}'? Members lose these permissions." aria-label="Delete {{ $role->name }} role" title="Delete role"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
+                                    <button type="submit" class="rd-btn rd-btn--danger"
+                                            data-confirm="Delete the “{{ $role->name }}” admin role?"
+                                            data-confirm-title="Delete admin role"
+                                            data-confirm-action="Delete role"
+                                            @if ($role->users_count > 0) data-confirm-require="{{ $role->name }}" @endif
+                                            data-confirm-effects="{{ json_encode(array_values(array_filter([
+                                                $role->users_count === 1
+                                                    ? '1 account stops being an administrator here, unless another role of theirs grants access.'
+                                                    : ($role->users_count > 1
+                                                        ? $role->users_count.' accounts stop being administrators here, unless another role of theirs grants access.'
+                                                        : null),
+                                                'Their accounts, devices and client sign-ins are not touched.',
+                                            ]))) }}"
+                                            aria-label="Delete the {{ $role->name }} admin role" title="Delete role"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                 </form>
                                 @endif
                             </div>

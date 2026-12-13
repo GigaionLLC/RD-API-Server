@@ -17,7 +17,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.users.index'])
             <p class="rd-page-header__eyebrow">People</p>
             <h1 class="rd-page-header__title">Users</h1>
-            <p class="rd-page-header__description">Manage identities, administrative access, account state, and group membership.</p>
+            <p class="rd-page-header__description">Everyone who can sign in to the RustDesk client or this console, their group, and whether the account is active.</p>
         </div>
         @if ($canEdit)
         <div class="rd-page-header__actions">
@@ -119,17 +119,49 @@
                                 <a href="{{ route('admin.users.edit', $user) }}" class="rd-btn rd-btn--ghost"><i class="{{ $canManageTarget ? 'ri-pencil-line' : 'ri-eye-line' }}" aria-hidden="true"></i> {{ $canManageTarget ? 'Edit' : 'View' }}</a>
                                 @endif
                                 @if ($canManageTarget)
+                                @php($ownedDevices = (int) ($deviceCounts[$user->id] ?? 0))
                                 <form method="POST" action="{{ route('admin.users.destroy', $user) }}" class="m-0">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="rd-btn rd-btn--danger" data-confirm="Delete user '{{ $user->username }}'? This cannot be undone." aria-label="Delete {{ $user->username }}" title="Delete user"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
+                                    <button type="submit" class="rd-btn rd-btn--danger"
+                                            data-confirm="Delete the account “{{ $user->username }}”?"
+                                            data-confirm-title="Delete user"
+                                            data-confirm-action="Delete user"
+                                            data-confirm-require="{{ $user->username }}"
+                                            data-confirm-effects="{{ json_encode(array_values(array_filter([
+                                                $ownedDevices === 1
+                                                    ? '1 device becomes unassigned. It keeps reporting to this server and stays in the fleet.'
+                                                    : ($ownedDevices > 1
+                                                        ? $ownedDevices.' devices become unassigned. They keep reporting to this server and stay in the fleet.'
+                                                        : null),
+                                                'Their RustDesk clients are signed out and cannot sign in again.',
+                                                'Their API keys and deploy tokens are removed, and their console sessions end.',
+                                                'Their shared-address-book memberships are removed.',
+                                                'This cannot be undone.',
+                                            ]))) }}"
+                                            aria-label="Delete {{ $user->username }}" title="Delete user"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                 </form>
                                 @endif
                             </div>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $canEdit ? 7 : 6 }}"><div class="rd-empty"><i class="rd-empty__icon ri-user-search-line" aria-hidden="true"></i><p class="rd-empty__title">No users found</p><p class="rd-empty__body">Try another search or create a user.</p></div></td></tr>
+                    <tr><td colspan="{{ $canEdit ? 7 : 6 }}">
+                        <div class="rd-empty">
+                            <i class="rd-empty__icon ri-user-search-line" aria-hidden="true"></i>
+                            @if (filled($q))
+                                <p class="rd-empty__title">No user matches “{{ $q }}”</p>
+                                <p class="rd-empty__body">Search covers the username, the e-mail address and the display name. Clear the search to see every account you may view.</p>
+                                <div class="rd-empty__actions"><a class="rd-btn rd-btn--ghost" href="{{ route('admin.users.index') }}">Clear the search</a></div>
+                            @else
+                                <p class="rd-empty__title">No users yet</p>
+                                <p class="rd-empty__body">A user is one RustDesk identity: they sign in to the client, own the devices they register, and can be given a device policy through their group.</p>
+                                @if ($canEdit)
+                                    <div class="rd-empty__actions"><a class="rd-btn rd-btn--primary" href="{{ route('admin.users.create') }}">Create the first user</a></div>
+                                @endif
+                            @endif
+                        </div>
+                    </td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -183,10 +215,21 @@
             var ids = selectedIds(), action = $('#bulkAction').val();
             if (!ids.length) { return; }
             var verb = { enable: 'enable', disable: 'disable', delete: 'DELETE', group: 'update' }[action] || 'update';
-            RD.confirm(verb + ' ' + ids.length + ' selected user(s)?', {
-                title: action === 'delete' ? 'Delete selected users' : 'Apply bulk user change',
-                action: action === 'delete' ? 'Delete users' : 'Apply change',
-                danger: action === 'delete'
+            var deleting = action === 'delete';
+            RD.confirm(deleting
+                ? 'Delete ' + ids.length + (ids.length === 1 ? ' account?' : ' accounts?')
+                : verb + ' ' + ids.length + ' selected user(s)?', {
+                title: deleting ? 'Delete selected users' : 'Apply bulk user change',
+                action: deleting ? 'Delete users' : 'Apply change',
+                danger: deleting,
+                // A bulk delete is irreversible and affects accounts this screen only shows as
+                // checkboxes, so it asks for the word rather than a second click.
+                require: deleting ? 'DELETE' : '',
+                effects: deleting ? [
+                    'Every selected device becomes unassigned. The devices stay in the fleet and keep reporting.',
+                    'Each account\'s RustDesk clients are signed out; their API keys and deploy tokens are removed.',
+                    'Your own account and the break-glass administrator are always skipped.'
+                ] : []
             }).done(function (confirmed) {
                 if (!confirmed) { return; }
                 var $box = $('#bulkIds').empty();

@@ -23,7 +23,9 @@ class Strategy extends Model
         return [
             'enabled' => 'boolean',
             'is_default' => 'boolean',
-            'options' => 'array',
+            // Encrypted at rest with APP_KEY: options can carry credentials (proxy-password,
+            // default-connect-password, TURN credentials in ice-servers, custom secrets).
+            'options' => 'encrypted:array',
             'extra' => 'array',
             'modified_at' => 'integer',
         ];

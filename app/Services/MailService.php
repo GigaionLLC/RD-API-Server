@@ -73,7 +73,7 @@ class MailService
         }
 
         $body = $this->renderBody((string) $template->contents, $vars);
-        $subject = (string) $template->subject;
+        $subject = $this->renderSubject((string) $template->subject, $vars);
 
         try {
             Mail::html($body, function ($message) use ($to, $subject): void {
@@ -105,7 +105,7 @@ class MailService
     private function renderBody(string $contents, array $vars): string
     {
         $replacements = [];
-        foreach ($vars as $key => $value) {
+        foreach ($this->withBaseVars($vars) as $key => $value) {
             // Templates are HTML. Treat every runtime placeholder as text so device names,
             // usernames, audit messages, and links cannot inject markup or scriptable attrs.
             $replacements['{$'.$key.'}'] = htmlspecialchars(
@@ -116,6 +116,42 @@ class MailService
         }
 
         return strtr($contents, $replacements);
+    }
+
+    /**
+     * Replace {$key} placeholders in a subject line.
+     *
+     * A subject is a mail header, not HTML: escaping it would put `&amp;` in front of a person,
+     * and a line break in a substituted value would be header injection. So the value is
+     * substituted as-is and the newlines are removed afterwards, leaving one physical line.
+     *
+     * @param  array<string, string|int|float>  $vars
+     */
+    private function renderSubject(string $subject, array $vars): string
+    {
+        $replacements = [];
+        foreach ($this->withBaseVars($vars) as $key => $value) {
+            $replacements['{$'.$key.'}'] = str_replace(["\r", "\n"], ' ', (string) $value);
+        }
+
+        return trim(str_replace(["\r", "\n"], ' ', strtr($subject, $replacements)));
+    }
+
+    /**
+     * The values every template can use without its caller passing them.
+     *
+     * `{$app}` is the server's own name, which belongs in the subject of every mail this server
+     * sends: a person who is invited by three consoles should be able to tell them apart.
+     *
+     * @param  array<string, string|int|float>  $vars
+     * @return array<string, string|int|float>
+     */
+    private function withBaseVars(array $vars): array
+    {
+        return array_merge([
+            'app' => (string) config('app.name'),
+            'app_url' => (string) config('app.url'),
+        ], $vars);
     }
 
     /**

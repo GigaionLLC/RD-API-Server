@@ -10,7 +10,10 @@ const warmupDuration = durationSetting('PERF_WARMUP_DURATION', '5s');
 const testDuration = durationSetting('PERF_TEST_DURATION', '20s');
 const connectionProfile = enumSetting('PERF_CONNECTION_PROFILE', 'keepalive', ['keepalive', 'no-reuse']);
 const runLabel = safeLabel(__ENV.PERF_RUN_LABEL || 'local-smoke');
-const strategyModifiedAt = integerSetting('PERF_STRATEGY_MODIFIED_AT', 1700000000, 1, 2147483647);
+// The heartbeat `modified_at` is a version of the pushed content (StrategyService::pushVersion),
+// not the strategy's save time. This is the version of seed.php's fixed fixture; seed.php refuses
+// to run when the two disagree.
+const strategyPushVersion = 4380279061889336;
 const enforceGate = booleanSetting('PERF_ENFORCE_GATE', false);
 const p95LimitMs = integerSetting('PERF_P95_LIMIT_MS', 250, 1, 600000);
 const p99LimitMs = integerSetting('PERF_P99_LIMIT_MS', 750, 1, 600000);
@@ -95,7 +98,7 @@ function runHeartbeat(phase, active, measured, deviceOffset, subsetCount) {
         uuid: deviceUuid(deviceIndex),
         ver: 1000000,
         conns: active ? [deviceIndex + 1] : [],
-        modified_at: expectsStrategyPull ? 0 : strategyModifiedAt,
+        modified_at: expectsStrategyPull ? 0 : strategyPushVersion,
     });
     const requestTags = {
         endpoint: 'heartbeat',
@@ -205,7 +208,7 @@ function responseMatchesContract(response, expectsStrategyPull) {
     if (expectsStrategyPull) {
         return body !== null
             && typeof body === 'object'
-            && body.modified_at === strategyModifiedAt
+            && body.modified_at === strategyPushVersion
             && body.strategy !== null
             && typeof body.strategy === 'object'
             && body.strategy.config_options !== null

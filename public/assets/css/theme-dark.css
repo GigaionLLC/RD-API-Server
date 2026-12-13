@@ -85,7 +85,7 @@
   --rd-warning-soft: rgba(147, 101, 11, 0.12);
   --rd-danger: #9d493c;
   --rd-danger-soft: rgba(168, 79, 66, 0.12);
-  --rd-info: #336d66;
+  --rd-info: #2f665f;
   --rd-info-soft: rgba(57, 120, 111, 0.12);
 
   --rd-shadow-sm: 0 1px 2px rgba(37, 34, 27, 0.08);
@@ -2264,10 +2264,15 @@ textarea.form-control {
   padding: 7px 12px;
   border: 1px solid transparent;
   border-radius: var(--rd-radius-xs);
+  /* The settings tabs are buttons, and a button paints the browser's own grey unless told not
+     to — which is also what made their labels fail contrast on the toolbar behind them. */
+  background: transparent;
   color: var(--rd-text-secondary);
+  font-family: inherit;
   font-size: 13px;
   font-weight: 650;
   text-decoration: none;
+  cursor: pointer;
 }
 
 .rd-subnav__link:hover {
@@ -2548,6 +2553,178 @@ textarea.form-control {
   }
 }
 
+/* Settings screen: tabs, read-only setting rows, the unsaved-changes bar */
+.rd-subnav__link[aria-selected="true"] {
+  border-color: var(--rd-primary);
+  background: var(--rd-primary-soft);
+  color: var(--rd-primary);
+}
+
+.rd-setting-list {
+  display: grid;
+  margin: 0;
+}
+
+.rd-setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 24px;
+  align-items: start;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rd-border);
+}
+
+.rd-setting-row:last-child {
+  border-bottom: 0;
+}
+
+.rd-setting-row__copy {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  font-weight: 400;
+}
+
+.rd-setting-row__label {
+  color: var(--rd-text-bright);
+  font-weight: 650;
+}
+
+.rd-setting-row__value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+}
+
+.rd-setting-row__text {
+  overflow-wrap: anywhere;
+  color: var(--rd-text);
+}
+
+.rd-source-badge {
+  font-weight: 600;
+  white-space: normal;
+}
+
+.rd-savebar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  border: 1px solid var(--rd-primary);
+  border-radius: var(--rd-radius);
+  background: var(--rd-surface-raised);
+  box-shadow: var(--rd-shadow);
+}
+
+.rd-savebar[hidden] {
+  display: none;
+}
+
+.rd-savebar__count {
+  color: var(--rd-text-bright);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+/* Grouped RustDesk ID with its copy button */
+.rd-peer-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.rd-peer-id__value {
+  font-family: var(--rd-mono-font);
+  letter-spacing: 0.02em;
+}
+
+.rd-peer-id__copy {
+  display: inline-grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--rd-radius-xs);
+  background: transparent;
+  color: var(--rd-text-muted);
+  cursor: pointer;
+}
+
+.rd-peer-id__copy:hover,
+.rd-peer-id__copy:focus-visible {
+  border-color: var(--rd-border);
+  background: var(--rd-surface-hover);
+  color: var(--rd-text-bright);
+}
+
+.rd-nav__count {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--rd-warning-soft);
+  color: var(--rd-warning);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.rd-kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--rd-border-strong);
+  border-radius: var(--rd-radius-xs);
+  background: var(--rd-surface-raised);
+  font-family: var(--rd-mono-font);
+  font-size: 11px;
+}
+
+.rd-confirm-type {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.rd-confirm-effects {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: var(--rd-text-secondary);
+}
+
+/* Device list filters: labelled controls on one line that wrap instead of squeezing
+   the search box down to a few characters. */
+.rd-toolbar--stack {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.rd-toolbar--stack .rd-toolbar__group {
+  flex-wrap: wrap;
+}
+
+.rd-toolbar__group--wrap {
+  flex: 1 1 100%;
+}
+
+.rd-label--inline {
+  margin: 0;
+  color: var(--rd-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 @media (max-width: 991px) {
   .rd-sidebar {
     transform: translateX(-100%);
@@ -2607,6 +2784,10 @@ textarea.form-control {
 }
 
 @media (max-width: 767px) {
+  .rd-setting-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .rd-navbar {
     min-height: 60px;
     padding-inline: 12px;

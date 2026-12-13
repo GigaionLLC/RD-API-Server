@@ -102,18 +102,50 @@ return [
     // login and the admin console login (App\Support\LoginThrottle). Failed first-factor attempts
     // beyond the limit within the window are refused before any password or LDAP check.
     // 0 disables the per-account ceiling (the per-address limits still apply).
+    // trusted_network_days: a network (IPv4 /24, IPv6 /64) the account fully signed in from within
+    // this many days is exempt from the per-account ceiling, so a stranger cannot lock the real
+    // user out; per-address limits still apply there. 0 = no exemption.
+    // second_factor_*: one per-user budget for 2FA codes (TOTP, recovery, emailed login code),
+    // shared by the console challenge and the client API; counted before the code is checked.
+    // 0 disables the budget (per-challenge and per-address limits still apply).
     'login' => [
         'account_max_failures' => (int) env('RUSTDESK_LOGIN_ACCOUNT_MAX_FAILURES', 20),
         'account_decay_minutes' => (int) env('RUSTDESK_LOGIN_ACCOUNT_DECAY_MINUTES', 15),
+        'trusted_network_days' => (int) env('RUSTDESK_LOGIN_TRUSTED_NETWORK_DAYS', 30),
+        'second_factor_max_attempts' => (int) env('RUSTDESK_LOGIN_2FA_MAX_ATTEMPTS', 10),
+        'second_factor_decay_minutes' => (int) env('RUSTDESK_LOGIN_2FA_DECAY_MINUTES', 15),
     ],
+
+    // Per-address limit for the unauthenticated device endpoints (heartbeat, sysinfo, audit
+    // ingestion, deploy/cli enrolment). Clients heartbeat every few seconds and many can share
+    // one NAT address, so the default is generous. Requests per minute per IPv4 address / IPv6
+    // /64; 0 disables the limiter.
+    'device_api_per_minute' => (int) env('RUSTDESK_DEVICE_API_PER_MINUTE', 6000),
+
+    // Outer per-address flood ceiling for /api/audit/* (requests per minute). It sits above the
+    // fine-grained audit_ingestion limits below, which stay the normal path; 0 disables.
+    'audit_api_per_minute' => (int) env('RUSTDESK_AUDIT_API_PER_MINUTE', 15000),
 
     // Prometheus /metrics endpoint. Empty = disabled (404). When set, scrapers must send
     // `Authorization: Bearer <token>`.
     'metrics_token' => env('RUSTDESK_METRICS_TOKEN', ''),
 
-    // Delete audit rows (connection / file / login logs + alarms) older than this many days.
-    // 0 = keep forever. Pruned by the scheduled `audit:prune` command.
-    'audit_retention_days' => (int) env('RUSTDESK_AUDIT_RETENTION_DAYS', 0),
+    // Delete audit rows (connection / file / sign-in logs, alarms, SSO role-sync log) older than
+    // this many days. 0 = keep forever. A connection whose session is still open is never pruned.
+    // Pruned daily by the scheduled `audit:prune` command.
+    'audit_retention_days' => (int) env('RUSTDESK_AUDIT_RETENTION_DAYS', 180),
+
+    // Admin console action audit (who opened/changed what in the console). 0 = keep forever.
+    'console_audit_retention_days' => (int) env('RUSTDESK_CONSOLE_AUDIT_RETENTION_DAYS', 365),
+
+    // Outgoing mail log (may hold message bodies). 0 = keep forever.
+    'mail_log_retention_days' => (int) env('RUSTDESK_MAIL_LOG_RETENTION_DAYS', 90),
+
+    // Dead credentials and one-time records (expired/revoked client tokens, used or expired
+    // verification codes, expired share links, expired never-used deploy tokens, stale OIDC
+    // sign-in states) are deleted this many days after they stopped working. Pruned daily by
+    // `rd:prune-expired`. Kept for a short while so an admin can still inspect recent activity.
+    'expired_record_grace_days' => max(0, (int) env('RUSTDESK_EXPIRED_RECORD_GRACE_DAYS', 7)),
 
     // Outbound webhooks are restricted to standard web ports by default. Add a public custom
     // HTTP(S) port here only when a deployment intentionally needs it.

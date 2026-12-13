@@ -13,8 +13,12 @@ Artisan::command('inspire', function () {
 // from the console still works.
 Schedule::command('webhooks:retry')->everyFiveMinutes()->withoutOverlapping();
 
-// Enforce the audit retention window (no-op unless RUSTDESK_AUDIT_RETENTION_DAYS > 0).
-Schedule::command('audit:prune')->daily();
+// Enforce the audit, console-audit and mail-log retention windows (0 = keep forever for each).
+Schedule::command('audit:prune')->daily()->withoutOverlapping();
+
+// Delete expired/revoked tokens, used verification codes, expired share links, unused expired
+// deploy tokens and stale OIDC sign-in states (RUSTDESK_EXPIRED_RECORD_GRACE_DAYS after expiry).
+Schedule::command('rd:prune-expired')->daily()->withoutOverlapping();
 
 // Mark devices with no recent heartbeat as offline. The same sweep also runs (throttled) from the
 // request paths that show online status, so installs without the scheduler cron stay correct.

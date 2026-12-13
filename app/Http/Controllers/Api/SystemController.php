@@ -94,7 +94,7 @@ class SystemController extends Controller
         }
 
         $clientModifiedAt = (int) $request->input('modified_at', 0);
-        $payload = $this->strategies->heartbeatPayloadFor($strategy, $clientModifiedAt);
+        $payload = $this->strategies->heartbeatPayloadFor($device, $strategy, $clientModifiedAt);
 
         // Force-disconnect: admins queue connection ids per device; deliver + clear them once.
         $disconnect = Cache::pull('rd:disconnect:'.$rustdeskId, []);

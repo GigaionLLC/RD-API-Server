@@ -7,13 +7,17 @@ use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\Strategy;
+use App\Models\StrategyAssignment;
 use App\Models\User;
 use App\Services\AdminScopeService;
 use App\Services\DeviceOnlineStatus;
+use App\Support\DevicePolicyOrigin;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -25,15 +29,44 @@ class DeviceController extends Controller
 {
     use ExportsCsv;
 
+    /**
+     * Last-seen buckets the toolbar offers. Every key is also a URL value, so the list a
+     * filter produces can be linked, bookmarked and exported as it stands.
+     *
+     * @var array<string, string>
+     */
+    public const SEEN_OPTIONS = [
+        '1h' => 'Last hour',
+        '24h' => 'Last 24 hours',
+        '7d' => 'Last 7 days',
+        '30d' => 'Last 30 days',
+        'older' => '30 days or more ago',
+    ];
+
+    /** Hours back from now for each bucket; `older` is the opposite comparison. */
+    private const SEEN_HOURS = ['1h' => 1, '24h' => 24, '7d' => 168, '30d' => 720];
+
     public function __construct(private readonly AdminScopeService $scope) {}
 
     public function index(Request $request): View
     {
-        $q = trim((string) $request->query('q', ''));
-        $status = $request->query('status');
         $actor = $request->user();
 
-        $devices = $this->devicesQuery($actor, 'devices.view', $q, is_string($status) ? $status : null)
+        // The two filters whose values come from the fleet itself. Taken through the same scope
+        // as the list, so a filter cannot reveal a value from a device the operator may not see,
+        // and capped: a fleet has a handful of systems, not thousands. They double as the
+        // whitelist for their own filter — the toolbar can only offer these, so anything else in
+        // the URL is dropped rather than silently producing an empty list.
+        $osOptions = $this->distinctValues($actor, 'os');
+        $versionOptions = $this->distinctValues($actor, 'version');
+
+        $filters = $this->whitelistValues(
+            $this->filters($request),
+            $osOptions,
+            $versionOptions,
+        );
+
+        $devices = $this->devicesQuery($actor, 'devices.view', $filters)
             ->with('user:id,username')
             ->paginate(20)
             ->appends($request->query());
@@ -46,21 +79,34 @@ class DeviceController extends Controller
         $strategies = $this->scope->scopeStrategies(Strategy::query(), $actor, 'devices.edit')
             ->orderBy('name')->get(['id', 'name']);
 
-        return view('admin.devices.index', compact('devices', 'q', 'status', 'deviceGroups', 'strategies'));
+        $policyOrigin = new DevicePolicyOrigin($devices->getCollection());
+
+        $ownerName = $filters['owner'] !== null
+            ? User::whereKey($filters['owner'])->value('username')
+            : null;
+
+        return view('admin.devices.index', [
+            'devices' => $devices,
+            'filters' => $filters,
+            'q' => $filters['q'],
+            'status' => $filters['status'],
+            'filtered' => $this->hasFilters($filters),
+            'seenOptions' => self::SEEN_OPTIONS,
+            'osOptions' => $osOptions,
+            'versionOptions' => $versionOptions,
+            'ownerName' => is_string($ownerName) ? $ownerName : null,
+            'policyOrigin' => $policyOrigin,
+            'deviceGroups' => $deviceGroups,
+            'strategies' => $strategies,
+        ]);
     }
 
     /**
-     * CSV export of the device inventory, honouring the current search + status filter.
+     * CSV export of the device inventory, honouring the current filters.
      */
     public function export(Request $request): StreamedResponse
     {
-        $status = $request->query('status');
-        $query = $this->devicesQuery(
-            $request->user(),
-            'devices.view',
-            trim((string) $request->query('q', '')),
-            is_string($status) ? $status : null,
-        )
+        $query = $this->devicesQuery($request->user(), 'devices.view', $this->filters($request))
             ->with('user:id,username');
 
         return $this->streamCsv('devices', [
@@ -73,19 +119,144 @@ class DeviceController extends Controller
     }
 
     /**
+     * The filters a list request carries, each one whitelisted.
+     *
+     * Everything here arrives from the URL, so nothing is trusted: an unknown `seen` bucket,
+     * a non-numeric id or an oversized string is dropped rather than passed to the query.
+     * A dropped value means the list is broader than the URL claims, never narrower.
+     *
+     * @return array{q: string, status: string, owner: int|null, group: int|null, os: string, version: string, seen: string}
+     */
+    private function filters(Request $request): array
+    {
+        // `input()` rather than `query()`: the list reads them from the URL, and the bulk
+        // "all matching" POST carries the same names in the body.
+        $status = $request->input('status');
+        $seen = $request->input('seen');
+
+        return [
+            'q' => Str::limit(trim((string) $request->input('q', '')), 100, ''),
+            'status' => is_string($status) && in_array($status, ['online', 'offline'], true) ? $status : '',
+            'owner' => $this->positiveInt($request->input('owner')),
+            'group' => $this->positiveInt($request->input('group')),
+            'os' => $this->filterText($request->input('os')),
+            'version' => $this->filterText($request->input('version')),
+            'seen' => is_string($seen) && array_key_exists($seen, self::SEEN_OPTIONS) ? $seen : '',
+        ];
+    }
+
+    /**
+     * Drop an OS or client-version value the toolbar could not have offered.
+     *
+     * Both are selects built from what the fleet reports, so a value outside that set has no
+     * option to show and would leave the toolbar reading "Any OS" above a list that is filtered
+     * by something invisible. Dropping it keeps the two in step.
+     *
+     * @param  array{q: string, status: string, owner: int|null, group: int|null, os: string, version: string, seen: string}  $filters
+     * @param  list<string>  $osOptions
+     * @param  list<string>  $versionOptions
+     * @return array{q: string, status: string, owner: int|null, group: int|null, os: string, version: string, seen: string}
+     */
+    private function whitelistValues(array $filters, array $osOptions, array $versionOptions): array
+    {
+        if ($filters['os'] !== '' && ! in_array($filters['os'], $osOptions, true)) {
+            $filters['os'] = '';
+        }
+        if ($filters['version'] !== '' && ! in_array($filters['version'], $versionOptions, true)) {
+            $filters['version'] = '';
+        }
+
+        return $filters;
+    }
+
+    /**
+     * @param  array{q: string, status: string, owner: int|null, group: int|null, os: string, version: string, seen: string}  $filters
+     */
+    private function hasFilters(array $filters): bool
+    {
+        return $filters['q'] !== ''
+            || $filters['status'] !== ''
+            || $filters['owner'] !== null
+            || $filters['group'] !== null
+            || $filters['os'] !== ''
+            || $filters['version'] !== ''
+            || $filters['seen'] !== '';
+    }
+
+    private function positiveInt(mixed $value): ?int
+    {
+        if (! is_string($value) && ! is_int($value)) {
+            return null;
+        }
+
+        $value = (string) $value;
+        if ($value === '' || ! ctype_digit($value)) {
+            return null;
+        }
+
+        $id = (int) $value;
+
+        return $id > 0 ? $id : null;
+    }
+
+    private function filterText(mixed $value): string
+    {
+        if (! is_string($value)) {
+            return '';
+        }
+
+        // A filter value is echoed back into the form, so control characters and an
+        // unbounded length are cut here rather than trusted to the view.
+        $value = (string) preg_replace('/[\x00-\x1F\x7F]/u', '', $value);
+
+        return Str::limit(trim($value), 60, '');
+    }
+
+    /**
+     * Distinct values of one column, from the devices this user may see.
+     *
+     * @return list<string>
+     */
+    private function distinctValues(User $actor, string $column): array
+    {
+        return $this->scope->scopeDevices(Device::query(), $actor, 'devices.view')
+            ->whereNotNull($column)
+            ->where($column, '!=', '')
+            ->distinct()
+            ->orderBy($column)
+            ->limit(50)
+            ->pluck($column)
+            ->map(fn ($value): string => (string) $value)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array{q: string, status: string, owner: int|null, group: int|null, os: string, version: string, seen: string}  $filters
      * @return Builder<Device>
      */
-    private function devicesQuery(User $actor, string $permission, string $q, ?string $status): Builder
+    private function devicesQuery(User $actor, string $permission, array $filters): Builder
     {
         DeviceOnlineStatus::sweep();
 
+        $seen = $filters['seen'];
+
         return $this->scope->scopeDevices(Device::query(), $actor, $permission)
-            ->when($q !== '', fn (Builder $query) => $query->where(fn (Builder $w) => $w
-                ->where('rustdesk_id', 'like', "%{$q}%")
-                ->orWhere('hostname', 'like', "%{$q}%")
-                ->orWhere('alias', 'like', "%{$q}%")))
-            ->when($status === 'online', fn (Builder $query) => $query->where('is_online', true))
-            ->when($status === 'offline', fn (Builder $query) => $query->where('is_online', false))
+            ->when($filters['q'] !== '', fn (Builder $query) => $query->where(fn (Builder $w) => $w
+                ->where('rustdesk_id', 'like', "%{$filters['q']}%")
+                ->orWhere('hostname', 'like', "%{$filters['q']}%")
+                ->orWhere('alias', 'like', "%{$filters['q']}%")))
+            ->when($filters['status'] === 'online', fn (Builder $query) => $query->where('is_online', true))
+            ->when($filters['status'] === 'offline', fn (Builder $query) => $query->where('is_online', false))
+            ->when($filters['owner'] !== null, fn (Builder $query) => $query->where('user_id', $filters['owner']))
+            ->when($filters['group'] !== null, fn (Builder $query) => $query->where('device_group_id', $filters['group']))
+            ->when($filters['os'] !== '', fn (Builder $query) => $query->where('os', $filters['os']))
+            ->when($filters['version'] !== '', fn (Builder $query) => $query->where('version', $filters['version']))
+            ->when($seen !== '' && $seen !== 'older', fn (Builder $query) => $query
+                ->where('last_online_at', '>=', now()->subHours(self::SEEN_HOURS[$seen])))
+            ->when($seen === 'older', fn (Builder $query) => $query->where(fn (Builder $w) => $w
+                ->whereNull('last_online_at')
+                ->orWhere('last_online_at', '<', now()->subDays(30))))
             ->orderByDesc('last_online_at');
     }
 
@@ -95,12 +266,19 @@ class DeviceController extends Controller
     public function bulkUpdate(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'ids' => ['array'],
+            'ids' => ['array', 'max:1000'],
             'ids.*' => ['integer'],
             // When true, apply to every device matching the current filter, not just `ids`.
             'all' => ['nullable', 'boolean'],
-            'q' => ['nullable', 'string'],
-            'status' => ['nullable', 'string'],
+            // The toolbar's filters, carried over so "all matching" means the same set the
+            // operator was looking at. Each is whitelisted again by filters().
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'string', 'max:16'],
+            'owner' => ['nullable', 'string', 'max:20'],
+            'group' => ['nullable', 'string', 'max:20'],
+            'os' => ['nullable', 'string', 'max:60'],
+            'version' => ['nullable', 'string', 'max:60'],
+            'seen' => ['nullable', 'string', 'max:16'],
             'field' => ['required', Rule::in(['user_id', 'device_group_id', 'strategy_id'])],
             'value' => ['nullable', 'integer'],
         ]);
@@ -134,13 +312,15 @@ class DeviceController extends Controller
         }
 
         if ($request->boolean('all')) {
-            // Whole filtered set (every page), not just the checked rows.
-            $query = $this->devicesQuery(
-                $actor,
-                'devices.edit',
-                trim((string) ($data['q'] ?? '')),
-                $data['status'] ?? null,
+            // Whole filtered set (every page), not just the checked rows. The filters arrive
+            // in the same shape as the list's URL, so the toolbar and "all matching" cannot
+            // disagree about which devices "matching" means.
+            $filters = $this->whitelistValues(
+                $this->filters($request),
+                $this->distinctValues($actor, 'os'),
+                $this->distinctValues($actor, 'version'),
             );
+            $query = $this->devicesQuery($actor, 'devices.edit', $filters);
         } else {
             if (empty($data['ids'])) {
                 return back()->withErrors(['ids' => 'Select at least one device.']);
@@ -237,7 +417,17 @@ class DeviceController extends Controller
     public function destroy(Request $request, Device $device): RedirectResponse
     {
         $this->scope->authorizeDevice($request->user(), $device, 'devices.edit');
-        $device->delete();
+
+        DB::transaction(function () use ($device): void {
+            // The assignment tables have no foreign key to devices, so a deleted device would
+            // otherwise leave an assignment selecting nothing. Its audit history keys on the
+            // peer id and stays.
+            StrategyAssignment::query()
+                ->where('target_type', StrategyAssignment::TARGET_DEVICE)
+                ->where('target_id', $device->id)
+                ->delete();
+            $device->delete();
+        });
 
         return redirect()
             ->route('admin.devices.index')

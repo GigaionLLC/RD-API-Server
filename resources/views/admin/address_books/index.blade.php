@@ -11,7 +11,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.address-books.index'])
             <p class="rd-page-header__eyebrow">People</p>
             <h1 class="rd-page-header__title">Shared address books</h1>
-            <p class="rd-page-header__description">Review shared contact collections, their owners, and the peers they contain.</p>
+            <p class="rd-page-header__description">Address books shared between people. A shared book is a peer list several accounts can open, each with the access a collaborator was given.</p>
         </div>
     </header>
 
@@ -41,7 +41,17 @@
                                     <form method="POST" action="{{ route('admin.address-books.destroy', $book) }}" class="m-0">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="rd-btn rd-btn--danger" data-confirm="Delete this address book and all its peers/tags?" aria-label="Delete {{ $book->name ?: 'Default' }} address book" title="Delete address book"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
+                                        <button type="submit" class="rd-btn rd-btn--danger"
+                                                data-confirm="Delete the “{{ $book->name ?: 'Default' }}” address book?"
+                                                data-confirm-title="Delete address book"
+                                                data-confirm-action="Delete book"
+                                                @if ($book->peers_count > 0) data-confirm-require="{{ $book->name ?: 'Default' }}" @endif
+                                                data-confirm-effects="{{ json_encode(array_values(array_filter([
+                                                    $book->peers_count === 1 ? 'Its 1 saved peer is deleted with it.' : ($book->peers_count > 1 ? 'Its '.$book->peers_count.' saved peers are deleted with it.' : null),
+                                                    $book->tags_count === 1 ? 'Its 1 tag is deleted with it.' : ($book->tags_count > 1 ? 'Its '.$book->tags_count.' tags are deleted with it.' : null),
+                                                    'Anyone with access to the book loses it; the devices themselves are not touched.',
+                                                ]))) }}"
+                                                aria-label="Delete the {{ $book->name ?: 'Default' }} address book" title="Delete address book"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                     </form>
                                 @endif
                             </div>
@@ -53,7 +63,7 @@
                             <div class="rd-empty">
                                 <i class="rd-empty__icon ri-contacts-book-2-line" aria-hidden="true"></i>
                                 <p class="rd-empty__title">No address books yet</p>
-                                <p class="rd-empty__body">Shared address books will appear here.</p>
+                                <p class="rd-empty__body">Every account gets a personal address book the first time its RustDesk client asks for one. Open a book from here to share it with a group of collaborators.</p>
                             </div>
                         </td>
                     </tr>

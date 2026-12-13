@@ -26,13 +26,23 @@ use App\Http\Controllers\Admin\TwoFactorController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WebClientController;
 use App\Http\Controllers\Admin\WebhookController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\MetricsController;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/admin');
 
 // Prometheus metrics (token-gated in the controller; 404 when no token is configured).
 Route::get('/metrics', [MetricsController::class, 'index'])->name('metrics');
+
+// Container / load-balancer health: pings the database, 200 or 503, no details. The `web` group
+// is dropped so a probe never starts a session, sets a cookie or writes a session row; the
+// baseline security headers are kept explicitly. (`/up` stays the framework's DB-free liveness.)
+Route::get('/healthz', HealthController::class)
+    ->withoutMiddleware('web')
+    ->middleware(SecurityHeaders::class)
+    ->name('healthz');
 
 /*
  * Admin console (dark dashboard).

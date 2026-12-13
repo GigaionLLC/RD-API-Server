@@ -36,9 +36,11 @@ class AdminInlineScriptSerializationTest extends TestCase
             ->get(route('admin.settings.index'))
             ->assertOk();
 
-        $expected = 'var settings = '.Js::from([
-            'security.serialization-probe' => self::SCRIPT_PAYLOAD,
-        ])->toHtml().';';
+        // The raw grid ships as an escaped data attribute read by app.js, not an inline script.
+        $expected = 'data-settings="'.e((string) json_encode(
+            (object) ['security.serialization-probe' => self::SCRIPT_PAYLOAD],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        )).'"';
 
         $content = (string) $response->getContent();
         $this->assertStringContainsString($expected, $content);

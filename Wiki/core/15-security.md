@@ -42,6 +42,10 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
 - `webhooks.view` grants redacted configuration and delivery history only. Create, update,
   toggle, test, resend, and delete operations require `webhooks.edit` on the server and are not
   rendered for view-only delegates.
+- Generic deliveries with a secret are signed replay-resistantly: `X-RD-Signature` is
+  HMAC-SHA256 over `"<X-RD-Timestamp>.<raw body>"`, and receivers should reject timestamps more
+  than five minutes old and compare in constant time (`docs/webhooks.md`). The body-only
+  `X-RustDesk-Signature` is still sent for one release and is deprecated.
 
 ## Generic OIDC Egress Boundary
 
@@ -286,8 +290,47 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   the application key via the model's `encrypted` cast; the client API returns the same plaintext.
   See the Authenticator Secret and Application-Key Boundary below — the key and the database are
   one backup unit.
+- OAuth/OIDC provider `client_secret` and webhook `secret` are encrypted the same way (since
+  1.10.0-beta.6, migration `2026_12_13_210002`, idempotent and reversible while the key is
+  present). Admin forms never re-display them: a blank field keeps the stored value; a webhook
+  update with `clear_secret=1` removes it.
+- Strategy `options` are encrypted the same way (`strategies.options`, `encrypted:array`). A
+  strategy push can carry credentials: `proxy-password`, `default-connect-password`, TURN
+  credentials inside `ice-servers`, and any secret an administrator pasted under a custom key. The
+  whole map is encrypted rather than a list of "sensitive" keys, because custom keys are free-form
+  and a key list would always lag behind. The heartbeat push and the client API still send the
+  plaintext values — the client needs them — and nothing queries inside the column. The strategy
+  editor never sends a stored credential back to the browser: the field renders empty with "Stored
+  — leave blank to keep", an empty submission keeps the stored value, and a separate "Clear the
+  stored value" checkbox removes it.
 - New deploy tokens without an explicit expiry expire after `RUSTDESK_DEPLOY_TOKEN_TTL_DAYS`
   (default 365).
+- Dead credentials are deleted by the daily `rd:prune-expired` command
+  `RUSTDESK_EXPIRED_RECORD_GRACE_DAYS` (default 7) after they stopped working: expired or revoked
+  client tokens, used or expired verification codes, expired share links, expired never-used
+  deploy tokens (used ones wait for the audit window), and stale OIDC sign-in states.
+
+## Sign-in Attempt Log and Retention
+
+- Every console sign-in (password, LDAP, SSO callback, TOTP/email/recovery-code challenge) and
+  every client `/api/login` attempt writes one `login_logs` row (`App\Services\LoginAttemptRecorder`):
+  `status` success/failure, `method`, the attempted name (control characters stripped, max 100
+  characters), user id when known, IP, user agent (max 255), and a machine-readable
+  `failure_reason` (`invalid_credentials`, `throttled`, `account_locked`, `account_disabled`,
+  `not_admin`, `sso_required`, `invalid_code`, `challenge_expired`, `sso_*`, …). The password is
+  never passed to the recorder.
+- A wrong password and an unknown account produce the same reason and the same single insert, so
+  the log adds no timing or response difference. Throttled and locked-out rejections, and stale
+  challenge posts, are recorded at most once per throttle window per account+source, so a flood
+  cannot grow the table at request rate. A failed write is logged without the attempted name and
+  never breaks the sign-in.
+- The correct first factor of an account with a second factor is not recorded on its own; the
+  challenge result is.
+- Retention (daily `audit:prune`, 0 = keep forever): `RUSTDESK_AUDIT_RETENTION_DAYS` (default 180)
+  for connection / file / sign-in logs, alarms and SSO role-sync log;
+  `RUSTDESK_CONSOLE_AUDIT_RETENTION_DAYS` (365); `RUSTDESK_MAIL_LOG_RETENTION_DAYS` (90). A
+  connection `new` row without a matching `close` row (same peer, session and connection id) is
+  treated as an open session and never deleted. Deletes run in batches of 5000.
 
 ## Login Throttling and Disclosure Boundary
 
@@ -295,6 +338,19 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   and by a per-account failure ceiling across all sources (`App\Support\LoginThrottle`, default 20
   failures per 15 minutes). The ceiling is checked before any LDAP bind, so the server cannot be
   used to exceed it against directory accounts; a successful sign-in resets it.
+- Lockout abuse: a network the account completed a full sign-in from (every factor) within
+  `RUSTDESK_LOGIN_TRUSTED_NETWORK_DAYS` (default 30; IPv4 /24, IPv6 /64) is exempt from the
+  per-account ceiling, so a stranger failing logins for `admin` cannot lock the real admin out of
+  their usual network. Per-source limits still apply there, and every other network is still
+  refused. Trust is kept in the cache under hashed keys for the username, email and typed name; a
+  password-only step (2FA not completed) never records it. `0` disables the exemption.
+- Second factor: one per-user attempt budget (`App\Support\SecondFactorBudget`, default 10 per 15
+  minutes, `RUSTDESK_LOGIN_2FA_MAX_ATTEMPTS` / `RUSTDESK_LOGIN_2FA_DECAY_MINUTES`) covers TOTP,
+  recovery codes and emailed login codes on both the console challenge and the client API. Each
+  attempt is counted with an atomic cache increment before the code is checked, so parallel
+  guesses cannot exceed it; success resets it. On the client's passwordless second step it is
+  consumed only after a genuine password-proven challenge is found, so knowing an account name is
+  not enough to burn the real user's budget.
 - Account state (disabled, unverified, SSO-only) is disclosed only after a correct password, and an
   unknown account name costs the same password-hash work as a known one.
 - The admin console enforces the account's login verification: TOTP accounts use the authenticator
@@ -306,14 +362,47 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
 ## Browser Hardening
 
 - Web (console) responses carry `X-Content-Type-Options: nosniff`,
-  `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN` and
+  `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`,
+  `Cross-Origin-Opener-Policy: same-origin`, a `Permissions-Policy` and
   `Content-Security-Policy: frame-ancestors 'self'`; HSTS (`max-age=31536000`) is added only on HTTPS
   requests (`App\Http\Middleware\SecurityHeaders`). There is no script CSP yet because console
   views and the viewer's injected configuration use inline scripts.
+- Headers the middleware does not intentionally own are left as the response set them, so a
+  controller's stricter value wins (`WebClientController` sends `Referrer-Policy: no-referrer` on
+  the viewer document).
+- `Permissions-Policy` denies features the console and the browser viewer never use —
+  accelerometer, ambient light, bluetooth, camera, display capture, geolocation, gyroscope, HID,
+  magnetometer, microphone, MIDI, payment, public-key credentials, serial, USB, XR — to every
+  origin, including same-origin frames. It does **not** list `fullscreen`, `autoplay`,
+  `clipboard-read` or `clipboard-write`: those keep the default allowlist (this origin), because
+  the embedded viewer calls `requestFullscreen()`, plays remote audio and writes the clipboard, and
+  the viewer frame grants them with its own `allow="fullscreen; autoplay; clipboard-write"`
+  attribute. Denying them would break shipped functionality, so the allowed set is a reviewed
+  decision, not an omission. Remote "camera view" in the viewer is a stream from the remote host
+  and needs no local camera permission.
+- `Cross-Origin-Opener-Policy: same-origin` separates the console's browsing context from any
+  cross-origin window. Nothing in the console opens a cross-origin popup that needs `window.opener`;
+  the OIDC/SSO redirects are top-level navigations.
 - The standalone web viewer (`/assets/webclient/src/ui/viewer.html`) is a development page and the
   runtime Nginx returns 404 for it; operators use the authenticated Connect flow. The standalone
   page requires an encrypted, key-verified session and never takes the server host or key from
   the URL.
+
+## Probe and Dependency Gates
+
+- `GET /healthz` is the readiness probe: `200 {"status":"ok"}` once a `select 1` reaches MariaDB,
+  otherwise `503 {"status":"unavailable"}`. It leaks nothing about the failure (no driver message,
+  host, version, or trace) and logs the exception class only at `warning` level. It runs outside
+  the `web` middleware group, so a probe starts no session and writes no cookie, and it is not
+  rate limited: throttling a probe turns a healthy container into a reported failure. `/up`
+  remains the framework's database-free liveness route.
+- The production image's `HEALTHCHECK` calls the same route (`docker/healthcheck.php`), so
+  "healthy" means "can reach its database", not "the process is running".
+- CI gates the dependency supply chain. `php scripts/dependency-audit.php` runs `composer audit`
+  and fails on an advisory missing from the reviewed `scripts/audit-baseline.json`; adding an
+  entry there is a reviewable statement of known, still-present debt, and the entry is deleted in
+  the change that updates the package. `npm audit --omit=dev --audit-level=high` covers runtime
+  JavaScript only.
 
 ## Device Enrollment Boundary
 
@@ -335,6 +424,24 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   Knowing a device's `id` + `uuid` therefore does not let a local user move it into another
   strategy (and read that strategy's options) after enrollment. Re-filing an enrolled device is
   an administrator action (console, v1 API, or deploy-token `/api/devices/cli`).
+
+## Unauthenticated Device Endpoint Flood Ceilings
+
+- `/api/heartbeat`, `/api/sysinfo`, `/api/sysinfo_ver`, `/api/devices/deploy` and `/api/devices/cli`
+  are unauthenticated at the HTTP layer, so they share one per-source ceiling
+  (`throttle:device-api`; `RUSTDESK_DEVICE_API_PER_MINUTE`, default `6000` per minute per IPv4
+  address or IPv6 /64; `0` disables it). It answers `429` with `Retry-After` and a JSON `error`.
+- The default is sized for a real fleet, not for one client: an idle client heartbeats every 15
+  seconds and every 3 seconds during a session, so 6000/min is roughly 1500 idle or 300 active clients
+  behind one NAT address. Raise it for a site that puts more behind one address; lowering it below
+  the fleet's honest rate only buys outages.
+- `/api/audit/*` keeps its fine-grained guard (`AuditIngestionGuard`, which acknowledges with the
+  stock `{}`) and gets a separate, higher outer flood ceiling
+  (`RUSTDESK_AUDIT_API_PER_MINUTE`, default `15000`). One per-minute ceiling on both would contradict
+  the audit contract's 12,000-valid-events-per-source design.
+- These limiters are keyed by the framework request IP, so the trusted-proxy boundary above decides
+  what "one source" means. They are separate from every login limiter: a source that saturates its
+  heartbeat ceiling can still sign a user in.
 
 ## Audit Ingestion Boundary
 
@@ -493,7 +600,14 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   referrer disclosure. A database or session disclosure without the application key therefore
   does not reveal a usable seed.
 - The same key also encrypts address-book peer passwords/hashes and undelivered OIDC sign-in
-  results (since v1.7.0), so losing it also loses saved peer passwords.
+  results (since v1.7.0), and OAuth provider client secrets, webhook secrets and strategy options
+  (since 1.10.0-beta.6), so losing it also loses saved peer passwords, those integration secrets and
+  the credentials stored in device policies.
+- The SMTP password saved on the settings screen (`system_settings` key `smtp.password`) is
+  encrypted with the same key and is never rendered back to a browser. Restoring a database
+  without its key leaves it unreadable, and the mailer then runs without a password until one is
+  entered again — the console asks rather than falling back to treating the ciphertext as the
+  password.
 - The runtime uses an explicit `APP_KEY` when configured; otherwise it generates and persists one
   at `storage/app/.appkey`. The database and that key are one backup unit. Restoring the database
   without the matching key makes existing authenticator secrets unreadable and keyed recovery

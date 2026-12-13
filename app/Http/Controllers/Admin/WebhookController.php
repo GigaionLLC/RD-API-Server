@@ -49,14 +49,21 @@ class WebhookController extends Controller
     {
         $data = $this->validateWebhook($request);
 
-        $webhook->update([
+        $changes = [
             'name' => $data['name'],
             'type' => $data['type'],
             'url' => $data['url'],
-            'secret' => $data['secret'] ?? null,
             'events' => array_values($data['events']),
             'enabled' => $request->boolean('enabled'),
-        ]);
+        ];
+        // The secret is write-only: a blank field keeps the stored value, `clear_secret` removes it.
+        if ($request->boolean('clear_secret')) {
+            $changes['secret'] = null;
+        } elseif (($data['secret'] ?? '') !== '') {
+            $changes['secret'] = $data['secret'];
+        }
+
+        $webhook->update($changes);
 
         return back()->with('status', 'Webhook updated.');
     }

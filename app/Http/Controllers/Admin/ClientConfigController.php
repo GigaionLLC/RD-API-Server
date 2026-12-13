@@ -276,10 +276,10 @@ class ClientConfigController extends Controller
         if ($host !== '' || $key !== '') {
             $configString = $config->configString($host, $relay, $api, $key);
             $qrSvg = $config->qrSvg($config->qrPayload($host, $relay, $api, $key));
-            // A renamed installer is a file name: values Windows cannot store in one (a base64
-            // key with '/', any API URL, a host with a port) are reported instead of silently
-            // dropped, because a truncated key would break server authentication.
-            $installerProblems = $config->installerFilenameProblems($host, $relay, $key);
+            // A renamed installer is a file name: the encoded form carries host, key, relay and
+            // the API server, so the only things that can stop it are a missing ID server and a
+            // name longer than a filesystem accepts.
+            $installerProblems = $config->installerFilenameProblems($host, $relay, $api, $key);
             if ($installerProblems === []) {
                 $installer = $config->installerFilename($host, $relay, $api, $key);
             }

@@ -14,6 +14,7 @@ use App\Support\StrategyOptionCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -34,7 +35,16 @@ class StrategyController extends Controller
             'strategies.view',
         )->orderBy('name')->paginate(20);
 
-        return view('admin.strategies.index', compact('strategies'));
+        // How many devices are pinned to each policy on this page. A policy with devices is
+        // "in use": deleting it releases them onto the inherited policy, which the row says
+        // before someone clicks.
+        $deviceCounts = Device::query()
+            ->whereIn('strategy_id', $strategies->getCollection()->pluck('id'))
+            ->selectRaw('strategy_id, COUNT(*) as c')
+            ->groupBy('strategy_id')
+            ->pluck('c', 'strategy_id');
+
+        return view('admin.strategies.index', compact('strategies', 'deviceCounts'));
     }
 
     /**
@@ -181,6 +191,8 @@ class StrategyController extends Controller
             }],
             'drop_retired' => ['nullable', 'array'],
             'drop_retired.*' => ['nullable', 'string', 'max:255'],
+            'clear_secret' => ['nullable', 'array'],
+            'clear_secret.*' => ['nullable', 'string', 'max:255'],
         ]);
 
         foreach (array_keys((array) $request->input('opt', [])) as $key) {
@@ -199,10 +211,24 @@ class StrategyController extends Controller
 
         // Known catalog options post as opt[<key>]=<value>; an empty value means "leave the
         // client's own default" (option2bool treats "" as the per-key default), so it's omitted.
+        // A credential field is rendered empty (its value never goes back to the browser), so for
+        // those an empty value keeps the stored one unless "Clear the stored value" was ticked.
+        $clearSecrets = array_map(strval(...), (array) $request->input('clear_secret', []));
         foreach ((array) $request->input('opt', []) as $key => $val) {
             $key = trim((string) $key);
             $val = (string) $val;
-            if ($key === '' || $val === '') {
+            if ($key === '') {
+                continue;
+            }
+            if ($val === '' && StrategyOptionCatalog::isSensitive($key) && ! in_array($key, $clearSecrets, true)) {
+                $stored = (string) ($storedOptions[$key] ?? '');
+                if ($stored !== '') {
+                    $options[$key] = $stored;
+                }
+
+                continue;
+            }
+            if ($val === '') {
                 continue;
             }
             $options[$key] = $val;
@@ -367,12 +393,26 @@ class StrategyController extends Controller
     public function destroy(Request $request, Strategy $strategy): RedirectResponse
     {
         $this->scope->authorizeStrategy($request->user(), (int) $strategy->id, 'strategies.edit');
-        $strategy->assignments()->delete();
-        $strategy->delete();
+
+        // `devices.strategy_id` points at this row without a foreign key: a device left holding
+        // the id of a deleted policy would keep a policy that no longer exists and would never
+        // receive the default one. Clearing it puts the device back on the inherited policy,
+        // which is what the dialog says.
+        $released = DB::transaction(function () use ($strategy): int {
+            $released = Device::query()->where('strategy_id', $strategy->id)->update(['strategy_id' => null]);
+            $strategy->assignments()->delete();
+            $strategy->delete();
+
+            return $released;
+        });
+
+        $suffix = $released === 1
+            ? '1 device now inherits its policy.'
+            : "{$released} devices now inherit their policy.";
 
         return redirect()
             ->route('admin.strategies.index')
-            ->with('status', 'Strategy deleted.');
+            ->with('status', 'Device policy deleted. '.$suffix);
     }
 
     /**
@@ -421,8 +461,11 @@ class StrategyController extends Controller
             return null;
         }
 
+        // A credential is never echoed back, not even inside a notice.
+        $shown = StrategyOptionCatalog::isSensitive((string) ($definition['key'] ?? '')) ? 'a value' : "`{$value}`";
+
         return "Added as a built-in control in RD-API {$addedIn}. This strategy already had "
-            ."`{$value}` set by hand; it was kept and is still pushed.";
+            ."{$shown} set by hand; it was kept and is still pushed.";
     }
 
     /**

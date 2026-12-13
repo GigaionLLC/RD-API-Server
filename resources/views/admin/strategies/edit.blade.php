@@ -40,7 +40,7 @@
                 @include('admin.partials.breadcrumb', ['route' => 'admin.strategies.index', 'leaf' => $strategy->name])
                 <p class="rd-page-header__eyebrow">Client policy</p>
                 <h1 class="rd-page-header__title">{{ $strategy->name }}</h1>
-                <p class="rd-page-header__description">{{ $canEdit ? 'Set client defaults, make intentional overrides, and control which devices or people receive this strategy.' : 'Review client defaults, overrides, and rollout assignments.' }}</p>
+                <p class="rd-page-header__description">{{ $canEdit ? 'The RustDesk client options this policy pushes, and which devices, owners or groups receive it. A value you set here always wins; leave a key alone and the client keeps its own default.' : 'The RustDesk client options this policy pushes, and who receives it.' }}</p>
             </div>
             <div class="rd-page-header__actions">
                 <span class="rd-badge rd-badge--{{ $strategy->enabled ? 'online' : 'muted' }}">
@@ -226,6 +226,12 @@
                                                                         <input class="rd-input rd-opt-set" id="{{ $inputId }}" type="text" name="opt[{{ $opt['key'] }}]" value="{{ $val }}" placeholder="Default" @disabled(! $canEdit || $locked)>
                                                                     @else
                                                                         <input class="rd-input @if($val !== '') rd-opt-set @endif" id="{{ $inputId }}" type="number" min="0" name="opt[{{ $opt['key'] }}]" value="{{ $val }}" placeholder="Default" @disabled(! $canEdit || $locked)>
+                                                                    @endif
+                                                                @elseif (\App\Support\StrategyOptionCatalog::isSensitive((string) $opt['key']))
+                                                                    {{-- A stored credential never goes back to the browser: blank keeps it, "Clear" removes it. --}}
+                                                                    <input class="rd-input @if($val !== '') rd-opt-set @endif" id="{{ $inputId }}" type="password" autocomplete="new-password" name="opt[{{ $opt['key'] }}]" value="" placeholder="{{ $val !== '' ? 'Stored — leave blank to keep' : 'Default' }}" @disabled(! $canEdit || $locked)>
+                                                                    @if ($val !== '')
+                                                                        <label class="rd-check"><input type="checkbox" name="clear_secret[]" value="{{ $opt['key'] }}" @disabled(! $canEdit || $locked)><span>Clear the stored value</span></label>
                                                                     @endif
                                                                 @else
                                                                     <input class="rd-input @if($val !== '') rd-opt-set @endif" id="{{ $inputId }}" type="text" name="opt[{{ $opt['key'] }}]" value="{{ $val }}" placeholder="Default" @disabled(! $canEdit || $locked)>

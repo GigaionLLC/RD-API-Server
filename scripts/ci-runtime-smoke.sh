@@ -307,6 +307,11 @@ declare -a proxy_headers=(
 
 curl -fsS "${proxy_headers[@]}" "$base_url/up" >/dev/null
 
+# The image's HEALTHCHECK probes this route, so a build that cannot answer it would report every
+# deployment unhealthy. It must reach MariaDB, not merely the web server: 200 with "ok".
+curl -fsS "${proxy_headers[@]}" "$base_url/healthz" | jq -e '.status == "ok"' >/dev/null \
+    || fail 'GET /healthz did not report a database-backed healthy state.'
+
 expected_version="$(sed -n "s/^[[:space:]]*'version'[[:space:]]*=>[[:space:]]*'\([^']*\)'.*/\1/p" config/app.php | head -n 1)"
 [ -n "$expected_version" ] || fail 'Could not read the expected application version.'
 curl -fsS "${proxy_headers[@]}" "$base_url/api/version" \

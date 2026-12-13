@@ -13,7 +13,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.recordings.index'])
             <p class="rd-page-header__eyebrow">Activity &amp; security</p>
             <h1 class="rd-page-header__title">Session recordings</h1>
-            <p class="rd-page-header__description">Find, download, and manage remote-session recordings.</p>
+            <p class="rd-page-header__description">Session recordings that clients uploaded to this server, with when each one ran and how large it is.</p>
         </div>
     </header>
 
@@ -70,14 +70,24 @@
                                     <form method="POST" action="{{ route('admin.recordings.destroy', $recording) }}" class="m-0">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="rd-btn rd-btn--danger" data-confirm="Delete this recording? The file will be removed." aria-label="Delete recording" title="Delete recording"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
+                                        <button type="submit" class="rd-btn rd-btn--danger"
+                                                data-confirm="Delete the recording of peer {{ $recording->peer_id }}?"
+                                                data-confirm-title="Delete recording"
+                                                data-confirm-action="Delete recording"
+                                                data-confirm-require="{{ $recording->peer_id }}"
+                                                data-confirm-effects="{{ json_encode(array_values(array_filter([
+                                                    'The file ('.$sizeLabel.') is deleted from this server.',
+                                                    'The session it recorded stays in the audit history; only the video goes.',
+                                                    'A copy already downloaded elsewhere is not affected.',
+                                                ]))) }}"
+                                                aria-label="Delete the recording of peer {{ $recording->peer_id }}" title="Delete recording"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                     </form>
                                 @endif
                             </div>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="rd-empty"><i class="rd-empty__icon ri-video-line" aria-hidden="true"></i><p class="rd-empty__title">No recordings</p><p class="rd-empty__body">Session recordings will appear here when available.</p></div></td></tr>
+                    <tr><td colspan="7"><div class="rd-empty"><i class="rd-empty__icon ri-video-line" aria-hidden="true"></i><p class="rd-empty__title">No recordings yet</p><p class="rd-empty__body">A recording arrives here when a client uploads one after a session. Uploads are off unless "Session recording uploads" is on in Settings → Data retention, and a client only records if it is configured to.</p></div></td></tr>
                 @endforelse
                 </tbody>
             </table>
