@@ -70,15 +70,29 @@ class SmokeTest extends TestCase
         $this->assertAuthenticatedAs($admin);
     }
 
-    public function test_non_admin_cannot_sign_in_to_console(): void
+    public function test_non_admin_signs_in_to_the_self_service_area(): void
     {
-        User::create([
+        $bob = User::create([
             'username' => 'bob', 'password' => 'secret12345',
             'is_admin' => false, 'status' => User::STATUS_NORMAL,
         ]);
 
         $this->post('/admin/login', ['username' => 'bob', 'password' => 'secret12345'])
-            ->assertSessionHasErrors('username');
+            ->assertRedirect(route('me.index'));
+
+        $this->assertAuthenticatedAs($bob);
+    }
+
+    public function test_non_admin_still_cannot_reach_the_console(): void
+    {
+        $bob = User::create([
+            'username' => 'bob', 'password' => 'secret12345',
+            'is_admin' => false, 'status' => User::STATUS_NORMAL,
+        ]);
+
+        $this->actingAs($bob)
+            ->get('/admin')
+            ->assertRedirect(route('admin.login'));
 
         $this->assertGuest();
     }

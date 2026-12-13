@@ -734,7 +734,7 @@ class AdminTwoFactorTest extends TestCase
         $this->assertPendingChallengeCleared();
     }
 
-    public function test_account_without_console_authority_cannot_finish_a_pending_challenge(): void
+    public function test_account_without_console_authority_completes_the_challenge_into_the_self_service_area(): void
     {
         $secret = app(TwoFactorService::class)->generateSecret();
         $admin = $this->admin([
@@ -747,9 +747,11 @@ class AdminTwoFactorTest extends TestCase
             ->assertRedirect(route('admin.2fa.challenge'));
         $admin->forceFill(['is_admin' => false])->save();
 
+        // The second factor protects the account, not a console role: the sign-in completes and
+        // the account lands in the self-service area instead of losing its pending challenge.
         $this->post(route('admin.2fa.challenge.verify'), ['code' => $this->code($secret)])
-            ->assertRedirect(route('admin.login'));
-        $this->assertGuest();
+            ->assertRedirect(route('me.index'));
+        $this->assertAuthenticated();
         $this->assertPendingChallengeCleared();
     }
 
