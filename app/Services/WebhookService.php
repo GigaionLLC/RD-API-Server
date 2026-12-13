@@ -30,7 +30,10 @@ class WebhookService
     /** How long to wait on a single webhook endpoint before giving up. */
     private const TIMEOUT_SECONDS = 4;
 
-    public function __construct(private readonly WebhookDestinationGuard $destinationGuard) {}
+    public function __construct(
+        private readonly WebhookDestinationGuard $destinationGuard,
+        private readonly MetricsCollector $metrics,
+    ) {}
 
     /**
      * Fan a server event out to every enabled webhook subscribed to it.
@@ -104,6 +107,12 @@ class WebhookService
         }
 
         $attempts = $delivery->attempts + 1;
+
+        // Counted per attempt, not per delivery: a destination that is down fails every retry,
+        // and "this endpoint has not accepted a message for an hour" is the thing to alert on.
+        if (! $ok) {
+            $this->metrics->increment(MetricsCollector::WEBHOOK_FAILURES, ['type' => (string) $hook->type]);
+        }
 
         $delivery->forceFill([
             'attempts' => $attempts,

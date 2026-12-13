@@ -26,6 +26,7 @@ use App\Http\Controllers\Admin\TwoFactorController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WebClientController;
 use App\Http\Controllers\Admin\WebhookController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\MetricsController;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +34,10 @@ Route::redirect('/', '/admin');
 
 // Prometheus metrics (token-gated in the controller; 404 when no token is configured).
 Route::get('/metrics', [MetricsController::class, 'index'])->name('metrics');
+
+// Readiness probe for uptime monitors: 200 when the database answers, 503 when it does not.
+// Unauthenticated because a monitor cannot hold a token; the body carries no detail.
+Route::get('/healthz', [HealthController::class, 'index'])->name('healthz');
 
 /*
  * Admin console (dark dashboard).

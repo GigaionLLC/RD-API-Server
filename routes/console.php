@@ -19,3 +19,8 @@ Schedule::command('audit:prune')->daily();
 // Mark devices with no recent heartbeat as offline. The same sweep also runs (throttled) from the
 // request paths that show online status, so installs without the scheduler cron stay correct.
 Schedule::command('devices:sweep-offline')->everyMinute()->withoutOverlapping();
+
+// Sample the database gauges /metrics exposes, and publish the timestamp the "scheduler not
+// running" alert watches. Every minute keeps the gauges at most a minute stale; a dead cron is
+// then visible within two scrape intervals instead of never.
+Schedule::command('metrics:snapshot')->everyMinute()->withoutOverlapping();
