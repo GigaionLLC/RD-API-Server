@@ -79,17 +79,16 @@ a link back to the guide.
 **Install & connect** (Deploy & configure clients) turns this server's own values into a **config string**
 (paste into *Settings → Network → ID/Relay server → Import Server Config*, or pass it to
 `rustdesk --config <string>`), a mobile **QR** code, and a Windows **renamed-installer
-filename**. Two limits of the renamed installer belong to the client, not to this server:
+filename**. The values live in the **file name only**: the client shows them under **About** and
+uses them for the connection, but **Settings → Network stays empty** and nothing is stored until
+the client is *installed* from that renamed file (installing writes the ID server, key and API
+server; a relay server in the name is applied on install and by `--config`).
 
-- The values live in the **file name only**. The client shows them under **About** and uses them
-  for the connection, but **Settings → Network stays empty** and nothing is stored until the
-  client is *installed* from that renamed file (installing writes ID server, key and API server;
-  the client derives the relay itself).
-- **An API server cannot be part of a file name.** The client needs `api=http://…`/`https://…`,
-  and Windows forbids `:` and `/` in file names. The generator therefore leaves `api=` out and
-  the client derives `http://<ID server>:21114` on its own. If your API is reachable only over
-  https on port 443, distribute the config string or the `--config` command instead — both carry
-  the API server.
+The renamed installer carries all four values — ID server, public key, relay server and API
+server — encoded exactly like the config string (`rustdesk-licensed-<payload>.exe`), so it works
+for a key that contains `/` and for an API server that is only reachable over https on port 443.
+Keep the name exactly as generated: the client stops reading it at the first `--` it finds, so
+editing the encoded part breaks it.
 
 **Devices do not appear under All devices or Waiting for approval?** That is the default enrollment
 policy (§5): an unknown client is answered with `{}` from heartbeat and `ID_NOT_FOUND` from

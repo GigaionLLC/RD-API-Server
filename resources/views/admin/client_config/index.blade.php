@@ -216,7 +216,7 @@
                                         <div class="rd-config-output__header"><label class="visually-hidden" for="cfgInstaller">Installer filename</label><button type="button" class="rd-icon-btn rd-copy" data-copy="#cfgInstaller" aria-label="Copy installer filename" title="Copy"><i class="ri-file-copy-line" aria-hidden="true"></i></button></div>
                                         <textarea class="rd-code-output rd-mono" readonly id="cfgInstaller">{{ $installer }}</textarea>
                                     </div>
-                                    <p class="rd-help">The API server is not part of the filename, because a Windows file name cannot contain <code>:</code> or <code>/</code>. The client derives <code>http://&lt;ID server&gt;:21114</code> instead, so an API reachable only over https on port 443 needs the config string or the <code>--config</code> command above.</p>
+                                    <p class="rd-help">This name carries the ID server, the public key, the relay server and the API server, encoded the same way as the config string above. RustDesk reads it while the renamed file runs and, on install, writes those values into the client's settings.</p>
                                 @else
                                     <div class="rd-callout rd-callout--warning" role="alert">
                                         <i class="ri-error-warning-line" aria-hidden="true"></i>
