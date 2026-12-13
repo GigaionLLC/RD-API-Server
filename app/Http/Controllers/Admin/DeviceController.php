@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\Strategy;
+use App\Models\StrategyAssignment;
 use App\Models\User;
 use App\Services\AdminScopeService;
 use App\Services\DeviceOnlineStatus;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -415,7 +417,17 @@ class DeviceController extends Controller
     public function destroy(Request $request, Device $device): RedirectResponse
     {
         $this->scope->authorizeDevice($request->user(), $device, 'devices.edit');
-        $device->delete();
+
+        DB::transaction(function () use ($device): void {
+            // The assignment tables have no foreign key to devices, so a deleted device would
+            // otherwise leave an assignment selecting nothing. Its audit history keys on the
+            // peer id and stays.
+            StrategyAssignment::query()
+                ->where('target_type', StrategyAssignment::TARGET_DEVICE)
+                ->where('target_id', $device->id)
+                ->delete();
+            $device->delete();
+        });
 
         return redirect()
             ->route('admin.devices.index')

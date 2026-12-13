@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\DeviceGroupAccess;
 use App\Models\Group;
 use App\Models\User;
 use App\Models\UserGroupAccess;
@@ -10,6 +11,7 @@ use App\Services\AdminScopeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -152,11 +154,29 @@ class GroupController extends Controller
     public function destroy(Request $request, Group $group): RedirectResponse
     {
         $this->scope->authorizeUserGroup($request->user(), (int) $group->id, 'groups.edit');
-        $group->delete();
+
+        // `users.group_id` has no foreign key and neither does the access table, so the delete
+        // clears both itself: members become ungrouped, and the directional grants that named
+        // this group stop existing. The confirmation dialog states both counts, so both have to
+        // be what actually happens.
+        $left = DB::transaction(function () use ($group): int {
+            $left = User::query()->where('group_id', $group->id)->count();
+            User::query()->where('group_id', $group->id)->update(['group_id' => null]);
+            UserGroupAccess::query()
+                ->where('group_id', $group->id)
+                ->orWhere('can_access_group_id', $group->id)
+                ->delete();
+            DeviceGroupAccess::query()->where('group_id', $group->id)->delete();
+            $group->delete();
+
+            return $left;
+        });
+
+        $suffix = $left === 1 ? '1 user is now ungrouped.' : "{$left} users are now ungrouped.";
 
         return redirect()
             ->route('admin.groups.index')
-            ->with('status', 'Group deleted.');
+            ->with('status', 'Group deleted. '.$suffix);
     }
 
     /**
