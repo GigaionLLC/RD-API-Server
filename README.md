@@ -319,6 +319,8 @@ architecture and conventions are in **[AGENT.md](AGENT.md)**.
   publishing
 - **[v1.0.0 release notes](docs/releases/v1.0.0.md)** — first stable release and upgrade boundaries
 - **[QUICKSTART.md](QUICKSTART.md)** — deployment & configuration
+- **[docs/backup-restore.md](docs/backup-restore.md)** — what to back up (database, `APP_KEY`, key
+  files), how to restore, what is lost, and the order to upgrade or roll back in
 - **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** — build, test, lint, contribute
 - **[docs/sqlite-to-mariadb.md](docs/sqlite-to-mariadb.md)** — breaking upgrade boundary for
   installations created with the retired SQLite path
