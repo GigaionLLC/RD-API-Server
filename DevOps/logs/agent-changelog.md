@@ -3,6 +3,16 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-13 19:55] - Retire the encrypted notes vault
+**Agent:** rustdesk-api (Claude Opus 5.5)
+**Files Modified:**
+- Removed `DevOps/vault/` (README + `vault.enc`) and `scripts/vault.mjs`; notes moved to the maintainers' private knowledge base
+- `AGENT.md` §5 now says private notes never live in this public repo; vault rows removed from the task lookup, wrap-up and build sections; `CLAUDE.md` row removed
+- `.gitignore` ignores `/DevOps/vault/` so a decrypted leftover in an old clone cannot be committed
+- `DevOps/plans/web-client-implementation.md` references updated; `CHANGELOG.md` Unreleased → Removed
+**Database/API Changes:** None
+**Summary:** The public repository no longer carries private notes in any form (the old ciphertext stays in history).
+
 ## [2026-12-13 11:46] - Setup guide: a guided order for configuring a new server
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**
