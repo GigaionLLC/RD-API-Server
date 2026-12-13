@@ -1,5 +1,8 @@
 @php
     $menuGroups = \App\Support\AdminMenu::visibleFor(auth()->user());
+    // One aggregate query, and only for someone who can open the queue. A client that
+    // registered and is waiting is invisible otherwise: nothing else in the console says so.
+    $pendingDeviceCount = \App\Support\NavBadges::pendingDevices(auth()->user());
 @endphp
 
 <aside class="rd-sidebar" id="rdSidebar" aria-label="Primary navigation">
@@ -67,6 +70,9 @@
                            @if ($hint !== null) title="{{ $hint }}" @endif>
                             <i class="{{ $menuItem['icon'] }}" aria-hidden="true"></i>
                             <span class="rd-nav__item-label">{{ $menuItem['label'] }}</span>
+                            @if ($menuItem['key'] === 'pending' && $pendingDeviceCount > 0)
+                                <span class="rd-nav__count" title="{{ $pendingDeviceCount }} waiting for approval">{{ $pendingDeviceCount }}<span class="visually-hidden"> waiting for approval</span></span>
+                            @endif
                             @if ($hint !== null)
                                 <span class="rd-nav__item-hint">{{ $hint }}</span>
                             @endif

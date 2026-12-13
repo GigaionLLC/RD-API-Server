@@ -2697,6 +2697,29 @@ textarea.form-control {
   color: var(--rd-text-secondary);
 }
 
+/* Device list filters: labelled controls on one line that wrap instead of squeezing
+   the search box down to a few characters. */
+.rd-toolbar--stack {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.rd-toolbar--stack .rd-toolbar__group {
+  flex-wrap: wrap;
+}
+
+.rd-toolbar__group--wrap {
+  flex: 1 1 100%;
+}
+
+.rd-label--inline {
+  margin: 0;
+  color: var(--rd-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 @media (max-width: 991px) {
   .rd-sidebar {
     transform: translateX(-100%);

@@ -238,10 +238,22 @@
               '<h2 class="modal-title fs-6" id="rdConfirmTitle">Confirm action</h2>' +
               '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>' +
             '</div>' +
-            '<div class="modal-body" id="rdConfirmMessage"></div>' +
+            '<div class="modal-body">' +
+              '<p class="m-0" id="rdConfirmMessage"></p>' +
+              '<ul class="rd-confirm-effects" data-rd-confirm-effects hidden></ul>' +
+              '<div class="rd-confirm-type" data-rd-confirm-type hidden>' +
+                '<label class="rd-label" for="rdConfirmTypeInput">' +
+                  'Type <code data-rd-confirm-word></code> to confirm' +
+                '</label>' +
+                '<input class="rd-input rd-input--mono" id="rdConfirmTypeInput" data-rd-confirm-input ' +
+                  'type="text" autocomplete="off" autocapitalize="off" spellcheck="false" ' +
+                  'aria-describedby="rdConfirmTypeHelp">' +
+                '<span class="rd-help" id="rdConfirmTypeHelp">This action cannot be undone.</span>' +
+              '</div>' +
+            '</div>' +
             '<div class="modal-footer">' +
               '<button type="button" class="rd-btn rd-btn--ghost" data-bs-dismiss="modal">Cancel</button>' +
-              '<button type="button" class="rd-btn rd-btn--danger" data-rd-confirm-accept>Confirm</button>' +
+              '<button type="button" class="rd-btn rd-btn--danger" data-rd-confirm-accept disabled>Confirm</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -271,10 +283,35 @@
     $dialog.find('#rdConfirmMessage').text(
       message || 'Are you sure? This action cannot be undone.'
     );
+
+    // Side effects, one line each. They are what a dialog that only says "are you
+    // sure" leaves out: what else the delete or the revoke takes with it.
+    var effects = $.isArray(options.effects) ? options.effects : [];
+    var $effects = $dialog.find('[data-rd-confirm-effects]').empty();
+    effects.forEach(function (effect) {
+      $('<li>').text(String(effect)).appendTo($effects);
+    });
+    $effects.prop('hidden', effects.length === 0);
+
+    // Type-to-confirm for the irreversible ones: the accept button stays disabled
+    // until the operator has typed the object's name (or DELETE) exactly.
+    var required = $.trim(options.require || '');
+    var $typeBlock = $dialog.find('[data-rd-confirm-type]');
+    var $typeInput = $dialog.find('[data-rd-confirm-input]');
+    $typeBlock.prop('hidden', required === '');
+    $dialog.find('[data-rd-confirm-word]').text(required);
+    $typeInput.val('');
     $accept
       .text(options.action || 'Confirm')
       .removeClass('rd-btn--danger rd-btn--primary')
-      .addClass(options.danger === false ? 'rd-btn--primary' : 'rd-btn--danger');
+      .addClass(options.danger === false ? 'rd-btn--primary' : 'rd-btn--danger')
+      .prop('disabled', required !== '');
+
+    $typeInput
+      .off('input.rdConfirmType')
+      .on('input.rdConfirmType', function () {
+        $accept.prop('disabled', $.trim($typeInput.val()) !== required);
+      });
 
     function finish(confirmed) {
       if (activeConfirm !== request) {
@@ -331,6 +368,18 @@
       } else {
         modal.show();
       }
+
+      // The header close button is the first focusable element, so without this the
+      // keyboard lands on "close" instead of on the field that has to be typed in.
+      $dialog
+        .off('shown.bs.modal.rdConfirmFocus')
+        .one('shown.bs.modal.rdConfirmFocus', function () {
+          if (required !== '') {
+            $typeInput.trigger('focus');
+          } else {
+            $accept.trigger('focus');
+          }
+        });
     } else {
       finish(false);
       RD.toast('Unable to open the confirmation dialog', 'error');
@@ -347,8 +396,30 @@
         title: $trigger.attr('data-confirm-title') || 'Confirm action',
         action: $trigger.attr('data-confirm-action') || 'Confirm',
         danger: $trigger.attr('data-confirm-tone') !== 'primary',
+        effects: confirmEffects($trigger),
+        require: $trigger.attr('data-confirm-require') || '',
         focusOrigin: focusOrigin || $trigger[0]
       };
+    }
+
+    // `data-confirm-effects` is a JSON array. Blade writes it with json_encode, so a
+    // name containing a quote or a line break cannot break the dialog apart.
+    function confirmEffects($trigger) {
+      var raw = $trigger.attr('data-confirm-effects');
+      if (!raw) {
+        return [];
+      }
+
+      try {
+        var parsed = JSON.parse(raw);
+        if ($.isArray(parsed)) {
+          return parsed.map(function (effect) { return String(effect); });
+        }
+      } catch (error) {
+        return [raw];
+      }
+
+      return [raw];
     }
 
     $root.off('click.rdConfirm', '[data-confirm]');
@@ -930,6 +1001,17 @@
       var $menu = $combo.find('.rd-combo__menu').first();
       var url = $combo.data('url');
 
+      // A combobox can start with a value already chosen — a filter restored from the URL, or
+      // a form re-rendered after a validation error. `data-value` carries the id and the
+      // server renders the matching label into the field.
+      var presetValue = $combo.attr('data-value');
+      if (presetValue && !$hidden.val()) {
+        $hidden.val(presetValue);
+        if (presetValue !== '' && !$input.val()) {
+          $input.val($combo.attr('data-text') || '');
+        }
+      }
+
       // Multi-value mode. Selections become chips and the ids are written to a separate
       // hidden field as a comma-joined list, which is the shape the server already
       // accepts from the multi-selects this replaces — so nothing changes behind it.
@@ -1462,6 +1544,37 @@
     });
   };
 
+  /* "/" focuses the page's search box */
+  RD.bindQuickSearch = function () {
+    $(document).off('keydown.rdQuickSearch').on('keydown.rdQuickSearch', function (event) {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+
+      // Never steal the key from someone typing in a field, or from a dialog that
+      // owns the keyboard while it is open.
+      var target = event.target;
+      if (target && (target.isContentEditable ||
+          /^(input|textarea|select)$/i.test(target.tagName || ''))) {
+        return;
+      }
+      if ($('.modal.show').length) {
+        return;
+      }
+
+      var $search = $('[data-rd-quick-search]').filter(':visible').first();
+      if (!$search.length) {
+        return;
+      }
+
+      event.preventDefault();
+      $search.trigger('focus');
+      if (typeof $search[0].select === 'function') {
+        $search[0].select();
+      }
+    });
+  };
+
   /* Clipboard buttons */
   function fallbackCopy(source, text) {
     var temporary = null;
@@ -1528,8 +1641,8 @@
 
   RD.bindCopyButtons = function (root) {
     $(root || document)
-      .off('click.rdCopy', '[data-copy]')
-      .on('click.rdCopy', '[data-copy]', function () {
+      .off('click.rdCopy', '[data-copy], [data-copy-text]')
+      .on('click.rdCopy', '[data-copy], [data-copy-text]', function () {
         var selector = $(this).attr('data-copy');
         var source = null;
         try {
@@ -1571,6 +1684,7 @@
     RD.bindCombobox(document);
     RD.bindCopyButtons(document);
     RD.bindSettings(document);
+    RD.bindQuickSearch();
 
     // Page-level Blade scripts register their own ready handlers after this
     // bundle. Publish readiness on the next task so automation and extensions
