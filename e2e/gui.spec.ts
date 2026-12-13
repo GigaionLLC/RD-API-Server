@@ -415,9 +415,31 @@ test('clipboard fallback returns focus to the copy control', async ({ page }, te
     await expect(page.locator('.rd-toast')).toContainText('Copied to clipboard');
 });
 
+test('the setup guide lists the steps in order and leads to the page for one of them', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-dark', 'A read-only walkthrough; one project is enough.');
+
+    await signIn(page);
+
+    await page.goto('/admin/setup', { waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+    await expect(page.locator('.rd-page-header__title')).toHaveText('Setup guide');
+
+    const steps = page.locator('ol > li');
+    expect(await steps.count()).toBeGreaterThan(4);
+    await expect(page.getByRole('heading', { name: 'Server connection details' })).toBeVisible();
+    await expect(page.getByText(/\d+ of \d+ required steps done/)).toBeVisible();
+    await expectNoPageOverflow(page);
+
+    // The two-factor step is the one target page every console user may open.
+    await page.getByRole('link', { name: 'Open two-factor settings' }).click();
+    await page.waitForURL(/\/admin\/2fa\?from=setup$/, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('link', { name: 'Back to setup guide' }).click();
+    await page.waitForURL(/\/admin\/setup$/, { waitUntil: 'domcontentloaded' });
+});
+
 test('flagship pages contain wide content without page-level overflow', async ({ page }, testInfo) => {
     await signIn(page);
-    for (const path of ['/admin', '/admin/devices', '/admin/client-config', '/admin/ldap', '/admin/2fa']) {
+    for (const path of ['/admin', '/admin/setup', '/admin/devices', '/admin/client-config', '/admin/ldap', '/admin/2fa']) {
         await page.goto(path, { waitUntil: 'domcontentloaded' });
         await expect(page.locator('.rd-page-header')).toBeVisible();
         await expectNoPageOverflow(page);
@@ -425,7 +447,9 @@ test('flagship pages contain wide content without page-level overflow', async ({
 
     if (testInfo.project.name === 'mobile-dark') {
         await page.setViewportSize({ width: 320, height: 800 });
-        for (const path of ['/admin', '/admin/devices', '/admin/client-config', '/admin/ldap', '/admin/2fa']) {
+        // The narrowest viewport, and the one where the console bar carries an extra link back
+        // to the setup guide.
+        for (const path of ['/admin', '/admin/setup', '/admin/devices', '/admin/client-config', '/admin/ldap', '/admin/2fa?from=setup']) {
             await page.goto(path, { waitUntil: 'domcontentloaded' });
             await expect(page.locator('.rd-page-header')).toBeVisible();
             await expectNoPageOverflow(page);

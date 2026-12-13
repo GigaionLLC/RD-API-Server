@@ -8,6 +8,7 @@ use App\Models\Device;
 use App\Models\User;
 use App\Services\AdminScopeService;
 use App\Services\DeviceOnlineStatus;
+use App\Services\SetupGuide;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,10 @@ use Illuminate\View\View;
  */
 class DashboardController extends Controller
 {
-    public function __construct(private readonly AdminScopeService $scope) {}
+    public function __construct(
+        private readonly AdminScopeService $scope,
+        private readonly SetupGuide $setup,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -93,12 +97,17 @@ class DashboardController extends Controller
             $chartCategories[] = $day->format('M j');
         }
 
+        // Required setup steps only — three cheap queries — so the card costs nothing extra
+        // once a deployment is fully configured, and little while it is not.
+        $setup = $this->setup->summary($actor);
+
         return view('admin.dashboard', compact(
             'stats',
             'recentDevices',
             'chartSeries',
             'deviceSeries',
-            'chartCategories'
+            'chartCategories',
+            'setup'
         ));
     }
 
