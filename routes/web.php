@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\OauthProviderController;
 use App\Http\Controllers\Admin\RecordingController;
 use App\Http\Controllers\Admin\SessionController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\SetupGuideController;
 use App\Http\Controllers\Admin\SsoRoleMappingController;
 use App\Http\Controllers\Admin\StrategyController;
 use App\Http\Controllers\Admin\SupportController;
@@ -63,6 +64,10 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
 
     // Dashboard — real stats from the DashboardController.
     Route::get('/admin', [DashboardController::class, 'index'])->middleware('permission:dashboard.view')->name('admin.dashboard');
+
+    // Setup guide — a read-only checklist over the pages that configure the server, for
+    // operators who do not yet know which of them matter or in what order.
+    Route::get('/admin/setup', [SetupGuideController::class, 'index'])->middleware('permission:dashboard.view')->name('admin.setup');
 
     // Devices
     Route::get('/admin/devices', [DeviceController::class, 'index'])->middleware('permission:devices.view')->name('admin.devices.index');

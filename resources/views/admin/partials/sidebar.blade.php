@@ -67,6 +67,12 @@
                         <i class="ri-dashboard-line" aria-hidden="true"></i>
                         <span>Dashboard</span>
                     </a>
+                    <a href="{{ route('admin.setup') }}"
+                       class="rd-nav__item {{ str_starts_with($nav, 'admin/setup') ? 'active' : '' }}"
+                       @if (str_starts_with($nav, 'admin/setup')) aria-current="page" @endif>
+                        <i class="ri-route-line" aria-hidden="true"></i>
+                        <span>Setup guide</span>
+                    </a>
                 </div>
             </section>
         @endif
