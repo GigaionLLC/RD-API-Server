@@ -169,3 +169,17 @@ Two properties matter when you touch them:
 
 Nothing here can set a builtin key, and nothing here produces a `custom.txt`: that needs
 RustDesk's own signing key (§2).
+
+**Comparing with a device.** The form also takes an optional paste of one client config file —
+`RustDesk2.toml`, `RustDesk_local.toml` or `RustDesk_default.toml`, never `RustDesk.toml`, whose
+top-level `id`, `password`, `salt`, `key_pair` or `enc_id` makes `App\Support\RustDeskTomlOptions`
+refuse the paste. Only the `[options]` table is read, as untrusted text: at most 64 KiB and 2,000
+lines, no control characters other than tab/CR/LF, and `key = "value"` pairs only (basic or literal
+strings, bare or quoted keys) — anything else inside `[options]` is counted as an unreadable line
+instead of being shown, and everything outside it is ignored. Nothing is stored or logged, and the
+paste never comes back in the form or the session. The response adds one diff row per selected key
+of that file's tier: `add`, `change`, `remove`, `unchanged`, or `not set` (selected with an empty
+value and absent from the file). A `sensitive` catalog key is reported as `••••• (set)` or
+`(not set)`, never as its value. Keys in the paste the catalog does not know, and keys that live in
+another tier, are listed by name only — "lives in RustDesk_local.toml, has no effect here" — and an
+unknown name that is not even a valid option key is only counted.

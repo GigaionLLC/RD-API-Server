@@ -3,6 +3,18 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-13 05:05] - Client Config builder: compare a pasted client config (client config builder P3)
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `app/Support/RustDeskTomlOptions.php` (new: the untrusted `[options]` reader, its 64 KiB / 2,000-line / control-character / RustDesk.toml refusals, and the unreadable-line count)
+- `app/Services/ClientConfigBuilder.php` (`compare()`: per-key `add`/`change`/`remove`/`unchanged`/`not set`, secret masking, unknown and other-tier key lists)
+- `app/Http/Controllers/Admin/ClientConfigController.php` (`build()` reads `current_config` / `current_config_file`, validates the paste, adds the diff to the view data; only the chosen file is flashed)
+- `resources/views/admin/client_config/options.blade.php` (collapsible compare section + diff table + "not compared" card), `public/assets/css/theme-dark.css` (`.rd-compare*`, `.rd-key-list`, `.rd-compare-list`)
+- `tests/Unit/RustDeskTomlOptionsTest.php` (new), `tests/Feature/ClientConfigCompareTest.php` (new), `e2e/accessibility.spec.ts`
+- `docs/modernization/18-client-option-apply-routes.md` (§7, "Comparing with a device")
+**Database/API Changes:** None. No route, schema or wire change; the existing builder POST gains two optional form fields, and its response gains the diff.
+**Summary:** The builder form can now take one pasted `RustDesk2.toml` / `RustDesk_local.toml` / `RustDesk_default.toml` and show, per selected key of that file's tier, the value the file holds and the value the generated output would set — with secrets masked, unknown and other-tier keys named only, and nothing of the paste stored, logged or echoed back.
+
 ## [2026-12-13 05:00] - Client Config builder: per-OS commands and file edits (client config builder P2)
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**
