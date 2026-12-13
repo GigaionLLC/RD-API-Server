@@ -2206,6 +2206,42 @@ textarea.form-control {
   gap: 6px;
 }
 
+/* Client Config builder: the catalog page is a form, so it carries a value control per row and
+   a sticky action bar that stays reachable while the table scrolls. */
+.rd-builder-control {
+  min-width: 150px;
+  max-width: 240px;
+}
+
+.rd-builder-bar {
+  position: sticky;
+  top: calc(var(--rd-navbar-h) + 8px);
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  border: 1px solid var(--rd-border-strong);
+  border-radius: var(--rd-radius);
+  background: var(--rd-surface-raised);
+  box-shadow: var(--rd-shadow-sm);
+}
+
+.rd-builder-bar__count {
+  color: var(--rd-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.rd-path-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--rd-text-muted);
+  font-size: 12px;
+}
+
 .rd-table tr[hidden] {
   display: none;
 }
@@ -2595,6 +2631,16 @@ textarea.form-control {
     flex-direction: column;
   }
 
+  .rd-builder-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .rd-builder-bar > .rd-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
   .rd-bulkbar__actions {
     flex-basis: auto;
     justify-content: stretch;
@@ -2622,7 +2668,8 @@ textarea.form-control {
   .rd-navbar,
   .rd-page-header__actions,
   .rd-toolbar,
-  .rd-bulkbar {
+  .rd-bulkbar,
+  .rd-builder-bar {
     display: none !important;
   }
 
