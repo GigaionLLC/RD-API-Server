@@ -19,7 +19,8 @@ isolate per device. Over each 15-second time unit it schedules one iteration per
 five per active device. Each scenario's monotonic iteration counter round-robins its own seeded
 identity range, so an identity recurs at the real 15-second idle or three-second active cadence
 while the aggregate request stream stays evenly scheduled. Five percent of identities request the
-Strategy body; the other 95% send its current timestamp and must receive `{}`. Every response is
+Strategy body; the other 95% send its current push version (`strategyPushVersion` in
+`heartbeat.js`, which `seed.php` checks against the fixture) and must receive `{}`. Every response is
 checked against that wire contract.
 
 The open arrival model does not hide saturation by delaying the schedule. If the bounded worker
