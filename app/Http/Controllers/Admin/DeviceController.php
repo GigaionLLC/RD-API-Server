@@ -9,6 +9,7 @@ use App\Models\DeviceGroup;
 use App\Models\Strategy;
 use App\Models\User;
 use App\Services\AdminScopeService;
+use App\Services\DeviceIdentity;
 use App\Services\DeviceOnlineStatus;
 use App\Support\ClientVersion;
 use Illuminate\Database\Eloquent\Builder;
@@ -270,5 +271,28 @@ class DeviceController extends Controller
         return redirect()
             ->route('admin.devices.index')
             ->with('status', 'Device deleted.');
+    }
+
+    /**
+     * POST /admin/devices/{device}/reset-identity — "this is still the same machine".
+     *
+     * A reinstall keeps the RustDesk id but produces a new uuid, and a device that belongs to
+     * somebody is refused until an administrator says the change is expected (App\Services\
+     * DeviceIdentity). No re-authentication is needed: the action grants nothing on its own — it
+     * only lets the *next* upload from that id replace its uuid, within a bounded window, and the
+     * device keeps its owner, group and strategy. The console audit log records who did it.
+     */
+    public function resetIdentity(Request $request, Device $device, DeviceIdentity $identity): RedirectResponse
+    {
+        $actor = $request->user();
+        $this->scope->authorizeDevice($actor, $device, 'devices.edit');
+
+        $identity->resetByAdministrator($device, $actor, $request->ip());
+
+        return redirect()
+            ->route('admin.devices.edit', $device)
+            ->with('status', 'Device identity reset. The next heartbeat or sysinfo upload from '
+                .$device->rustdesk_id.' may re-bind a new uuid within '
+                .DeviceIdentity::REBIND_WINDOW_MINUTES.' minutes.');
     }
 }

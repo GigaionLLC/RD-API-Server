@@ -88,6 +88,9 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::get('/admin/devices/{device}/connect/frame', [WebClientController::class, 'frame'])->middleware('permission:devices.view')->name('admin.devices.connect.frame');
     Route::get('/admin/devices/{device}/edit', [DeviceController::class, 'edit'])->middleware('permission:devices.view')->name('admin.devices.edit');
     Route::put('/admin/devices/{device}', [DeviceController::class, 'update'])->middleware('permission:devices.edit')->name('admin.devices.update');
+    // A reinstall keeps the RustDesk id but not the uuid, so the device is refused until somebody
+    // with device permission says "this is still the same machine".
+    Route::post('/admin/devices/{device}/reset-identity', [DeviceController::class, 'resetIdentity'])->middleware('permission:devices.edit')->name('admin.devices.reset-identity');
     Route::delete('/admin/devices/{device}', [DeviceController::class, 'destroy'])->middleware('permission:devices.edit')->name('admin.devices.destroy');
 
     // Users

@@ -82,6 +82,15 @@ anything unparseable is 15, clamped to 15..300 s; a changed API URL sends at onc
   receives `{}` without inventory mutation, Strategy disclosure, or consumption of queued
   disconnects. Unknown devices fail closed by default and receive no commands or policy.
   Token deployment/approval is the normal enrollment path.
+- **Since the identity-rebind change (1.10.0):** a known `id` with a *different* non-empty `uuid`
+  is exactly what an OS reinstall looks like (the client's ID lives in its config, the uuid comes
+  from the machine), so it is no longer silent. It is accepted when an administrator reset the
+  device identity, when the device has no owner, or when the request carries a valid bearer token
+  of that device's owner; otherwise it answers **403** (body still `{}`) and raises a
+  `device_identity_mismatch` alarm once per device and hour. Every accepted change and every
+  refusal is a `device_identity_changes` row, and an accepted change fires the `device.rebound`
+  webhook event. A request with **no** `uuid` at all makes no identity claim and keeps the silent
+  `{}`. See `App\Services\DeviceIdentity`.
 - **Implemented:** the server records liveness, resolves the effective Strategy, pushes changed
   options/timestamps, and delivers queued disconnect commands after the identity checks above.
 
@@ -137,7 +146,9 @@ strategy, a non-default device group, or an admin-set name/note is never overwri
 are ignored and no device group is ever created from device input. The response is unchanged
 (`SYSINFO_UPDATED`). To re-file an enrolled device, use the console or `rustdesk --assign`
 (`/api/devices/cli`, deploy-token authenticated). A mismatched, unknown, or unapproved device receives
-`ID_NOT_FOUND` and cannot change inventory, assignments, groups, or address books. Legacy
+`ID_NOT_FOUND` and cannot change inventory, assignments, groups, or address books — the mismatch
+case carries HTTP **403** with the same `ID_NOT_FOUND` body since the identity-rebind change (see
+§1: a reinstall is allowed to re-bind only when nobody can be taken over). Legacy
 first-seen registration requires the explicit combination
 `RUSTDESK_REQUIRE_DEPLOYMENT=false` + `RUSTDESK_AUTO_REGISTER=true`; it retains first-caller trust
 but is bounded by per-IP and global one-minute limits plus a total-device quota (defaults 30,
