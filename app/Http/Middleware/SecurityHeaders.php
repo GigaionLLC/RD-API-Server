@@ -13,6 +13,11 @@ use Symfony\Component\HttpFoundation\Response;
  * - `Referrer-Policy: strict-origin-when-cross-origin` keeps paths and query strings on-site.
  * - `Content-Security-Policy: frame-ancestors 'self'` (plus the legacy `X-Frame-Options`) lets
  *   the console frame its own pages (the browser viewer) but no other origin frame the console.
+ * - `Cross-Origin-Opener-Policy: same-origin` isolates the console's browsing context from
+ *   cross-origin windows (the console opens no cross-origin popups that need `opener`).
+ * - `Permissions-Policy` denies powerful features the console and browser viewer never use
+ *   (camera, microphone, geolocation, USB/serial/HID…). Fullscreen, autoplay and the clipboard
+ *   stay at their same-origin default because the viewer (and its same-origin frame) needs them.
  * - `Strict-Transport-Security` is sent only on HTTPS requests, so plain-HTTP and LAN
  *   deployments are never pinned to HTTPS by accident.
  *
@@ -21,6 +26,16 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SecurityHeaders
 {
+    /**
+     * Features denied to every origin. The web viewer uses fullscreen, autoplay (audio),
+     * clipboard read/write and keyboard lock; none of those are listed, so they keep the browser
+     * default (allowed for this origin and its same-origin frames). Remote "camera view" in the
+     * viewer is a remote-host stream and needs no local camera permission.
+     */
+    public const PERMISSIONS_POLICY = 'accelerometer=(), ambient-light-sensor=(), bluetooth=(), camera=(), '
+        .'display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), '
+        .'midi=(), payment=(), publickey-credentials-get=(), serial=(), usb=(), xr-spatial-tracking=()';
+
     public function handle(Request $request, Closure $next): Response
     {
         /** @var Response $response */
@@ -30,6 +45,8 @@ class SecurityHeaders
             'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
             'X-Frame-Options' => 'SAMEORIGIN',
+            'Cross-Origin-Opener-Policy' => 'same-origin',
+            'Permissions-Policy' => self::PERMISSIONS_POLICY,
         ];
         foreach ($headers as $name => $value) {
             if (! $response->headers->has($name)) {

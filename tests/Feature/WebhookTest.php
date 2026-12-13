@@ -86,6 +86,47 @@ class WebhookTest extends TestCase
         });
     }
 
+    public function test_generic_payload_signature_covers_the_timestamp(): void
+    {
+        Http::fake(['*' => Http::response('', 200)]);
+        $this->travelTo(now()->setTimestamp(1_800_000_000));
+
+        $hook = Webhook::create([
+            'name' => 'signed-ts', 'type' => Webhook::TYPE_GENERIC, 'url' => 'https://example.test/ts',
+            'secret' => 'topsecret', 'events' => ['alarm.raised'], 'enabled' => true,
+        ]);
+
+        app(WebhookService::class)->deliver($hook, 'alarm.raised', ['peer_id' => '9']);
+
+        Http::assertSent(function ($req) {
+            $ts = $req->header('X-RD-Timestamp')[0] ?? '';
+            $sig = $req->header('X-RD-Signature')[0] ?? '';
+
+            // The timestamp is bound into the MAC: the body-only HMAC must not validate as the
+            // new signature, and a different timestamp must not either (no replay with a fresh ts).
+            return $ts === '1800000000'
+                && hash_equals('sha256='.hash_hmac('sha256', $ts.'.'.$req->body(), 'topsecret'), $sig)
+                && $sig !== 'sha256='.hash_hmac('sha256', $req->body(), 'topsecret')
+                && $sig !== 'sha256='.hash_hmac('sha256', '1800000001.'.$req->body(), 'topsecret');
+        });
+    }
+
+    public function test_unsigned_generic_payload_carries_no_signature_headers(): void
+    {
+        Http::fake(['*' => Http::response('', 200)]);
+
+        $hook = Webhook::create([
+            'name' => 'unsigned', 'type' => Webhook::TYPE_GENERIC, 'url' => 'https://example.test/u',
+            'events' => ['alarm.raised'], 'enabled' => true,
+        ]);
+
+        app(WebhookService::class)->deliver($hook, 'alarm.raised', ['peer_id' => '9']);
+
+        Http::assertSent(fn ($req) => ! $req->hasHeader('X-RD-Signature')
+            && ! $req->hasHeader('X-RD-Timestamp')
+            && ! $req->hasHeader('X-RustDesk-Signature'));
+    }
+
     public function test_slack_webhook_posts_a_text_field(): void
     {
         Http::fake(['*' => Http::response('ok', 200)]);

@@ -29,6 +29,15 @@ class WebhookService
     /** How long to wait on a single webhook endpoint before giving up. */
     private const TIMEOUT_SECONDS = 4;
 
+    /** Unix timestamp (seconds) the signed payload was produced at. */
+    public const TIMESTAMP_HEADER = 'X-RD-Timestamp';
+
+    /** HMAC-SHA256 over "<X-RD-Timestamp>.<raw body>" — verify this one. */
+    public const SIGNATURE_HEADER = 'X-RD-Signature';
+
+    /** Deprecated: HMAC-SHA256 over the raw body only (replayable). Removed in a later release. */
+    public const LEGACY_SIGNATURE_HEADER = 'X-RustDesk-Signature';
+
     public function __construct(private readonly WebhookDestinationGuard $destinationGuard) {}
 
     /**
@@ -181,7 +190,15 @@ class WebhookService
         ];
 
         if (! empty($hook->secret)) {
-            $headers['X-RustDesk-Signature'] = 'sha256='.hash_hmac('sha256', $body, (string) $hook->secret);
+            $secret = (string) $hook->secret;
+            // Replay-resistant signature: HMAC over "<unix timestamp>.<body>", with the timestamp
+            // in its own header so a receiver can reject stale (replayed) deliveries.
+            $timestamp = (string) now()->getTimestamp();
+            $headers[self::TIMESTAMP_HEADER] = $timestamp;
+            $headers[self::SIGNATURE_HEADER] = 'sha256='.hash_hmac('sha256', $timestamp.'.'.$body, $secret);
+            // Deprecated body-only signature, kept for one release so existing receivers keep
+            // working while they move to X-RD-Signature + X-RD-Timestamp.
+            $headers[self::LEGACY_SIGNATURE_HEADER] = 'sha256='.hash_hmac('sha256', $body, $secret);
         }
 
         return $request

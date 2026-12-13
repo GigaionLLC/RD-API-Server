@@ -106,7 +106,9 @@ This folder ships ready-to-import artifacts covering both the admin API and the 
   are managed in the console under **Address Books → Share**.
 - **Webhooks / notifications** — outbound, not part of this inbound API. Configure Slack /
   Telegram / generic JSON targets in the console under **Webhooks**; generic deliveries carry an
-  `X-RustDesk-Signature: sha256=…` HMAC when a secret is set.
+  `X-RD-Signature: sha256=…` HMAC over `"<X-RD-Timestamp>.<body>"` when a secret is set (the
+  body-only `X-RustDesk-Signature` is still sent but deprecated). Receiver check with replay
+  window: [../webhooks.md](../webhooks.md).
   Destinations are restricted to HTTP(S) on configured public ports, resolved and validated on
   every attempt, pinned to a public address, and never followed across redirects. The default
   allowed ports are `80,443`; set `RUSTDESK_WEBHOOK_ALLOWED_PORTS` only for intentional public

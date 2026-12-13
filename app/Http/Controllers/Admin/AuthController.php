@@ -192,7 +192,7 @@ class AuthController extends Controller
                 ->withInput($request->only('username'))
                 ->withErrors(['username' => "Too many login attempts. Try again in {$seconds} seconds."]);
         }
-        if (LoginThrottle::accountLocked($credentials['username'])) {
+        if (LoginThrottle::accountLocked($credentials['username'], $request->ip())) {
             $seconds = LoginThrottle::accountAvailableIn($credentials['username']);
             $this->attempts->failureOnce(Str::lower($credentials['username']).'|'.LoginThrottle::ipBucket($request->ip()), $seconds, $request, LoginLog::METHOD_PASSWORD, 'account_locked', null, $credentials['username']);
 
@@ -314,6 +314,7 @@ class AuthController extends Controller
         }
 
         $request->session()->regenerate();
+        LoginThrottle::rememberSuccessfulSignIn($user, $request->ip(), $credentials['username']);
 
         $user->forceFill([
             'last_login_at' => now(),

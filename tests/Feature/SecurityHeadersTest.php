@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -20,8 +21,37 @@ class SecurityHeadersTest extends TestCase
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
         $response->assertHeader('X-Frame-Options', 'SAMEORIGIN');
         $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+        $response->assertHeader('Cross-Origin-Opener-Policy', 'same-origin');
+        $response->assertHeader('Permissions-Policy', SecurityHeaders::PERMISSIONS_POLICY);
         $this->assertStringContainsString("frame-ancestors 'self'", (string) $response->headers->get('Content-Security-Policy'));
         $response->assertHeaderMissing('Strict-Transport-Security');
+    }
+
+    public function test_permissions_policy_denies_the_features_the_console_never_uses(): void
+    {
+        $policy = (string) $this->get('/admin/login')->assertOk()->headers->get('Permissions-Policy');
+
+        foreach (['camera', 'microphone', 'geolocation', 'usb', 'serial', 'hid', 'payment', 'display-capture'] as $feature) {
+            $this->assertStringContainsString($feature.'=()', $policy, "Permissions-Policy must deny {$feature}.");
+        }
+    }
+
+    /**
+     * The browser viewer runs in a same-origin frame and asks for fullscreen, audio playback and
+     * clipboard writes. Denying any of those in the document policy would break features the
+     * console ships, so they must stay unlisted (default allowlist: this origin) while the frame's
+     * own `allow` attribute keeps granting them.
+     */
+    public function test_permissions_policy_keeps_what_the_browser_viewer_needs(): void
+    {
+        $policy = (string) $this->get('/admin/login')->assertOk()->headers->get('Permissions-Policy');
+
+        foreach (['fullscreen', 'autoplay', 'clipboard-write', 'clipboard-read'] as $feature) {
+            $this->assertStringNotContainsString($feature, $policy, "The viewer needs {$feature}; do not deny it.");
+        }
+
+        $frame = (string) file_get_contents(base_path('resources/views/admin/web_client/remote.blade.php'));
+        $this->assertStringContainsString('allow="fullscreen; autoplay; clipboard-write"', $frame);
     }
 
     public function test_hsts_is_only_sent_over_https(): void

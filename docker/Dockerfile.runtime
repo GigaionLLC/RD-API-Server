@@ -83,6 +83,7 @@ RUN chown -R www-data:www-data storage bootstrap/cache
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY docker/render-runtime-config.sh /usr/local/bin/render-runtime-config.sh
 COPY docker/runtime-supervisor.sh /usr/local/bin/runtime-supervisor.sh
+COPY docker/healthcheck.php /usr/local/bin/healthcheck.php
 COPY docker/nginx.conf.template /usr/local/etc/runtime-templates/nginx.conf.template
 COPY docker/php-fpm-runtime.conf.template /usr/local/etc/runtime-templates/php-fpm-runtime.conf.template
 
@@ -92,6 +93,7 @@ RUN sed -i 's/\r$//' \
         /usr/local/bin/entrypoint.sh \
         /usr/local/bin/render-runtime-config.sh \
         /usr/local/bin/runtime-supervisor.sh \
+        /usr/local/bin/healthcheck.php \
         /usr/local/etc/runtime-templates/nginx.conf.template \
         /usr/local/etc/runtime-templates/php-fpm-runtime.conf.template \
     && chmod +x \
@@ -100,6 +102,15 @@ RUN sed -i 's/\r$//' \
         /usr/local/bin/runtime-supervisor.sh \
     && rm -f /etc/nginx/sites-enabled/default /etc/nginx/conf.d/default.conf \
     && /usr/local/bin/render-runtime-config.sh
+
+# Container health: `GET /healthz` from inside the container, which pings the database and
+# answers 200 or 503. Docker and anything reading `docker inspect` then distinguishes "the
+# process is up" from "the application can actually serve a request". The start period covers
+# the entrypoint's first-boot migrations; after that a database the application cannot reach is
+# reported unhealthy rather than silently serving errors. See the "Container health" section of
+# docker/README.md.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
+    CMD ["php", "/usr/local/bin/healthcheck.php"]
 
 EXPOSE 80
 STOPSIGNAL SIGQUIT

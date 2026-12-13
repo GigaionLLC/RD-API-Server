@@ -30,9 +30,12 @@ Route::get('/', [IndexController::class, 'index']);
 Route::get('/version', [IndexController::class, 'version']);
 
 // Device telemetry + Strategy push + preset auto-registration (the differentiators).
-Route::post('/heartbeat', [SystemController::class, 'heartbeat']);
-Route::post('/sysinfo', [SystemController::class, 'sysinfo']);
-Route::post('/sysinfo_ver', [SystemController::class, 'sysinfoVer']);
+// Unauthenticated: a generous per-source flood ceiling (`device-api`, see AppServiceProvider).
+Route::middleware('throttle:device-api')->group(function (): void {
+    Route::post('/heartbeat', [SystemController::class, 'heartbeat']);
+    Route::post('/sysinfo', [SystemController::class, 'sysinfo']);
+    Route::post('/sysinfo_ver', [SystemController::class, 'sysinfoVer']);
+});
 
 // Account login & 2FA negotiation (contract §3-§4). Unauthenticated except where noted.
 // Login is brute-force throttled (per account+IP and per IP) — see AppServiceProvider.
@@ -51,18 +54,22 @@ Route::get('/oauth/msg', [OauthController::class, 'msg']);
 Route::get('/oidc/msg', [OauthController::class, 'msg']);
 
 // Audit ingestion from hbbs/clients (contract §8). Unauthenticated.
-Route::post('/audit/conn', [AuditController::class, 'conn']);
-Route::post('/audit/file', [AuditController::class, 'file']);
-Route::post('/audit/alarm', [AuditController::class, 'alarm']);
+// AuditIngestionGuard does the fine-grained limiting; `audit-api` is an outer flood ceiling.
+Route::middleware('throttle:audit-api')->group(function (): void {
+    Route::post('/audit/conn', [AuditController::class, 'conn']);
+    Route::post('/audit/file', [AuditController::class, 'file']);
+    Route::post('/audit/alarm', [AuditController::class, 'alarm']);
+});
 
 // Session recording chunked upload (contract §5).
 Route::post('/record', [RecordController::class, 'store'])
     ->middleware([ThrottleRecordingUploads::class, AuthorizeRecordingUpload::class]);
 
 // Device deployment / CLI enrollment (contract §7). Deploy-token authenticated internally.
-Route::post('/devices/deploy', [DevicesController::class, 'deploy']);
+// Unauthenticated at the HTTP layer, so they share the `device-api` per-source ceiling.
+Route::post('/devices/deploy', [DevicesController::class, 'deploy'])->middleware('throttle:device-api');
 // `rustdesk --assign --token …`: register + apply strategy/address-book/group/owner presets.
-Route::post('/devices/cli', [DevicesController::class, 'cli']);
+Route::post('/devices/cli', [DevicesController::class, 'cli'])->middleware('throttle:device-api');
 
 /*
  * Admin REST API (v1) — programmatic access authenticated by a scoped API key

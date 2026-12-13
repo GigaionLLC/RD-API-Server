@@ -102,10 +102,29 @@ return [
     // login and the admin console login (App\Support\LoginThrottle). Failed first-factor attempts
     // beyond the limit within the window are refused before any password or LDAP check.
     // 0 disables the per-account ceiling (the per-address limits still apply).
+    // trusted_network_days: a network (IPv4 /24, IPv6 /64) the account fully signed in from within
+    // this many days is exempt from the per-account ceiling, so a stranger cannot lock the real
+    // user out; per-address limits still apply there. 0 = no exemption.
+    // second_factor_*: one per-user budget for 2FA codes (TOTP, recovery, emailed login code),
+    // shared by the console challenge and the client API; counted before the code is checked.
+    // 0 disables the budget (per-challenge and per-address limits still apply).
     'login' => [
         'account_max_failures' => (int) env('RUSTDESK_LOGIN_ACCOUNT_MAX_FAILURES', 20),
         'account_decay_minutes' => (int) env('RUSTDESK_LOGIN_ACCOUNT_DECAY_MINUTES', 15),
+        'trusted_network_days' => (int) env('RUSTDESK_LOGIN_TRUSTED_NETWORK_DAYS', 30),
+        'second_factor_max_attempts' => (int) env('RUSTDESK_LOGIN_2FA_MAX_ATTEMPTS', 10),
+        'second_factor_decay_minutes' => (int) env('RUSTDESK_LOGIN_2FA_DECAY_MINUTES', 15),
     ],
+
+    // Per-address limit for the unauthenticated device endpoints (heartbeat, sysinfo, audit
+    // ingestion, deploy/cli enrolment). Clients heartbeat every few seconds and many can share
+    // one NAT address, so the default is generous. Requests per minute per IPv4 address / IPv6
+    // /64; 0 disables the limiter.
+    'device_api_per_minute' => (int) env('RUSTDESK_DEVICE_API_PER_MINUTE', 600),
+
+    // Outer per-address flood ceiling for /api/audit/* (requests per minute). It sits above the
+    // fine-grained audit_ingestion limits below, which stay the normal path; 0 disables.
+    'audit_api_per_minute' => (int) env('RUSTDESK_AUDIT_API_PER_MINUTE', 15000),
 
     // Prometheus /metrics endpoint. Empty = disabled (404). When set, scrapers must send
     // `Authorization: Bearer <token>`.
