@@ -91,6 +91,14 @@ filename**. Two limits of the renamed installer belong to the client, not to thi
   https on port 443, distribute the config string or the `--config` command instead — both carry
   the API server.
 
+**Handing the steps to someone else.** The same content has two ready-made pages: `/me/install` for
+any signed-in account (it detects the visitor's operating system, with tabs to override it), and
+**Install links** (Deploy & configure clients) for people who have no account here. A link carries
+a label, a deadline (1 hour to 30 days, or a date) and an optional view cap; its address is shown
+once and only its SHA-256 digest is stored. Sharing is **off** until you turn it on there, and
+every link responds with the same 404 once it expires, is revoked or runs out of views. See
+[docs/install-links.md](docs/install-links.md).
+
 **Devices do not appear under All devices or Waiting for approval?** That is the default enrollment
 policy (§5): an unknown client is answered with `{}` from heartbeat and `ID_NOT_FOUND` from
 sysinfo and **no row is created**, so it cannot show up in either list. *Waiting for approval* lists

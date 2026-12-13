@@ -3,6 +3,22 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-13 20:47] - Install page (`/me/install`) and public install links (`/s/<token>`)
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `app/Services/InstallGuideService.php` (new: one guide for both surfaces — OS detection from the user agent with a `?os=` override, the config string and QR from `ClientConfigService`, per-OS `--config` commands from its own `CLI_INVOCATIONS` + quoting helpers, the download link from `ClientCompatibility`, and one plain sentence per connection value)
+- `app/Support/ServerConnectionDefaults.php` (new: the four connection values, derived once — standard ports stripped, loopback placeholders dropped, API falling back to the browsed host), `app/Http/Controllers/Admin/ClientConfigController.php` (its private `serverDefaults()` now delegates there, so the console and both install pages cannot disagree)
+- `app/Support/ClientCompatibility.php` (new: recommended client version + the two official release links; binaries are never mirrored)
+- `app/Http/Controllers/InstallPageController.php` (new: `/me/install`, `auth` only, `no-store`), `app/Http/Controllers/PublicInstallShareController.php` (new: `/s/<token>`, claims a view then renders, one generic 404, `no-store`/`noindex`/`no-referrer`)
+- `app/Models/InstallShareLink.php`, `app/Models/InstallShareEvent.php`, `app/Services/InstallShareService.php` (new: SHA-256 token storage with the plaintext on the issuing instance only, presets 1h–30d or a date, an atomic conditional `UPDATE` that is the view gate, and the create/revoke/view audit writes)
+- `database/migrations/2026_12_13_100001_create_install_share_links_table.php`, `database/migrations/2026_12_13_100002_create_install_share_events_table.php` (new, reversible; `token_hash` unique, `expires_at` not nullable), `app/Console/Commands/PruneAudit.php` (`install_share_events` prunes on the same window)
+- `app/Http/Controllers/Admin/InstallShareController.php` (new: list, create, revoke, server-wide switch), `routes/web.php` (public `GET /s/{token}` behind `throttle:install-share`; `GET /me/install` behind `auth`; `admin.install-shares.*` behind `deploy.view` for reading and `deploy.share` for every mutation), `app/Providers/AppServiceProvider.php` (`install-share` limiter, 30/min per IP bucket), `app/Http/Middleware/CheckPermission.php` (`deploy.share` is an unrestricted mutation), `app/Models/AdminRole.php` (`deploy.share` in the Deploy group), `app/Support/AdminMenu.php` (Install links under Deploy & configure clients)
+- `resources/views/layouts/plain.blade.php`, `resources/views/install/{show,public,unavailable}.blade.php`, `resources/views/install/partials/guide.blade.php`, `resources/views/admin/install_shares/index.blade.php` (new), `resources/views/admin/client_config/index.blade.php` (link to the installer page)
+- `tests/Feature/InstallGuidePageTest.php`, `tests/Feature/InstallShareLinkTest.php`, `tests/Feature/InstallSharePermissionTest.php` (new)
+- `docs/install-links.md` (new), `docs/admin-navigation.md`, `README.md`, `QUICKSTART.md`
+**Database/API Changes:** Two new tables (`install_share_links`, `install_share_events`) and one `system_settings` key (`install_share.enabled`, default off). New web routes only — no client-API (`/api/*`) change, no wire change.
+**Summary:** Any signed-in account can now open `/me/install` for this server's download link, config string, QR and per-OS command, and an administrator can publish the same content as an expiring, view-capped, revocable `/s/<token>` link (off by default) that never carries console data.
+
 ## [2026-12-13 11:46] - Setup guide: a guided order for configuring a new server
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**

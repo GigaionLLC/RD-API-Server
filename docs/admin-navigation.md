@@ -25,6 +25,7 @@ not reachable from the menu, and an item whose permission differs from its route
 | **Deploy & configure clients → Client settings builder** | Available options | Client settings the server cannot push, turned into commands and file edits. |
 | **Deploy & configure clients → Device policies** | Strategies | Client options pushed over heartbeat (General / Security / Network), with device/user/group assignment. |
 | **Deploy & configure clients → Install tokens** | Deploy tokens | Enrollment credentials a client presents to register. |
+| **Deploy & configure clients → Install links** | — | Public `/s/<token>` install links for people without an account: label, expiry, view cap, revoke, and the server-wide on/off switch. |
 | **People → Users** | — | User identities, account state, admin access, group membership. |
 | **People → User groups** | — | Groups used for shared access, policy assignment and delegated administration. |
 | **People → Shared address books** | Address books | Personal and shared peer lists with tags and collaborators. |
@@ -47,6 +48,10 @@ not reachable from the menu, and an item whose permission differs from its route
 Two things are intentionally *not* on the menu: two-factor sign-in (it belongs to the account, in
 the user menu) and the create/edit screens for a record (they are reached from the row they
 belong to — the list item stays highlighted while you are on them).
+
+The per-device install page (`/me/install`) is not a console page at all: any signed-in account can
+open it, and it shows exactly what a public install link shows. Both are reached from
+**Install & connect** and **Install links** — see [Install page and public install links](install-links.md).
 
 Routes, URLs, permission strings and database values did not change in this rename. Only what the
 console *calls* a page did.
