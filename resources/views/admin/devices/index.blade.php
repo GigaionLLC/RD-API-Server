@@ -2,10 +2,11 @@
 @section('title', 'All devices')
 
 @php
-    $statusFilter = in_array($status, ['online', 'offline'], true) ? $status : '';
+    $statusFilter = in_array($status, ['online', 'offline', 'client_old'], true) ? $status : '';
     $filtersActive = $q !== '' || $statusFilter !== '';
     $pageOnline = $devices->getCollection()->where('is_online', true)->count();
     $canEdit = auth()->user()->hasPermission('devices.edit');
+    $floor = $minClientVersion ?? \App\Support\ClientVersion::floor();
 @endphp
 
 @section('content')
@@ -38,9 +39,14 @@
                 <span class="rd-summary__icon" aria-hidden="true"><i class="ri-base-station-line"></i></span>
                 <div><p class="rd-summary__value">{{ number_format($pageOnline) }}</p><p class="rd-summary__label">Online on this page</p></div>
             </div>
-            <div class="rd-summary__item rd-summary__item--warning">
-                <span class="rd-summary__icon" aria-hidden="true"><i class="ri-filter-3-line"></i></span>
-                <div><p class="rd-summary__value">{{ $statusFilter ? ucfirst($statusFilter) : 'All' }}</p><p class="rd-summary__label">Status filter</p></div>
+            <div class="rd-summary__item rd-summary__item--{{ ($outdatedCount ?? 0) > 0 ? 'danger' : 'success' }}">
+                <span class="rd-summary__icon" aria-hidden="true"><i class="ri-{{ ($outdatedCount ?? 0) > 0 ? 'error-warning' : 'shield-check' }}-line"></i></span>
+                <div>
+                    <p class="rd-summary__value">
+                        <a href="{{ route('admin.devices.index', array_merge(request()->except('page'), ['status' => 'client_old'])) }}">{{ number_format($outdatedCount ?? 0) }}</a>
+                    </p>
+                    <p class="rd-summary__label">Client older than {{ e($floor) }}</p>
+                </div>
             </div>
         </section>
 
@@ -55,6 +61,7 @@
                         <option value="">All statuses</option>
                         <option value="online" @selected($statusFilter === 'online')>Online</option>
                         <option value="offline" @selected($statusFilter === 'offline')>Offline</option>
+                        <option value="client_old" @selected($statusFilter === 'client_old')>Client older than {{ e($floor) }}</option>
                     </select>
                     <button class="rd-btn rd-btn--primary" type="submit"><i class="ri-search-line" aria-hidden="true"></i> Search</button>
                     @if ($filtersActive)
@@ -128,6 +135,12 @@
                             <td>
                                 <span class="rd-table__primary">{{ $device->hostname ?: $device->alias ?: $device->rustdesk_id }}</span>
                                 <span class="rd-table__meta rd-mono">{{ $device->rustdesk_id }}</span>
+                                @if ($device->clientVersionBelowFloor())
+                                    {{-- Advisory only: the device keeps working. See ClientVersion. --}}
+                                    <span class="rd-badge rd-badge--warning" title="This device reports RustDesk {{ $device->version }}. Version {{ $floor }} or newer is supported; upgrade it when convenient.">
+                                        <i class="ri-error-warning-line" aria-hidden="true"></i> Client too old · {{ $device->version }}
+                                    </span>
+                                @endif
                             </td>
                             <td class="rd-muted">{{ $device->os ?: '—' }}</td>
                             <td class="rd-muted">{{ $device->user->username ?? '—' }}</td>

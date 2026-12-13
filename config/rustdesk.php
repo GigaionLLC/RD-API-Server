@@ -1,5 +1,7 @@
 <?php
 
+use App\Support\ClientOptionCatalog;
+
 /*
  * RustDesk server settings consumed by the client API layer.
  * All values are overridable via environment variables so deployments need no code change.
@@ -68,6 +70,17 @@ return [
         // this per device to two intervals plus 30 s (App\Services\DeviceOnlineStatus).
         'offline_after' => (int) env('RUSTDESK_OFFLINE_AFTER', 120),
     ],
+
+    // The oldest RustDesk client this deployment supports. Advisory only: a device below it still
+    // heartbeats, signs in and receives its strategy (blocking them would lock out a fleet
+    // mid-upgrade), but the console badges it, filters it, and the Setup guide step completes only
+    // when no device reports an older version.
+    //
+    // The default is ClientOptionCatalog::SUPPORTED_FLOOR, the single source of truth shared with
+    // the "needs a newer client" badges on the Strategy editor, so the floor cannot drift from
+    // docs/compatibility.md. There are no legacy endpoints for pre-floor clients (for example
+    // `GET /api/ab`); see docs/compatibility.md, "Minimum supported client".
+    'min_client_version' => env('RUSTDESK_MIN_CLIENT_VERSION', ClientOptionCatalog::SUPPORTED_FLOOR),
 
     // Device onboarding.
     'devices' => [

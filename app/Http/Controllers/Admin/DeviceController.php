@@ -10,6 +10,7 @@ use App\Models\Strategy;
 use App\Models\User;
 use App\Services\AdminScopeService;
 use App\Services\DeviceOnlineStatus;
+use App\Support\ClientVersion;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -31,9 +32,10 @@ class DeviceController extends Controller
     {
         $q = trim((string) $request->query('q', ''));
         $status = $request->query('status');
+        $status = is_string($status) ? $status : null;
         $actor = $request->user();
 
-        $devices = $this->devicesQuery($actor, 'devices.view', $q, is_string($status) ? $status : null)
+        $devices = $this->devicesQuery($actor, 'devices.view', $q, $status)
             ->with('user:id,username')
             ->paginate(20)
             ->appends($request->query());
@@ -46,7 +48,22 @@ class DeviceController extends Controller
         $strategies = $this->scope->scopeStrategies(Strategy::query(), $actor, 'devices.edit')
             ->orderBy('name')->get(['id', 'name']);
 
-        return view('admin.devices.index', compact('devices', 'q', 'status', 'deviceGroups', 'strategies'));
+        // Devices whose reported client is below the supported floor, so the toolbar can say how
+        // many there are without the administrator switching the filter on to find out.
+        $outdatedCount = $this->scope->scopeDevices(Device::query(), $actor, 'devices.view')
+            ->whereNotNull('version_sort')
+            ->where('version_sort', '<', ClientVersion::floorKey())
+            ->count();
+
+        return view('admin.devices.index', [
+            'devices' => $devices,
+            'q' => $q,
+            'status' => $status,
+            'deviceGroups' => $deviceGroups,
+            'strategies' => $strategies,
+            'minClientVersion' => ClientVersion::floor(),
+            'outdatedCount' => $outdatedCount,
+        ]);
     }
 
     /**
@@ -65,10 +82,16 @@ class DeviceController extends Controller
 
         return $this->streamCsv('devices', [
             'id', 'alias', 'hostname', 'os', 'version', 'owner', 'online', 'last_online_at', 'last_online_ip',
+            'client_version_state',
         ], $query, fn (Device $d): array => [
             $d->rustdesk_id, $d->alias, $d->hostname, $d->os, $d->version,
             $d->user->username ?? '', $d->is_online ? 'yes' : 'no',
             (string) $d->last_online_at, $d->last_online_ip,
+            // A spreadsheet is where an upgrade plan gets sorted, so the advisory state travels
+            // with the row instead of only living in the console badge.
+            $d->version === null || $d->version === ''
+                ? 'unknown'
+                : ($d->clientVersionBelowFloor() ? 'below '.ClientVersion::floor() : 'supported'),
         ]);
     }
 
@@ -86,6 +109,11 @@ class DeviceController extends Controller
                 ->orWhere('alias', 'like', "%{$q}%")))
             ->when($status === 'online', fn (Builder $query) => $query->where('is_online', true))
             ->when($status === 'offline', fn (Builder $query) => $query->where('is_online', false))
+            // Advisory only: "reported a client older than the supported floor". A device that has
+            // never uploaded its sysinfo has no version and is not counted as outdated.
+            ->when($status === 'client_old', fn (Builder $query) => $query
+                ->whereNotNull('version_sort')
+                ->where('version_sort', '<', ClientVersion::floorKey()))
             ->orderByDesc('last_online_at');
     }
 

@@ -2,6 +2,17 @@
 
 Self-host RD‑API‑Server (admin console + client API for the RustDesk client) in one command.
 
+## Requirements
+
+- **RustDesk client 1.4.9 or newer.** Older clients still connect and check in, but they are not
+  supported: this server has no legacy endpoints for them (for example `GET /api/ab`). The device
+  list badges and filters them, and the Setup guide step "Clients are 1.4.9 or newer" completes
+  only when no device reports an older version. Set `RUSTDESK_MIN_CLIENT_VERSION` to raise the
+  floor; leave it unset to follow the catalog default. Details: [docs/compatibility.md](docs/compatibility.md).
+- **rustdesk-server 1.1.16** for `hbbs`/`hbbr` (1.1.15 or newer if you use the browser viewer).
+- **MariaDB 11.8 / InnoDB** — the only supported database.
+- Docker, or PHP 8.5 + Composer for a source install.
+
 ## 1. Set first-run secrets and run it
 
 Create a `.env` file next to `docker-compose.yml`. Generate unique values with a password
@@ -65,8 +76,11 @@ the database and the environment, never from a tick box, so it cannot drift from
 1. **Server connection details** — the ID server, public key and API address clients are given.
 2. **Secure your admin account** — two-factor sign-in for the account that manages everything.
 3. **Get clients onto this server** — at least one device has reported in.
-4. **Default device group** — where a new device lands, and what a strategy can target.
-5. **Default strategy** — the settings every device without a more specific assignment receives.
+4. **Clients are 1.4.9 or newer** — no device reports a client below the supported floor
+   (set by `RUSTDESK_MIN_CLIENT_VERSION`). Done when no device reports an older version; a
+   device on an older client keeps working, it is only flagged.
+5. **Default device group** — where a new device lands, and what a strategy can target.
+6. **Default strategy** — the settings every device without a more specific assignment receives.
 
 Below those, the optional steps cover strategy assignments, users and groups, single sign-on,
 shared address books, and the settings that only the device itself can apply. Every step links

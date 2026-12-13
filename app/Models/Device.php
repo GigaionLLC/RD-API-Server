@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ClientVersion;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,7 +15,16 @@ use Illuminate\Support\Carbon;
  * `presets_applied_at` is set on the first accepted `/api/sysinfo` upload; device-supplied
  * OPTION_PRESET_* values are honoured only before then (see SystemController::sysinfo).
  *
+ * `version_sort` is the reported client version in a comparable form, maintained on every save
+ * so the device list can filter an outdated client in SQL (App\Support\ClientVersion).
+ *
+ * `identity_reset_at` marks an administrator's "Reset device identity": the next heartbeat or
+ * sysinfo that arrives with a different uuid may rebind the device (App\Services\DeviceIdentity).
+ *
  * @property Carbon|null $presets_applied_at
+ * @property Carbon|null $identity_reset_at
+ * @property int|null $version_sort
+ * @property string|null $device_pk
  */
 #[Fillable([
     'rustdesk_id', 'uuid', 'cpu', 'hostname', 'memory', 'os', 'username', 'version',
@@ -25,6 +35,19 @@ use Illuminate\Support\Carbon;
 class Device extends Model
 {
     use HasFactory;
+
+    /**
+     * Keep the sortable version in step with whatever code last wrote `version` — the sysinfo
+     * endpoint, a CLI assignment, a seeder or a test — so the two can never disagree.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Device $device): void {
+            $device->version_sort = ClientVersion::sortKey(
+                is_string($device->version) ? $device->version : null
+            );
+        });
+    }
 
     /**
      * @return array<string, string>
@@ -38,7 +61,22 @@ class Device extends Model
             'online_until' => 'datetime',
             'approved' => 'boolean',
             'presets_applied_at' => 'datetime',
+            'identity_reset_at' => 'datetime',
+            'version_sort' => 'integer',
         ];
+    }
+
+    /**
+     * Whether the version this device reported is older than the supported floor.
+     *
+     * Advisory only: an outdated client still heartbeats, logs in and receives its strategy. The
+     * console badges it so an administrator can finish an upgrade rather than discover a missing
+     * feature on the device.
+     */
+    public function clientVersionBelowFloor(): bool
+    {
+        return $this->version_sort !== null
+            && $this->version_sort < ClientVersion::floorKey();
     }
 
     /**

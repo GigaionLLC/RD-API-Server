@@ -9,6 +9,7 @@ use App\Services\ClientConfigBuilder;
 use App\Services\ClientConfigService;
 use App\Services\ServerKeyService;
 use App\Support\ClientOptionCatalog;
+use App\Support\ClientVersion;
 use App\Support\RustDeskTomlOptions;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -320,11 +321,26 @@ class ClientConfigController extends Controller
             $scriptWarning = 'The selected strategy contains an option that cannot be rendered safely. Edit the strategy and remove unsupported keys or control characters.';
         }
 
-        $response = response()->view('admin.client_config.index', compact(
-            'host', 'relay', 'api', 'key', 'configString', 'installer', 'installerProblems', 'qrSvg',
-            'unlockPin', 'strategies', 'strategyId', 'selectedStrategy', 'installScript',
-            'pinCommands', 'scriptWarning'
-        ));
+        $response = response()->view('admin.client_config.index', [
+            'host' => $host,
+            'relay' => $relay,
+            'api' => $api,
+            'key' => $key,
+            'configString' => $configString,
+            'installer' => $installer,
+            'installerProblems' => $installerProblems,
+            'qrSvg' => $qrSvg,
+            'unlockPin' => $unlockPin,
+            'strategies' => $strategies,
+            'strategyId' => $strategyId,
+            'selectedStrategy' => $selectedStrategy,
+            'installScript' => $installScript,
+            'pinCommands' => $pinCommands,
+            'scriptWarning' => $scriptWarning,
+            // The supported client floor belongs on the page that hands out installers: an
+            // operator packaging an old client is how a fleet ends up below it.
+            'minClientVersion' => ClientVersion::floor(),
+        ]);
         $this->applyNoStoreHeaders($response);
 
         return $response;

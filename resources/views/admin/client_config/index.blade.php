@@ -14,6 +14,15 @@
 
         @include('admin.client_config.subnav', ['clientConfigPage' => 'generate'])
 
+        <div class="rd-callout rd-callout--warning" role="status">
+            <i class="ri-smartphone-line" aria-hidden="true"></i>
+            <p>
+                <strong>Clients must be RustDesk {{ e($minClientVersion ?? \App\Support\ClientVersion::floor()) }} or newer.</strong>
+                Older clients still connect, but they are not supported and the device list badges them,
+                so install a current client. The floor is set by <code>RUSTDESK_MIN_CLIENT_VERSION</code>.
+            </p>
+        </div>
+
         <ol class="rd-config-steps" aria-label="Client configuration workflow">
             <li class="rd-config-steps__item {{ $configString ? 'is-complete' : 'is-current' }}"><div><strong>Configure</strong><small>Server endpoints and key</small></div></li>
             <li class="rd-config-steps__item {{ $configString ? 'is-complete' : '' }}"><div><strong>Generate</strong><small>Build client-ready outputs</small></div></li>
