@@ -10,6 +10,15 @@
     </div>
 
     <div class="rd-navbar__spacer"></div>
+
+    {{-- Reached from the setup guide: one fixed way back. The query value is only ever
+         compared, never echoed. --}}
+    @if (request()->query('from') === 'setup' && ! request()->routeIs('admin.setup'))
+        <a href="{{ route('admin.setup') }}" class="rd-btn rd-btn--ghost">
+            <i class="ri-arrow-left-line" aria-hidden="true"></i> Back to setup guide
+        </a>
+    @endif
+
     <span class="rd-status-chip">Console ready</span>
 
     <button class="rd-icon-btn" type="button" data-theme-toggle

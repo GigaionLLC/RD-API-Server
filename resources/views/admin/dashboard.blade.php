@@ -14,6 +14,8 @@
     $chartSeries = $chartSeries ?? [3, 5, 4, 7, 6, 9, 8, 11, 7, 10, 12, 9, 13, 11];
     $deviceSeries = $deviceSeries ?? [];
     $chartCategories = $chartCategories ?? [];
+    // Required setup steps still to do; the card disappears once none are left.
+    $setup = $setup ?? ['done' => 0, 'total' => 0, 'remaining' => 0];
 @endphp
 
 @section('content')
@@ -35,6 +37,28 @@
                 </div>
             @endif
         </header>
+
+        @if ($setup['remaining'] > 0)
+            <section class="rd-card rd-card--quiet" aria-labelledby="setup-progress-title">
+                <div class="rd-card__body">
+                    <div class="rd-row rd-justify-between rd-actions--wrap">
+                        <div class="rd-stack rd-stack--sm">
+                            <p class="rd-card__eyebrow">Guided setup</p>
+                            <h2 class="rd-card__title" id="setup-progress-title">
+                                Finish setting up: {{ $setup['done'] }} of {{ $setup['total'] }} required steps done
+                            </h2>
+                            <p class="rd-help">
+                                The setup guide walks through the connection details, device groups
+                                and strategies in the order a new server needs them.
+                            </p>
+                        </div>
+                        <a href="{{ route('admin.setup') }}" class="rd-btn rd-btn--primary">
+                            <i class="ri-route-line" aria-hidden="true"></i> Open setup guide
+                        </a>
+                    </div>
+                </div>
+            </section>
+        @endif
 
         <section aria-labelledby="fleet-summary-title">
             <h2 class="visually-hidden" id="fleet-summary-title">Fleet summary</h2>
