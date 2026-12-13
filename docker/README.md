@@ -10,7 +10,7 @@ digest prevents a registry tag from silently resolving to different bytes later.
 |---|---:|---|---|
 | PHP CLI | 8.5.13 Bookworm | `sha256:7594f2ba7a3bfef73dbf26d92b26d7247165a46040dc1950f015a9beb1242ccf` | `docker/Dockerfile.toolchain` |
 | PHP FPM | 8.5.13 Bookworm | `sha256:b339335d5afbf13a15433bfb93fc3030942c7f922b512fe4dd2341854c825daa` | `docker/Dockerfile.runtime` |
-| Node.js | 24.22.3 Bookworm slim | `sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54` | `docker/Dockerfile.toolchain`, `ci.yml` (`node-version`) |
+| Node.js | 24.23.0 Bookworm slim | `sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f` | `docker/Dockerfile.toolchain`, `ci.yml` (`node-version`) |
 | Composer | 2.11.3 | `sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365` | both Dockerfiles |
 | PHP extension installer | 2.13.4 | `sha256:584fcc217b94a10187367552f6571cd8680ee4bf22bd752f1087a7d55e35e7de` | both Dockerfiles |
 | MariaDB | 11.8.10 | `sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088` | both Compose files, toolchain (`app`/`test`/`e2e`/`screenshots`), performance harness, `examples/full-stack`, `ci.yml`, `scripts/ci-runtime-smoke.sh` |
