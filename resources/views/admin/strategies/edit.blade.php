@@ -8,6 +8,8 @@
     $current = $strategy->options ?? [];
     $customOptions = $customOptions ?? [];
     $optionStates = $optionStates ?? [];
+    // Devices per ignored-key impact (App\Services\DenyListedKeyImpact): one grouped query.
+    $denyListImpact = $denyListImpact ?? ['total' => 0, 'unknown' => 0, 'affected' => []];
     $canEdit = auth()->user()->hasPermission('strategies.edit');
     $targetLabels = [
         StrategyAssignment::TARGET_DEVICE => 'Device',
@@ -182,6 +184,20 @@
                                                                         @endif
                                                                     </div>
                                                                 @endif
+                                                                @if ($ignoredSince !== null && $denyListImpact['total'] > 0)
+                                                                    @php
+                                                                        $impact = $denyListImpact['affected'][$opt['key']] ?? null;
+                                                                        $impactDevices = (int) ($impact['devices'] ?? 0);
+                                                                    @endphp
+                                                                    <p class="rd-strategy-section__help">
+                                                                        @if ($impactDevices > 0)
+                                                                            {{ number_format($impactDevices) }} of {{ number_format($denyListImpact['total']) }}
+                                                                            devices report RustDesk {{ $ignoredSince }} or newer and ignore this key in a push.
+                                                                        @else
+                                                                            No device reports RustDesk {{ $ignoredSince }} or newer, so pushing it still reaches the whole fleet.
+                                                                        @endif
+                                                                    </p>
+                                                                @endif
                                                                 @if ($ignoredSince === null && ! empty($strategyInertNotes[$opt['key'] ?? '']))
                                                                     <p class="rd-strategy-section__help">{{ $strategyInertNotes[$opt['key']] }}</p>
                                                                 @endif
@@ -220,6 +236,34 @@
                                                                             <option value="{{ $val }}" selected>Custom: {{ $val }}</option>
                                                                         @endif
                                                                     </select>
+                                                                @elseif ($opt['type'] === 'ice')
+                                                                    {{-- Presets write into the text field; the field itself is what is saved,
+                                                                         so a value the presets cannot express still round-trips. --}}
+                                                                    <div class="rd-ice" data-ice data-probe-url="{{ route('admin.strategies.ice-probe', $strategy) }}">
+                                                                        <label class="visually-hidden" for="{{ $inputId }}-preset">ICE server preset</label>
+                                                                        <select class="rd-select rd-toolbar__control" id="{{ $inputId }}-preset" data-ice-preset @disabled(! $canEdit || $locked)>
+                                                                            <option value="default" selected>Client default (built-in public STUN)</option>
+                                                                            <option value="public-stun">Public STUN (Cloudflare + Google)</option>
+                                                                            <option value="custom-turn">Custom TURN server…</option>
+                                                                        </select>
+                                                                        <input class="rd-input rd-mono @if($val !== '') rd-opt-set @endif"
+                                                                               id="{{ $inputId }}"
+                                                                               type="text"
+                                                                               name="opt[{{ $opt['key'] }}]"
+                                                                               value="{{ $val }}"
+                                                                               placeholder="stun:stun.example.com:3478"
+                                                                               maxlength="{{ \App\Support\IceServers::MAX_LENGTH }}"
+                                                                               autocomplete="off"
+                                                                               spellcheck="false"
+                                                                               data-ice-input
+                                                                               @disabled(! $canEdit || $locked)>
+                                                                        @if ($canEdit && $val !== '')
+                                                                            <button type="button" class="rd-btn rd-btn--ghost" data-ice-probe>
+                                                                                <i class="ri-radar-line" aria-hidden="true"></i> Test STUN
+                                                                            </button>
+                                                                        @endif
+                                                                        <p class="rd-help" data-ice-result role="status" aria-live="polite"></p>
+                                                                    </div>
                                                                 @elseif ($opt['type'] === 'number')
                                                                     @if ($state['custom'])
                                                                         {{-- Not a number the browser would keep: a numeric input would blank it and lose it on save. --}}
@@ -387,6 +431,58 @@
     $(function () {
         var customOptions = {{ \Illuminate\Support\Js::from((object) $customOptions) }};
         var canEdit = @json($canEdit);
+        var publicStun = {{ \Illuminate\Support\Js::from(\App\Support\IceServers::PUBLIC_STUN) }};
+
+        // ICE presets fill the text field rather than replacing it with a hidden value: what is
+        // saved is what the administrator can read and edit, including a value no preset writes.
+        $('[data-ice]').each(function () {
+            var $wrap = $(this);
+            var $input = $wrap.find('[data-ice-input]');
+            var $preset = $wrap.find('[data-ice-preset]');
+            var $result = $wrap.find('[data-ice-result]');
+
+            $preset.on('change', function () {
+                var preset = String($preset.val());
+
+                if (preset === 'default') {
+                    $input.val('').attr('placeholder', 'stun:stun.example.com:3478');
+                } else if (preset === 'public-stun') {
+                    $input.val(publicStun);
+                } else {
+                    $input.attr('placeholder', 'turn://user:pass@turn.example.com:3478').trigger('focus');
+                }
+                $input.trigger('change');
+            });
+
+            $wrap.on('click', '[data-ice-probe]', function () {
+                var $button = $(this);
+                $button.prop('disabled', true);
+                $result.text('Asking the configured STUN servers…');
+
+                RD.api({ url: $wrap.data('probe-url'), method: 'POST', json: true, data: {} })
+                    .done(function (response) {
+                        var lines = [];
+                        $.each((response && response.results) || [], function (_, row) {
+                            lines.push(row.url + ' — ' + row.status + ' (' + (row.latency_ms === null ? 'n/a' : row.latency_ms + ' ms') + '): ' + row.detail);
+                        });
+                        if (!lines.length) {
+                            lines.push((response && response.message) || 'Nothing was probed.');
+                        } else if (response && response.message) {
+                            lines.push(response.message);
+                        }
+                        $result.text(lines.join(' · '));
+                        RD.toast(lines[0], 'info');
+                    })
+                    .fail(function (xhr) {
+                        var response = (xhr && xhr.responseJSON) || {};
+                        $result.text(response.message || 'The probe could not be started.');
+                        RD.toast(response.message || 'The probe could not be started.', 'error');
+                    })
+                    .always(function () {
+                        $button.prop('disabled', false);
+                    });
+            });
+        });
 
         function optionRow(key, value) {
             var $row = $(

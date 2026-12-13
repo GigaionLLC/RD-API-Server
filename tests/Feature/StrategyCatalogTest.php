@@ -86,8 +86,10 @@ class StrategyCatalogTest extends TestCase
         $this->assertStringContainsString('Ignored in pushes since 1.5.3', $block);
         $this->assertStringContainsString('ignores this when pushed by a server; set it at install time with --option or the config string.', $block);
 
-        // Every ignored-since option carries exactly one badge, and no other row does.
-        $this->assertSame(3, substr_count($content, 'Ignored in pushes since 1.5.3'));
+        // Every ignored-since option carries exactly one badge, and no other row does. Four keys
+        // are in the client's 1.5.3 push filter: the two WebSocket ones, trusted devices and
+        // the ICE server list.
+        $this->assertSame(4, substr_count($content, 'Ignored in pushes since 1.5.3'));
 
         // The legend the option area opens with, read from the one floor constant.
         $this->assertStringContainsString(

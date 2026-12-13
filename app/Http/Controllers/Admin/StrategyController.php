@@ -10,6 +10,9 @@ use App\Models\StrategyAssignment;
 use App\Models\User;
 use App\Services\AdminScopeService;
 use App\Services\ClientConfigService;
+use App\Services\DenyListedKeyImpact;
+use App\Services\IceProbe;
+use App\Support\IceServers;
 use App\Support\StrategyOptionCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +27,11 @@ use Illuminate\View\View;
  */
 class StrategyController extends Controller
 {
-    public function __construct(private readonly AdminScopeService $scope) {}
+    public function __construct(
+        private readonly AdminScopeService $scope,
+        private readonly DenyListedKeyImpact $impact,
+        private readonly IceProbe $iceProbe,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -140,6 +147,10 @@ class StrategyController extends Controller
         }
         $customOptions = array_diff_key($customOptions, $retiredDefinitions);
 
+        // How many devices report a client new enough to ignore each deny-listed key. One grouped
+        // query feeds every badge on the page (App\Services\DenyListedKeyImpact).
+        $denyListImpact = $this->impact->for($request->user(), 'strategies.view');
+
         return view('admin.strategies.edit', compact(
             'strategy',
             'deviceGroups',
@@ -150,7 +161,8 @@ class StrategyController extends Controller
             'optionStates',
             'canSetFullAdminOnly',
             'customOptions',
-            'retiredOptions'
+            'retiredOptions',
+            'denyListImpact'
         ));
     }
 
@@ -276,6 +288,13 @@ class StrategyController extends Controller
 
         $this->guardFullAdminOnlyOptions($request, (array) ($strategy->options ?? []), $options);
 
+        // ICE servers are a typed list the client parses strictly: an unknown scheme is dropped
+        // and a TURN entry without credentials fails every peer connection. Refuse a *changed*
+        // value the client could not use, before anything is written. A value that was already
+        // stored and was not edited here stays untouched (the editor shows it verbatim) so an
+        // unrelated save is never blocked by a legacy entry.
+        $iceWarnings = $this->validateIceServers($options, $storedOptions);
+
         $strategy->fill([
             'name' => $request->input('name'),
             'note' => $request->input('note'),
@@ -286,6 +305,10 @@ class StrategyController extends Controller
         ])->save();
 
         $warnings = [];
+
+        if ($iceWarnings !== []) {
+            $warnings[] = implode(' ', $iceWarnings);
+        }
 
         // A custom row that duplicates a built-in control kept its own value; say so, because
         // otherwise the admin sees two places claiming to set the same key.
@@ -304,6 +327,73 @@ class StrategyController extends Controller
         }
 
         return response()->json($warnings === [] ? (object) [] : ['warning' => implode(' ', $warnings)]);
+    }
+
+    /**
+     * Check a *changed* `ice-servers` value and return advisory warnings.
+     *
+     * An invalid list is refused rather than stored: the client drops entries it cannot parse,
+     * and one TURN entry without credentials makes every peer connection fail, which is a
+     * failure mode nothing in the console would explain later. A stored value that was not
+     * edited here is left exactly as it is.
+     *
+     * @param  array<string, string>  $options  The options about to be saved.
+     * @param  array<array-key, mixed>  $storedOptions  What the strategy held before.
+     * @return list<string>
+     */
+    private function validateIceServers(array $options, array $storedOptions): array
+    {
+        if (! array_key_exists('ice-servers', $options)) {
+            return [];
+        }
+
+        $value = (string) $options['ice-servers'];
+        $previous = (string) ($storedOptions['ice-servers'] ?? '');
+
+        if ($value === $previous) {
+            return [];
+        }
+
+        $parsed = IceServers::parse($value);
+
+        if ($parsed['errors'] !== []) {
+            throw ValidationException::withMessages([
+                'opt.ice-servers' => 'ICE servers: '.implode(' ', $parsed['errors']),
+            ]);
+        }
+
+        return $parsed['warnings'];
+    }
+
+    /**
+     * Ask each STUN server in this strategy's stored `ice-servers` value for a binding response.
+     *
+     * The host list comes from the strategy, never from the request: an operator can only probe
+     * a server they already configured, which is what keeps this from becoming an outbound
+     * request forwarder. Rate limiting lives on the route, so a stuck button cannot hammer a
+     * third party.
+     */
+    public function probeIce(Request $request, Strategy $strategy): JsonResponse
+    {
+        $this->scope->authorizeStrategy($request->user(), (int) $strategy->id, 'strategies.edit');
+
+        $value = (string) ($strategy->pushableOptions()['ice-servers'] ?? '');
+        $entries = IceServers::stunEntries($value);
+
+        if ($entries === []) {
+            return response()->json([
+                'results' => [],
+                'message' => 'No STUN server is configured for this policy, so there is nothing to probe. '
+                    .'TURN servers are not probed (an Allocate request needs the credential handshake).',
+            ]);
+        }
+
+        return response()->json([
+            'results' => $this->iceProbe->probeAll($entries),
+            'message' => count($entries) > IceProbe::MAX_ENTRIES
+                ? 'Probed the first '.IceProbe::MAX_ENTRIES.' STUN servers only.'
+                : 'TURN servers are not probed.',
+        ]);
     }
 
     public function storeAssignment(Request $request, Strategy $strategy): RedirectResponse

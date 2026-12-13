@@ -70,6 +70,10 @@ final class StrategyOptionCatalog
             // A leading zero is left out on purpose: a `type="number"` input normalises `007` to
             // `7` and would rewrite the stored value on the next save.
             'number' => preg_match('/\A(0|[1-9][0-9]*)\z/', $value) === 1,
+            // An ICE list the client would reject (an unknown scheme, a TURN server without
+            // credentials) is preserved verbatim and shown as-is rather than offered as a value
+            // the control could have produced.
+            'ice' => IceServers::isValid($value),
             // A text field renders any single-line value unchanged, and the save path already
             // rejects control characters, so it can always express what is stored.
             default => true,

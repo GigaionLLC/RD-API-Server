@@ -147,6 +147,9 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::post('/admin/strategies/{strategy}/default', [StrategyController::class, 'setDefault'])->middleware('permission:strategies.edit')->name('admin.strategies.default');
     Route::get('/admin/strategies/{strategy}/edit', [StrategyController::class, 'edit'])->middleware('permission:strategies.view')->name('admin.strategies.edit');
     Route::put('/admin/strategies/{strategy}', [StrategyController::class, 'update'])->middleware('permission:strategies.edit')->name('admin.strategies.update');
+    // STUN reachability check: only the hosts already stored in this strategy are probed, and
+    // the throttle keeps a stuck button from hammering a third-party STUN server.
+    Route::post('/admin/strategies/{strategy}/ice-probe', [StrategyController::class, 'probeIce'])->middleware(['permission:strategies.edit', 'throttle:6,1'])->name('admin.strategies.ice-probe');
     Route::post('/admin/strategies/{strategy}/assignments', [StrategyController::class, 'storeAssignment'])->middleware('permission:strategies.edit')->name('admin.strategies.assignments.store');
     Route::delete('/admin/strategies/assignments/{assignment}', [StrategyController::class, 'destroyAssignment'])->middleware('permission:strategies.edit')->name('admin.strategies.assignments.destroy');
     Route::delete('/admin/strategies/{strategy}', [StrategyController::class, 'destroy'])->middleware('permission:strategies.edit')->name('admin.strategies.destroy');
