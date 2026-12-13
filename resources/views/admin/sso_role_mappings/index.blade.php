@@ -17,8 +17,8 @@
             <p class="rd-page-header__eyebrow">Sign-in</p>
             <h1 class="rd-page-header__title">SSO role mapping</h1>
             <p class="rd-page-header__description">
-                Membership of an identity-provider group grants a console role. Mappings are applied
-                at sign-in and revoked when a user leaves the group.
+                Which console role someone gets from their identity provider. Membership of a
+                directory or SSO group grants the role at sign-in and revokes it when they leave.
             </p>
         </div>
         @if ($canEdit)
@@ -90,7 +90,13 @@
                                             @method('DELETE')
                                             <button type="submit" class="rd-btn rd-btn--ghost rd-btn--sm rd-btn--danger"
                                                     aria-label="Delete mapping for {{ $mapping->group_value }}"
-                                                    data-confirm="Delete this mapping? The role it granted is revoked from every user immediately.">
+                                                    data-confirm="Delete the mapping from “{{ $mapping->group_value }}”?"
+                                                    data-confirm-title="Delete SSO role mapping"
+                                                    data-confirm-action="Delete mapping"
+                                                    data-confirm-effects="{{ json_encode([
+                                                        'Everyone who got the role through this group loses it at their next sign-in.',
+                                                        'People who hold the role another way keep it.',
+                                                    ]) }}">
                                                 <i class="ri-delete-bin-line" aria-hidden="true"></i> Delete
                                             </button>
                                         </form>
@@ -103,9 +109,10 @@
                             <td colspan="5">
                                 <div class="rd-empty">
                                     <i class="ri-git-merge-line rd-empty__icon" aria-hidden="true"></i>
-                                    <p class="rd-empty__title">No mappings yet</p>
+                                    <p class="rd-empty__title">No role mappings yet</p>
                                     <p class="rd-empty__body">
-                                        Add one to let a directory or SSO group grant a console role automatically.
+                                        A mapping ties one identity-provider group to one console role, so administration follows
+                                        your directory instead of being granted by hand. Add one to start.
                                     </p>
                                 </div>
                             </td>

@@ -18,7 +18,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.groups.index'])
             <p class="rd-page-header__eyebrow">People</p>
             <h1 class="rd-page-header__title">User groups</h1>
-            <p class="rd-page-header__description">Organize users for shared access, policy assignment, and delegated administration.</p>
+            <p class="rd-page-header__description">Groups of people. A user group decides which devices its members may reach, and which administrators only see that group's people.</p>
         </div>
         <div class="rd-page-header__actions rd-actions--wrap">
             @if ($canViewDeviceGroups)
@@ -56,14 +56,28 @@
                                 <form method="POST" action="{{ route('admin.groups.destroy', $group) }}" class="m-0">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="rd-btn rd-btn--danger" data-confirm="Delete group '{{ $group->name }}'?" aria-label="Delete {{ $group->name }} user group" title="Delete group"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
+                                    <button type="submit" class="rd-btn rd-btn--danger"
+                                            aria-label="Delete the {{ $group->name }} user group"
+                                            title="Delete group"
+                                            data-confirm="Delete the “{{ $group->name }}” user group?"
+                                            data-confirm-title="Delete user group"
+                                            data-confirm-action="Delete group"
+                                            @if (($memberCounts[$group->id] ?? 0) > 0) data-confirm-require="{{ $group->name }}" @endif
+                                            data-confirm-effects="{{ json_encode(array_values(array_filter([
+                                                ($memberCounts[$group->id] ?? 0) === 1
+                                                    ? '1 user becomes ungrouped. Their account, devices and sign-in stay as they are.'
+                                                    : ((($memberCounts[$group->id] ?? 0) > 1)
+                                                        ? $memberCounts[$group->id].' users become ungrouped. Their accounts, devices and sign-ins stay as they are.'
+                                                        : null),
+                                                'Access rules that named this group — to your devices or to another group\'s devices — are removed.',
+                                            ]))) }}"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                 </form>
                                 @endif
                             </div>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5"><div class="rd-empty"><i class="rd-empty__icon ri-group-line" aria-hidden="true"></i><p class="rd-empty__title">No groups yet</p><p class="rd-empty__body">Create a user group to organize access.</p></div></td></tr>
+                    <tr><td colspan="5"><div class="rd-empty"><i class="rd-empty__icon ri-group-line" aria-hidden="true"></i><p class="rd-empty__title">No user groups yet</p><p class="rd-empty__body">A user group is how a set of people shares access: members can be allowed to reach another group's devices, and a delegated administrator can be limited to one group.</p>@if ($canEdit)<div class="rd-empty__actions"><a class="rd-btn rd-btn--primary" href="{{ route('admin.groups.create') }}">Create the first user group</a></div>@endif</div></td></tr>
                 @endforelse
                 </tbody>
             </table>

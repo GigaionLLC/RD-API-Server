@@ -59,10 +59,23 @@
                 <p class="rd-muted">Sign in to the admin console.</p>
             </div>
 
-            @if ($errors->any())
+            @php
+                // A rejected sign-in and an empty form field are different things. The controller's
+                // reason goes through LoginFailureMessage so the page never repeats wording that
+                // says whether the account exists; the framework's own "field is required" message
+                // is safe and belongs next to the field. Neither path renders a raw reason.
+                $rawError = $errors->any() ? (string) $errors->first() : '';
+                $showFailure = $rawError !== '' && ! \App\Support\LoginFailureMessage::isFieldValidation($rawError);
+                $failure = $showFailure ? \App\Support\LoginFailureMessage::describe($rawError) : null;
+            @endphp
+
+            @if ($failure !== null)
                 <div class="rd-callout rd-callout--danger" role="alert">
                     <i class="ri-error-warning-line" aria-hidden="true"></i>
-                    <div><strong>Sign-in failed.</strong> {{ $errors->first() }}</div>
+                    <div>
+                        <strong>{{ $failure['title'] }}</strong> {{ $failure['detail'] }}
+                        <p class="rd-help">{{ $failure['next'] }}</p>
+                    </div>
                 </div>
             @endif
 
@@ -72,15 +85,23 @@
                     <label class="rd-label" for="username">Username</label>
                     <input class="rd-input" id="username" name="username" autocomplete="username"
                            value="{{ old('username') }}" required autofocus
-                           @error('username') aria-invalid="true" aria-describedby="username-error" @enderror>
-                    @error('username')<span class="rd-help rd-help--error" id="username-error">{{ $message }}</span>@enderror
+                           @error('username') aria-invalid="true" @if (\App\Support\LoginFailureMessage::isFieldValidation($message)) aria-describedby="username-error" @endif @enderror>
+                    @error('username')
+                        @if (\App\Support\LoginFailureMessage::isFieldValidation($message))
+                            <span class="rd-help rd-help--error" id="username-error">{{ $message }}</span>
+                        @endif
+                    @enderror
                 </div>
                 <div class="rd-field">
                     <label class="rd-label" for="password">Password</label>
                     <input class="rd-input" id="password" name="password" type="password"
                            autocomplete="current-password" maxlength="{{ \App\Support\AccountPasswordPolicy::MAX_LENGTH }}" required
-                           @error('password') aria-invalid="true" aria-describedby="password-error" @enderror>
-                    @error('password')<span class="rd-help rd-help--error" id="password-error">{{ $message }}</span>@enderror
+                           @error('password') aria-invalid="true" @if (\App\Support\LoginFailureMessage::isFieldValidation($message)) aria-describedby="password-error" @endif @enderror>
+                    @error('password')
+                        @if (\App\Support\LoginFailureMessage::isFieldValidation($message))
+                            <span class="rd-help rd-help--error" id="password-error">{{ $message }}</span>
+                        @endif
+                    @enderror
                 </div>
                 <button type="submit" class="rd-btn rd-btn--primary rd-btn--block">
                     <i class="ri-login-box-line" aria-hidden="true"></i> Sign in

@@ -10,7 +10,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.devices.pending'])
             <p class="rd-page-header__eyebrow">Devices</p>
             <h1 class="rd-page-header__title">Waiting for approval</h1>
-            <p class="rd-page-header__description">{{ $canEdit ? 'Approve or reject devices that registered through the deployment workflow.' : 'Review devices awaiting deployment approval.' }}</p>
+            <p class="rd-page-header__description">{{ $canEdit ? 'Devices that reported in and are waiting to be let in. Approving lets the client sign in and receive its policy; rejecting deletes it.' : 'Devices that reported in and are waiting to be let in.' }}</p>
         </div>
         <div class="rd-page-header__actions">
             <a href="{{ route('admin.deploy-tokens.index') }}" class="rd-btn rd-btn--ghost"><i class="ri-key-2-line" aria-hidden="true"></i> Install tokens</a>
@@ -50,7 +50,14 @@
                                 <form method="POST" action="{{ route('admin.devices.reject', $device) }}" class="m-0">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="rd-btn rd-btn--danger" data-confirm="Reject and delete this device?"><i class="ri-close-line" aria-hidden="true"></i> Reject</button>
+                                    <button type="submit" class="rd-btn rd-btn--danger"
+                                            data-confirm="Reject the device “{{ $device->hostname ?: $device->alias ?: $device->rustdesk_id }}”?"
+                                            data-confirm-title="Reject device"
+                                            data-confirm-action="Reject device"
+                                            data-confirm-effects="{{ json_encode([
+                                                'The client is deleted, so it must register again from scratch to be let in.',
+                                                'Nothing is pushed to it and it can authenticate to nothing on this server in the meantime.',
+                                            ]) }}"><i class="ri-close-line" aria-hidden="true"></i> Reject</button>
                                 </form>
                             </div>
                             @else
@@ -59,7 +66,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5"><div class="rd-empty"><i class="rd-empty__icon ri-shield-check-line" aria-hidden="true"></i><p class="rd-empty__title">No devices awaiting approval</p><p class="rd-empty__body">New registrations that require review will appear here.</p></div></td></tr>
+                    <tr><td colspan="5"><div class="rd-empty"><i class="rd-empty__icon ri-shield-check-line" aria-hidden="true"></i><p class="rd-empty__title">Nothing is waiting for approval</p><p class="rd-empty__body">A device lands here when a client registers with an install token while "Require approval for new devices" is on. It stays out of the fleet until someone approves it.</p></div></td></tr>
                 @endforelse
                 </tbody>
             </table>

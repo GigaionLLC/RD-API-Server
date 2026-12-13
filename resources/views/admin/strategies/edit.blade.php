@@ -40,7 +40,7 @@
                 @include('admin.partials.breadcrumb', ['route' => 'admin.strategies.index', 'leaf' => $strategy->name])
                 <p class="rd-page-header__eyebrow">Client policy</p>
                 <h1 class="rd-page-header__title">{{ $strategy->name }}</h1>
-                <p class="rd-page-header__description">{{ $canEdit ? 'Set client defaults, make intentional overrides, and control which devices or people receive this strategy.' : 'Review client defaults, overrides, and rollout assignments.' }}</p>
+                <p class="rd-page-header__description">{{ $canEdit ? 'The RustDesk client options this policy pushes, and which devices, owners or groups receive it. A value you set here always wins; leave a key alone and the client keeps its own default.' : 'The RustDesk client options this policy pushes, and who receives it.' }}</p>
             </div>
             <div class="rd-page-header__actions">
                 <span class="rd-badge rd-badge--{{ $strategy->enabled ? 'online' : 'muted' }}">

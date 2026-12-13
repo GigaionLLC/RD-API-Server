@@ -7,7 +7,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.audit.logins'])
             <p class="rd-page-header__eyebrow">Read-only history</p>
             <h1 class="rd-page-header__title">Sign-in history</h1>
-            <p class="rd-page-header__description">Audit sign-ins by user, client, device, platform, and source address.</p>
+            <p class="rd-page-header__description">Every sign-in attempt a client or the console reported: which account, which device, and whether it succeeded.</p>
         </div>
     </header>
 

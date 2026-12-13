@@ -9,7 +9,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.api-keys.index'])
             <p class="rd-page-header__eyebrow">Integrations</p>
             <h1 class="rd-page-header__title">API keys</h1>
-            <p class="rd-page-header__description">Issue scoped credentials for trusted automation and external tools.</p>
+            <p class="rd-page-header__description">Keys your own scripts use to call the admin REST API. Each one is limited to the scopes it was issued with and can be revoked without touching the rest.</p>
         </div>
     </header>
 
@@ -109,11 +109,29 @@
                             <div class="rd-actions rd-actions--end">
                                 <form method="POST" action="{{ route('admin.api-keys.rotate', $key) }}" class="m-0">
                                     @csrf
-                                    <button type="submit" class="rd-icon-btn" data-confirm="Rotate '{{ $key->name }}'? The current secret stops working immediately." title="Rotate secret" aria-label="Rotate {{ $key->name }} secret"><i class="ri-refresh-line" aria-hidden="true"></i></button>
+                                    <button type="submit" class="rd-icon-btn"
+                                            data-confirm="Replace the secret of the API key “{{ $key->name }}”?"
+                                            data-confirm-title="Replace the key's secret"
+                                            data-confirm-action="Replace secret"
+                                            data-confirm-tone="primary"
+                                            data-confirm-effects="{{ json_encode([
+                                                'The new secret is shown once, right after this.',
+                                                'Anything still sending the old secret is refused from that moment.',
+                                            ]) }}"
+                                            title="Replace the secret" aria-label="Replace the secret of {{ $key->name }}"><i class="ri-refresh-line" aria-hidden="true"></i></button>
                                 </form>
                                 <form method="POST" action="{{ route('admin.api-keys.destroy', $key) }}" class="m-0">
                                     @csrf @method('DELETE')
-                                    <button type="submit" class="rd-icon-btn rd-icon-btn--danger" data-confirm="Revoke '{{ $key->name }}'? Clients using it will stop working." title="Revoke API key" aria-label="Revoke {{ $key->name }} API key"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
+                                    <button type="submit" class="rd-icon-btn rd-icon-btn--danger"
+                                            data-confirm="Revoke the API key “{{ $key->name }}”?"
+                                            data-confirm-title="Revoke API key"
+                                            data-confirm-action="Revoke key"
+                                            data-confirm-effects="{{ json_encode(array_values(array_filter([
+                                                'Requests that authenticate with it start failing immediately.',
+                                                $key->last_used_at ? 'It was last used '.$key->last_used_at->diffForHumans().'.' : 'It has never been used.',
+                                                'A new key has to be issued and deployed to replace it.',
+                                            ]))) }}"
+                                            title="Revoke API key" aria-label="Revoke the {{ $key->name }} API key"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                 </form>
                             </div>
                             @else

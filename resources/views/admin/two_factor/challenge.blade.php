@@ -61,7 +61,12 @@
             @if ($errors->any())
                 <div class="rd-callout rd-callout--danger" role="alert">
                     <i class="ri-error-warning-line" aria-hidden="true"></i>
-                    <div><strong>Verification failed.</strong> {{ $errors->first() }}</div>
+                    <div>
+                        <strong>Verification failed.</strong> {{ $errors->first() }}
+                        @if (! $emailMethod)
+                            <p class="rd-help">Each recovery code works once. If you no longer have the authenticator, ask an administrator to reset two-factor authentication for this account.</p>
+                        @endif
+                    </div>
                 </div>
             @endif
 

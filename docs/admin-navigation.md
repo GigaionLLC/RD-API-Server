@@ -75,3 +75,39 @@ unless some code reads it.
 
 Routes, URLs, permission strings and database values did not change in this rename. Only what the
 console *calls* a page did.
+
+## Page text
+
+Every page opens with one sentence saying plainly what the page shows, not what the module is
+called: **All devices** reads "Every RustDesk client that has reported to this server, with its
+owner, policy and when it was last seen." The menu label and the term a page used to be called come
+from [`AdminMenu`](../app/Support/AdminMenu.php); the sentence below it belongs to the page.
+
+One term is used throughout: **device policy**. "Strategy" appears once, in the glossary sentence
+that explains the rename, because it is the word RustDesk's own client and documentation use. The
+six terms an operator has to know to configure a deployment — ID server, relay server, public key,
+API server, device policy, address book — are one sentence each in
+[`App\Support\RustDeskTerms`](../app/Support/RustDeskTerms.php) and rendered as a glossary card at
+the bottom of **Install & connect** and the **Setup guide**, so a page cannot drift from the term it
+is explaining.
+
+Empty states differ by cause and say how to fill them. A list with no rows at all explains where
+rows come from ("Devices appear here after a RustDesk client configured with this server's ID server
+and API address logs in or sends its first heartbeat") and links to the two pages that get one
+there; a list filtered down to nothing says so and offers **Reset filters** instead.
+
+## Confirmations
+
+A delete dialog names the object in its title and its body, and lists the side effects the handler
+actually performs — deleting a device group ungroups its devices, deleting a user leaves their
+devices unassigned and revokes their tokens, deleting a device policy releases its devices onto the
+inherited one. Those sentences are pinned by
+[`AdminDeleteCascadeTest`](../tests/Feature/AdminDeleteCascadeTest.php), because the columns that
+hold them have no foreign key and the cleanup is the controller's job.
+
+Irreversible actions — deleting a user, a device policy or a device group, bulk deletion, revoking
+every key — additionally require typing the object's name (or `DELETE`) before the accept button
+unlocks. The prompt, the effects list and the word to type all come from the same shared dialog in
+[`public/assets/js/app.js`](../public/assets/js/app.js), driven by `data-confirm`,
+`data-confirm-title`, `data-confirm-action`, `data-confirm-effects` and `data-confirm-require` on the
+submitting control.

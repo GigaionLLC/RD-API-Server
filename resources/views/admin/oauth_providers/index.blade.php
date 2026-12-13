@@ -10,7 +10,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.oauth-providers.index'])
             <p class="rd-page-header__eyebrow">Sign-in</p>
             <h1 class="rd-page-header__title">Single sign-on</h1>
-            <p class="rd-page-header__description">OAuth/OIDC identity providers, their client credentials, and automatic user registration.</p>
+            <p class="rd-page-header__description">The external identity providers people can sign in with. One provider entry holds the credentials this server uses and the rules for accounts it creates or links.</p>
         </div>
         @if ($canEdit)
         <div class="rd-page-header__actions">
@@ -53,14 +53,24 @@
                                 <form method="POST" action="{{ route('admin.oauth-providers.destroy', $provider) }}" class="m-0">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="rd-btn rd-btn--danger" data-confirm="Delete provider '{{ $provider->op }}'?" aria-label="Delete {{ $provider->op }} provider" title="Delete provider"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
+                                    <button type="submit" class="rd-btn rd-btn--danger"
+                                            data-confirm="Delete the “{{ $provider->op }}” sign-in provider?"
+                                            data-confirm-title="Delete sign-in provider"
+                                            data-confirm-action="Delete provider"
+                                            data-confirm-require="{{ $provider->op }}"
+                                            data-confirm-effects="{{ json_encode([
+                                                'Everyone who signed in through it loses that link and must sign in another way.',
+                                                'Its client credentials are deleted; the identity provider is not changed.',
+                                                'The same provider can be added again later, but the old links do not come back.',
+                                            ]) }}"
+                                            aria-label="Delete the {{ $provider->op }} sign-in provider" title="Delete provider"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                 </form>
                                 @endif
                             </div>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="rd-empty"><i class="rd-empty__icon ri-shield-keyhole-line" aria-hidden="true"></i><p class="rd-empty__title">No OAuth providers yet</p><p class="rd-empty__body">Add a provider to enable external sign-in.</p></div></td></tr>
+                    <tr><td colspan="6"><div class="rd-empty"><i class="rd-empty__icon ri-shield-keyhole-line" aria-hidden="true"></i><p class="rd-empty__title">No sign-in providers yet</p><p class="rd-empty__body">Without one, people sign in to the console and the client with a local username and password, an LDAP directory, or a two-factor code. Add OIDC or OAuth to let an identity provider do it.</p>@if ($canEdit)<div class="rd-empty__actions"><a class="rd-btn rd-btn--primary" href="{{ route('admin.oauth-providers.create') }}">Add a sign-in provider</a></div>@endif</div></td></tr>
                 @endforelse
                 </tbody>
             </table>

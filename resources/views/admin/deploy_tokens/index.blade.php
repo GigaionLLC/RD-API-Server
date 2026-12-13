@@ -10,7 +10,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.deploy-tokens.index'])
             <p class="rd-page-header__eyebrow">Enrollment</p>
             <h1 class="rd-page-header__title">Install tokens</h1>
-            <p class="rd-page-header__description">{{ $canEdit ? 'Create enrollment credentials and review tokens used for device rollout.' : 'Review tokens used for device rollout.' }}</p>
+            <p class="rd-page-header__description">{{ $canEdit ? 'Tokens your rollout uses to register a client with this server. A token authorises one enrollment; revoking it does not touch devices that already registered.' : 'Tokens your rollout uses to register a client with this server.' }}</p>
         </div>
         <div class="rd-page-header__actions">
             <a href="{{ route('admin.devices.pending') }}" class="rd-btn rd-btn--ghost"><i class="ri-shield-check-line" aria-hidden="true"></i> Waiting for approval</a>
@@ -91,7 +91,16 @@
                                 <form method="POST" action="{{ route('admin.deploy-tokens.destroy', $token) }}" class="m-0">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="rd-btn rd-btn--danger" data-confirm="Revoke this deploy token?"><i class="ri-delete-bin-line" aria-hidden="true"></i> Revoke</button>
+                                    <button type="submit" class="rd-btn rd-btn--danger"
+                                            data-confirm="Revoke the install token “{{ $token->name ?: 'unnamed' }}”?"
+                                            data-confirm-title="Revoke install token"
+                                            data-confirm-action="Revoke token"
+                                            data-confirm-require="{{ $token->name ?: 'DELETE' }}"
+                                            data-confirm-effects="{{ json_encode([
+                                                'A client that has not registered yet can no longer use it.',
+                                                'Devices already registered with it are untouched and keep reporting.',
+                                                $token->last_used_at ? 'It was last used '.$token->last_used_at->diffForHumans().'.' : 'It has never been used.',
+                                            ]) }}"><i class="ri-delete-bin-line" aria-hidden="true"></i> Revoke</button>
                                 </form>
                             </div>
                             @else
@@ -100,7 +109,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5"><div class="rd-empty"><i class="rd-empty__icon ri-key-2-line" aria-hidden="true"></i><p class="rd-empty__title">No deploy tokens yet</p><p class="rd-empty__body">Create a token to enroll devices during rollout.</p></div></td></tr>
+                    <tr><td colspan="5"><div class="rd-empty"><i class="rd-empty__icon ri-key-2-line" aria-hidden="true"></i><p class="rd-empty__title">No install tokens yet</p><p class="rd-empty__body">Create a token here, then hand it to the installer or the deploy command on the machine. The client presents it once, registers, and never needs it again.</p></div></td></tr>
                 @endforelse
                 </tbody>
             </table>

@@ -6,7 +6,7 @@
         <div class="rd-page-header__copy">
             @include('admin.partials.breadcrumb', ['route' => 'admin.strategies.index'])
             <h1 class="rd-page-header__title">Create device policy</h1>
-            <p class="rd-page-header__description">Start a policy container — a strategy, in RustDesk terms — then configure and assign client options from its editor.</p>
+            <p class="rd-page-header__description">Name the policy first. Its client options and who receives it are set in the editor that opens next.</p>
         </div>
         <div class="rd-page-header__actions">
             <a href="{{ route('admin.strategies.index') }}" class="rd-btn rd-btn--ghost"><i class="ri-arrow-left-line" aria-hidden="true"></i> Back</a>

@@ -13,7 +13,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.device-groups.index'])
             <p class="rd-page-header__eyebrow">Devices</p>
             <h1 class="rd-page-header__title">Device groups</h1>
-            <p class="rd-page-header__description">Organize fleet ownership and choose where new or ungrouped devices are placed.</p>
+            <p class="rd-page-header__description">How devices are organised. Every device can sit in one group, a group can be given a device policy, and one group can be the default that new devices land in.</p>
         </div>
         <div class="rd-page-header__actions rd-actions--wrap">
             @if ($canViewUserGroups)
@@ -80,14 +80,30 @@
                                 <form method="POST" action="{{ route('admin.device-groups.destroy', $group) }}" class="m-0">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="rd-btn rd-btn--danger" data-confirm="Delete device group '{{ $group->name }}'?" aria-label="Delete {{ $group->name }} device group" title="Delete device group"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
+                                    <button type="submit" class="rd-btn rd-btn--danger"
+                                            aria-label="Delete the {{ $group->name }} device group"
+                                            title="Delete device group"
+                                            data-confirm="Delete the “{{ $group->name }}” device group?"
+                                            data-confirm-title="Delete device group"
+                                            data-confirm-action="Delete group"
+                                            @if ($group->devices_count > 0 || $group->is_default) data-confirm-require="{{ $group->name }}" @endif
+                                            data-confirm-effects="{{ json_encode(array_values(array_filter([
+                                                $group->devices_count === 1
+                                                    ? '1 device becomes ungrouped. It keeps working and stays in the fleet.'
+                                                    : ($group->devices_count > 1
+                                                        ? $group->devices_count.' devices become ungrouped. They keep working and stay in the fleet.'
+                                                        : null),
+                                                'The user groups allowed to reach its devices lose that access.',
+                                                'A device policy assigned to this group no longer applies to its devices.',
+                                                $group->is_default ? 'It is the default group, so new devices will stay ungrouped until another default is set.' : null,
+                                            ]))) }}"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                 </form>
                                 @endif
                             </div>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="4"><div class="rd-empty"><i class="rd-empty__icon ri-folder-chart-line" aria-hidden="true"></i><p class="rd-empty__title">No device groups yet</p><p class="rd-empty__body">Create a group to organize your fleet.</p></div></td></tr>
+                    <tr><td colspan="4"><div class="rd-empty"><i class="rd-empty__icon ri-folder-chart-line" aria-hidden="true"></i><p class="rd-empty__title">No device groups yet</p><p class="rd-empty__body">A device group collects devices so that one access rule or one device policy can cover all of them — the factory floor, one customer, one site.</p>@if ($canEdit)<div class="rd-empty__actions"><a class="rd-btn rd-btn--primary" href="{{ route('admin.device-groups.create') }}">Create the first device group</a></div>@endif</div></td></tr>
                 @endforelse
                 </tbody>
             </table>

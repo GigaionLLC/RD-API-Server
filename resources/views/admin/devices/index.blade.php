@@ -5,6 +5,7 @@
     $pageOnline = $devices->getCollection()->where('is_online', true)->count();
     $canEdit = auth()->user()->hasPermission('devices.edit');
     $canFilterByOwner = auth()->user()->hasPermission('users.view');
+    $canOpenSetupGuide = auth()->user()->hasPermission('dashboard.view');
     $activeFilterCount = count(array_filter([
         $filters['q'],
         $filters['status'],
@@ -268,7 +269,9 @@
                                         <p class="rd-empty__body">Devices appear here after a RustDesk client configured with this server's ID server and API address logs in or sends its first heartbeat.</p>
                                         <div class="rd-empty__actions">
                                             <a class="rd-btn rd-btn--primary" href="{{ route('admin.client-config.index') }}">Install &amp; connect</a>
-                                            <a class="rd-btn rd-btn--ghost" href="{{ route('admin.setup') }}">Open the setup guide</a>
+                                            @if ($canOpenSetupGuide)
+                                                <a class="rd-btn rd-btn--ghost" href="{{ route('admin.setup') }}">Open the setup guide</a>
+                                            @endif
                                         </div>
                                     @endif
                                 </div>

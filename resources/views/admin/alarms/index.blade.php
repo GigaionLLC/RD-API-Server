@@ -13,7 +13,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.alarms.index'])
             <p class="rd-page-header__eyebrow">Activity &amp; security</p>
             <h1 class="rd-page-header__title">Alerts</h1>
-            <p class="rd-page-header__description">Review security and operational alerts reported by managed devices.</p>
+            <p class="rd-page-header__description">Security and operational alerts that devices reported — a login they flagged, a file transfer they refused, a RustDesk connection they interrupted.</p>
         </div>
     </header>
 
@@ -69,7 +69,15 @@
                                     <form method="POST" action="{{ route('admin.alarms.destroy', $alarm) }}" class="m-0">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="rd-btn rd-btn--danger" data-confirm="Delete this alarm?" aria-label="Delete alarm" title="Delete alarm"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
+                                        <button type="submit" class="rd-btn rd-btn--danger"
+                                                data-confirm="Delete the “{{ $alarm->type }}” alert from peer {{ $alarm->peer_id }}?"
+                                                data-confirm-title="Delete alert"
+                                                data-confirm-action="Delete alert"
+                                                data-confirm-effects="{{ json_encode([
+                                                    'The record of the alert is removed from this page.',
+                                                    'The event it reported is not undone, and any device-side state stays as it is.',
+                                                ]) }}"
+                                                aria-label="Delete the {{ $alarm->type }} alert from peer {{ $alarm->peer_id }}" title="Delete alert"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                     </form>
                                 </div>
                             </td>

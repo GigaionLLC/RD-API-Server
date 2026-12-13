@@ -7,7 +7,7 @@
         <div class="rd-page-header__copy">
             <div class="rd-page-header__eyebrow">Fleet / Devices</div>
             <h1 class="rd-page-header__title">{{ $device->hostname ?: $device->rustdesk_id }}</h1>
-            <p class="rd-page-header__description">{{ $canEdit ? 'Update ownership, grouping, rollout strategy, and connection approval.' : 'Review ownership, grouping, rollout strategy, and connection approval.' }}</p>
+            <p class="rd-page-header__description">{{ $canEdit ? 'Who owns this device, which group it sits in, which device policy it receives, and whether it is allowed to connect.' : 'The owner, group, device policy and approval state of this device.' }}</p>
         </div>
         <div class="rd-page-header__actions">
             <a href="{{ route('admin.devices.index') }}" class="rd-btn rd-btn--ghost"><i class="ri-arrow-left-line" aria-hidden="true"></i> Back</a>
