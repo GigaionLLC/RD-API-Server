@@ -52,7 +52,7 @@ class PruneAudit extends Command
             // Role synchronization writes a row per effective change or diagnosable skip, at login
             // rate, so it grows with the same shape as the audit feeds and prunes on the same window.
             foreach ([AuditFile::class, LoginLog::class, Alarm::class, SsoRoleSyncLog::class] as $model) {
-                $total += $this->deleteInBatches($model::query()->where('created_at', '<', $cutoff));
+                $total += $this->pruneOlderThan($model, $cutoff);
             }
         } else {
             $this->info('Audit retention is disabled (keep forever).');
@@ -75,7 +75,15 @@ class PruneAudit extends Command
             return 0;
         }
 
-        return $this->deleteInBatches($model::query()->where('created_at', '<', now()->subDays($days)));
+        return $this->pruneOlderThan($model, now()->subDays($days));
+    }
+
+    /**
+     * @param  class-string<Model>  $model
+     */
+    private function pruneOlderThan(string $model, Carbon $cutoff): int
+    {
+        return $this->deleteInBatches($model::query()->where('created_at', '<', $cutoff));
     }
 
     /**
@@ -114,7 +122,9 @@ class PruneAudit extends Command
     }
 
     /**
-     * @param  Builder<Model>  $query
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
      */
     private function deleteInBatches(Builder $query): int
     {
