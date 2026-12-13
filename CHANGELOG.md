@@ -6,11 +6,15 @@ notes.
 
 ## [Unreleased]
 
+## [1.10.0-beta.1] - 2026-12-13
+
+Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.1`
+(also `next`); `latest` stays on 1.9.0.
+
 **Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16
 
-Verified against RustDesk 1.5.5. No code change: 1.5.5 changes no endpoint, request body or
-strategy-settable option, so the released 1.9.0 already works with it. Not tagged on its own; it
-ships with the next release that changes code.
+Verified against RustDesk 1.5.5: 1.5.5 changes no endpoint, request body or strategy-settable option,
+so 1.9.0 already works with it; this pre-release carries that statement.
 
 ### Added
 
@@ -931,7 +935,8 @@ First stable release of the independent RD-API-Server application.
 See the [complete v1.0.0 release notes](docs/releases/v1.0.0.md) for installation, upgrade,
 security, and verification details.
 
-[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.6.2...HEAD
+[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.1...HEAD
+[1.10.0-beta.1]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.9.0...v1.10.0-beta.1
 [1.6.2]: docs/releases/v1.6.2.md
 [1.6.1]: docs/releases/v1.6.1.md
 [1.6.0]: docs/releases/v1.6.0.md
