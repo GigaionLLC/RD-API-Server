@@ -304,6 +304,21 @@ RUSTDESK_AUTO_REGISTER=false
 RUSTDESK_AUDIT_RETENTION_DAYS=0
 ```
 
+**Watching it.** `GET /healthz` answers `200`/`503` for a load balancer and needs no token. The
+metrics endpoint needs the cron entry below even when nothing else does: `metrics:snapshot` runs
+every minute and is what moves most gauges — including
+`rustdesk_scheduler_last_run_timestamp_seconds`, so a missing cron shows up as an alert instead of
+looking like a quiet fleet. Ready-made Prometheus rules, a Grafana dashboard and a compose example
+live in **[deploy/monitoring/](deploy/monitoring/README.md)**; the metric reference is
+**[docs/monitoring/metrics.md](docs/monitoring/metrics.md)**. The console's devices, dashboard and
+sessions pages poll their own JSON every 15 seconds (paused while the tab is hidden), and
+**System → Server logs** tails the application log with a level filter, a download, and
+credential masking.
+
+```cron
+* * * * * cd /app && php artisan schedule:run >> /dev/null 2>&1
+```
+
 These are the secure defaults. Existing approved devices continue reporting normally, while an
 unknown stock client receives `{}` from heartbeat and `ID_NOT_FOUND` from sysinfo until it is
 deployed or approved. Legacy first-seen enrollment can be restored only by setting

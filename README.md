@@ -66,6 +66,10 @@ command, backed by MariaDB.
   **Waiting for approval**
 - **Single sign‑on** (OAuth/OIDC), **LDAP/AD**, **SSO role mapping**, **SMTP** settings; connection /
   file / sign‑in / admin‑action audit logs
+- **Running it** — token‑gated **Prometheus `/metrics`** (counters, plus gauges sampled by the
+  scheduler) and a plain `/healthz` probe, ready‑made alerts + Grafana dashboard in
+  `deploy/monitoring/`; **live** console numbers (devices, dashboard, sessions) that poll instead of
+  reloading; a **server log viewer** with level filter, download and credential redaction
 - Email subsystem with DB‑managed templates + send logs
 
 The console menu is organised by task rather than by RustDesk's own vocabulary —

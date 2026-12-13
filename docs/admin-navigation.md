@@ -39,9 +39,10 @@ not reachable from the menu, and an item whose permission differs from its route
 | **Activity & audit → Alerts** | Alarms | Security and operational alerts reported by devices. |
 | **Activity & audit → Session recordings** | Recordings | Find, stream/download and delete recorded sessions. |
 | **Integrations → API keys** | — | Scoped keys for the admin REST API (`/api/v1`). |
-| **Integrations → Webhooks** | — | Event delivery to Slack, Telegram or a generic HMAC-signed endpoint. |
+| **Integrations → Webhooks** | — | Event delivery to Slack, Telegram, Discord, ntfy or a generic HMAC-signed endpoint; the format is detected from the URL and can be overridden. |
 | **System → Settings** | — | Server key-value configuration and outbound email. |
 | **System → Support report** | — | One paste-able bundle: version, environment, config, diagnostics, recent log. |
+| **System → Server logs** | Application log | The tail of the application log, redacted, with a level filter and a download. |
 | **System → Diagnostics** | Remote diagnostics | Whether the browser remote desktop can run here, and what to change if not. |
 
 Two things are intentionally *not* on the menu: two-factor sign-in (it belongs to the account, in

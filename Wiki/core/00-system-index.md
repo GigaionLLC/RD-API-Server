@@ -31,6 +31,7 @@ graph TD
 - [Archive](../../DevOps/archive-plans/README.md)
 - [Version History](../../DevOps/logs/version-history.md)
 - [Agent Changelog](../../DevOps/logs/agent-changelog.md)
+- [Monitoring (metrics, alerts, live status)](../../docs/monitoring/README.md)
 
 ## 🧠 Core Brain Documents
 
