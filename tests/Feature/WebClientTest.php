@@ -6,6 +6,7 @@ use App\Models\AdminRole;
 use App\Models\Device;
 use App\Models\Group;
 use App\Models\User;
+use App\Models\WebClientSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
@@ -205,6 +206,60 @@ class WebClientTest extends TestCase
         preg_match('/window\.RD_CONFIG=(\{.*?\});/s', $html, $matches);
         $injected = json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR);
         $this->assertArrayNotHasKey('password', $injected);
+    }
+
+    public function test_the_viewer_document_carries_a_per_session_viewer_id_owned_by_the_operator(): void
+    {
+        // The viewer is a RustDesk client in a browser: the controlled device reports its my_id in
+        // the connection audit. One hard-coded id made every browser session look alike, so each
+        // served document mints its own id, recorded against the panel user who opened it.
+        $admin = $this->admin();
+        $device = $this->device('345890346', $admin, 'Workstation');
+
+        $first = $this->viewerConfig($admin, $device);
+        $second = $this->viewerConfig($admin, $device);
+
+        $this->assertMatchesRegularExpression('/^wc-[a-z0-9]{12}$/', (string) $first['myId']);
+        $this->assertNotSame($first['myId'], $second['myId']);
+
+        $sessions = WebClientSession::query()->orderBy('id')->get();
+        $this->assertCount(2, $sessions);
+        $this->assertSame($first['myId'], $sessions[0]->viewer_id);
+        $this->assertSame($admin->id, $sessions[0]->user_id);
+        $this->assertSame('345890346', $sessions[0]->target_peer_id);
+        $this->assertSame($admin->username, $first['myName']);
+    }
+
+    public function test_the_remote_control_page_starts_no_session_until_a_viewer_is_served(): void
+    {
+        // The page only prefills an id and previews the endpoints; nothing connects from it, so it
+        // must not mint a viewer id that could later be mistaken for a real session.
+        $admin = $this->admin();
+        $device = $this->device('345890346', $admin, 'Workstation');
+
+        $this->actingAs($admin)
+            ->get(route('admin.remote', ['peer' => $device->rustdesk_id]))
+            ->assertOk();
+
+        $this->assertSame(0, WebClientSession::query()->count());
+    }
+
+    /**
+     * Serve the iframe document and return the injected viewer configuration.
+     *
+     * @return array<string, mixed>
+     */
+    private function viewerConfig(User $admin, Device $device): array
+    {
+        $html = (string) $this->actingAs($admin)
+            ->get(route('admin.devices.connect.frame', $device))
+            ->assertOk()
+            ->getContent();
+
+        preg_match('/window\.RD_CONFIG=(\{.*?\});/s', $html, $matches);
+        $this->assertArrayHasKey(1, $matches);
+
+        return json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR);
     }
 
     /* ---------------------------------------------------------------- */

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\AccessService;
 use App\Services\AlarmService;
 use App\Services\AuditIngestionGuard;
+use App\Services\WebClientSessions;
 use App\Services\WebhookService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -42,6 +43,7 @@ class AuditController extends Controller
     public function __construct(
         private AuditIngestionGuard $ingestion,
         private AccessService $access,
+        private WebClientSessions $webSessions,
     ) {}
 
     /**
@@ -145,6 +147,11 @@ class AuditController extends Controller
         $ip = (string) ($data['ip'] ?? $request->ip() ?? '');
         $nonce = $data['nonce'] ?? null;
 
+        // A session opened from the browser viewer reports the viewer's own id as the controller,
+        // so it can be attributed to the panel user who started it. Anything else (an installed
+        // client) resolves to null and the row keeps only what the device reported.
+        $webClientSession = $this->webSessions->resolve(isset($peer[0]) ? (string) $peer[0] : null);
+
         try {
             $audit = $this->storeOnce($nonce, 'audit_conns_client_nonce_unique', static fn (): AuditConn => AuditConn::create([
                 'guid' => $action === AuditConn::ACTION_NEW ? (string) Str::uuid() : null,
@@ -163,6 +170,7 @@ class AuditController extends Controller
                     : null,
                 'uuid' => $data['uuid'],
                 'client_nonce' => $nonce,
+                'web_client_session_id' => $webClientSession?->getKey(),
                 'closed_at' => $action === AuditConn::ACTION_CLOSE ? now() : null,
             ]));
         } catch (Throwable $e) {

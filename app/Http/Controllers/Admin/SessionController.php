@@ -27,6 +27,7 @@ class SessionController extends Controller
     public function index(Request $request): View
     {
         $sessions = $this->activeSessionsQuery($request->user(), 'sessions.view')
+            ->with('webClientSession.user:id,username')
             ->orderByDesc('id')
             ->paginate(20);
 

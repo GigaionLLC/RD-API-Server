@@ -52,6 +52,13 @@
                         <td><span class="rd-table__primary rd-mono">{{ $log->peer_id }}</span></td>
                         <td class="rd-muted">
                             {{ $log->from_name ?: $log->from_peer ?: '—' }}
+                            @if ($operator = $log->browserOperator())
+                                {{-- The controlled device reports the viewer's own id, which this
+                                     server minted for one browser session of one panel user. --}}
+                                <span class="rd-badge rd-badge--info" title="Started from the browser viewer ({{ $log->from_peer }})">
+                                    <i class="ri-global-line" aria-hidden="true"></i> Browser · {{ $operator->username }}
+                                </span>
+                            @endif
                             @if ($log->conn_audit_ref)
                                 <i class="ri-user-shared-line" role="img" title="Controller-attributed session (ref {{ $log->conn_audit_ref }})" aria-label="Controller-attributed session"></i>
                             @endif

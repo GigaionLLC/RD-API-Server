@@ -27,7 +27,14 @@
                 @forelse ($sessions as $s)
                     <tr>
                         <td><span class="rd-table__primary">{{ $hostnames[$s->peer_id] ?? $s->peer_id }}</span></td>
-                        <td>{{ $s->from_name ?: ($s->from_peer ?: '—') }}</td>
+                        <td>
+                            {{ $s->from_name ?: ($s->from_peer ?: '—') }}
+                            @if ($operator = $s->browserOperator())
+                                <span class="rd-badge rd-badge--info" title="Started from the browser viewer ({{ $s->from_peer }})">
+                                    <i class="ri-global-line" aria-hidden="true"></i> Browser · {{ $operator->username }}
+                                </span>
+                            @endif
+                        </td>
                         <td class="rd-muted rd-mono">{{ $s->ip ?: '—' }}</td>
                         <td>{{ $connTypes[$s->type] ?? ('Type '.$s->type) }}</td>
                         <td class="rd-muted">{{ $s->created_at?->diffForHumans() ?? '—' }}</td>

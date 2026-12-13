@@ -104,6 +104,9 @@ class AuditController extends Controller
     private function connectionsQuery(User $actor, string $q, ?string $action): Builder
     {
         return $this->scope->scopePeerRecords(AuditConn::query(), $actor, 'audit.view')
+            // Two extra queries per page, not per row: the operator behind a browser-viewer
+            // connection comes from the session this server minted (App\Services\WebClientSessions).
+            ->with('webClientSession.user:id,username')
             ->when($q !== '', fn (Builder $query) => $query->where(fn (Builder $w) => $w
                 ->where('peer_id', 'like', "%{$q}%")
                 ->orWhere('from_peer', 'like', "%{$q}%")
