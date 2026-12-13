@@ -108,3 +108,24 @@ keys are allow-listed against the catalog.
    another list, removed, or newly deny-listed. Classify each one in `config/client_options.php`.
 4. Re-check §1–§3 file references (`git grep` the function names) and update the "Verified
    against" line at the top.
+
+### Defaults and examples
+
+Every key also records `default` (what the stock client behaves as when the key is absent, in the
+client's own vocabulary), `source` (one `path:line` where that key is read together with its
+default) and `example` (a value an operator could actually use). The citation is enforced, not
+just documented: point `RUSTDESK_SOURCE` at a checkout and the catalog test opens every `source`
+file and asserts the key — or its `OPTION_*`/`kOption*` constant — appears on the cited line or
+within the 15 lines after it.
+
+```bash
+RUSTDESK_SOURCE=/path/to/rustdesk php artisan test --filter=test_cited_source_lines_read_their_key
+```
+
+On a new release, run that with the suite: a failing citation is either a line that moved or a
+reader that changed shape, and both mean the `default` has to be re-derived from the code the
+citation now points at (`option2bool` for `enable-*`/`allow-*`/`direct-server`, an explicit
+`== "Y"` or `!= "N"` comparison, `UserDefaultConfig::get` for display keys, and the call's own
+fallback constant for numbers and text). A key whose reader is not in a `.rs`/`.dart` file (it is
+Kotlin-only, or the client declares the key but reads nothing) keeps `default => ''` with
+`default_note => 'Not verified'` instead of a guess.
