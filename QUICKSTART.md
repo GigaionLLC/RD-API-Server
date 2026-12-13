@@ -33,6 +33,7 @@ external-only deployment, maintain a custom Compose definition/override that rem
 both the `db` service and the app's `depends_on` entry.
 
 - **Admin console:** http://localhost:21114/admin
+- **My account (self-service):** http://localhost:21114/me — for ordinary client accounts; administrators land in the console instead
 - **Client API base:** http://localhost:21114/api
 - **Initial login:** `admin` / the `ADMIN_PASS` you supplied, or the generated password shown in the container log.
 

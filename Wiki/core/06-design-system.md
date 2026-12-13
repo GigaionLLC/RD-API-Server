@@ -121,6 +121,13 @@ The shared hierarchy is:
    `- main.rd-content#main-content
 ```
 
+The console (`resources/views/layouts/admin.blade.php`) and the self-service area
+(`resources/views/layouts/me.blade.php`) are two menus over one shell: the same markup, the same
+`app.js` bindings (off-canvas sidebar, theme toggle, toasts, confirmations), and the same component
+vocabulary. Only the brand meta line ("Administration" / "My account"), the navbar context and the
+menu differ. The self-service menu is data too — `App\Support\MeMenu` — and deliberately does not
+group or filter: four or five destinations every account may open need neither.
+
 The shell includes a keyboard-visible `.rd-skip-link`. Navigation is permission-aware and
 grouped by task: Home, Devices, Deploy & configure clients, People, Sign-in & identity, Activity &
 audit, Integrations, and System. The menu itself is data, not markup: `App\Support\AdminMenu`
