@@ -120,7 +120,7 @@ return [
     // ingestion, deploy/cli enrolment). Clients heartbeat every few seconds and many can share
     // one NAT address, so the default is generous. Requests per minute per IPv4 address / IPv6
     // /64; 0 disables the limiter.
-    'device_api_per_minute' => (int) env('RUSTDESK_DEVICE_API_PER_MINUTE', 600),
+    'device_api_per_minute' => (int) env('RUSTDESK_DEVICE_API_PER_MINUTE', 6000),
 
     // Outer per-address flood ceiling for /api/audit/* (requests per minute). It sits above the
     // fine-grained audit_ingestion limits below, which stay the normal path; 0 disables.

@@ -429,15 +429,15 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
 
 - `/api/heartbeat`, `/api/sysinfo`, `/api/sysinfo_ver`, `/api/devices/deploy` and `/api/devices/cli`
   are unauthenticated at the HTTP layer, so they share one per-source ceiling
-  (`throttle:device-api`; `RUSTDESK_DEVICE_API_PER_MINUTE`, default `600` per minute per IPv4
+  (`throttle:device-api`; `RUSTDESK_DEVICE_API_PER_MINUTE`, default `6000` per minute per IPv4
   address or IPv6 /64; `0` disables it). It answers `429` with `Retry-After` and a JSON `error`.
 - The default is sized for a real fleet, not for one client: an idle client heartbeats every 15
-  seconds and every 3 seconds during a session, so 600/min is roughly 150 idle or 30 active clients
+  seconds and every 3 seconds during a session, so 6000/min is roughly 1500 idle or 300 active clients
   behind one NAT address. Raise it for a site that puts more behind one address; lowering it below
   the fleet's honest rate only buys outages.
 - `/api/audit/*` keeps its fine-grained guard (`AuditIngestionGuard`, which acknowledges with the
   stock `{}`) and gets a separate, higher outer flood ceiling
-  (`RUSTDESK_AUDIT_API_PER_MINUTE`, default `15000`). One 600/min ceiling on both would contradict
+  (`RUSTDESK_AUDIT_API_PER_MINUTE`, default `15000`). One per-minute ceiling on both would contradict
   the audit contract's 12,000-valid-events-per-source design.
 - These limiters are keyed by the framework request IP, so the trusted-proxy boundary above decides
   what "one source" means. They are separate from every login limiter: a source that saturates its

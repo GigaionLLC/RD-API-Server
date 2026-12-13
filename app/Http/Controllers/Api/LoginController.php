@@ -316,7 +316,6 @@ class LoginController extends Controller
         return response()->json(['error' => $error]);
     }
 
-
     /**
      * A full sign-in (every required factor passed): reset the second-factor budget, remember
      * the caller's network for the lockout exemption, and issue the token.

@@ -29,7 +29,7 @@ class DeviceApiRateLimitTest extends TestCase
 
     public function test_default_ceiling_is_generous(): void
     {
-        $this->assertSame(600, (int) config('rustdesk.device_api_per_minute'));
+        $this->assertSame(6000, (int) config('rustdesk.device_api_per_minute'));
 
         // A normal burst (e.g. 100 heartbeats from one NAT address) is never refused.
         for ($i = 0; $i < 100; $i++) {

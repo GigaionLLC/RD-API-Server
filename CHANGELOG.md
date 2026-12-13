@@ -6,6 +6,74 @@ notes.
 
 ## [Unreleased]
 
+## [1.10.0-beta.6] - 2026-12-13
+
+Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.6`
+(also `next`); `latest` stays on 1.9.0.
+
+**Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16
+
+**Upgrade notes — read before deploying:**
+- **Back up the database and `APP_KEY` together.** OAuth client secrets, webhook secrets, the SMTP
+  password and device-policy (strategy) options are now encrypted with `APP_KEY` by idempotent,
+  reversible migrations. A database restored without its key cannot read them.
+- **Audit retention now defaults to 180 days** (was: keep forever); admin actions 365 days, the mail
+  log 90 days. Set `RUSTDESK_AUDIT_RETENTION_DAYS=0` to keep the old behaviour.
+- **Webhooks** now sign `"<timestamp>.<body>"` (`X-RD-Timestamp`, `X-RD-Signature`); the old body-only
+  `X-RustDesk-Signature` header is still sent for this release and is deprecated. See `docs/webhooks.md`.
+- A webhook update with a blank secret now keeps the stored secret (send `clear_secret=1` to remove it).
+
+### Security
+
+- **Sign-in history is recorded.** Every console (password, LDAP, SSO, two-factor challenge) and
+  client `/api/login` attempt writes one row with result, method, reason, address and device; the
+  password never reaches the table and recording cannot be used to tell whether an account exists.
+- **Secrets at rest encrypted**: OAuth/OIDC client secrets, webhook secrets, the SMTP password and
+  device-policy options (which can carry proxy passwords and TURN credentials). Forms never show a
+  stored secret again.
+- **Account lockout can no longer be abused** to lock an administrator out: networks an account
+  recently signed in from are exempt from the per-account lock; everyone else still hits it.
+- **Second-factor attempts are counted before the code is checked**, with one budget per user shared
+  by the console and the client API, so parallel guesses cannot exceed it.
+- **Webhook signatures cover a timestamp**, so a captured delivery cannot be replayed.
+- **Flood ceilings on the unauthenticated device endpoints** (`RUSTDESK_DEVICE_API_PER_MINUTE`,
+  default 6000 per minute per IPv4 address / IPv6 /64, sized for large fleets behind one NAT address;
+  `0` disables) and a separate outer ceiling on audit ingestion.
+- Extra browser security headers (`Cross-Origin-Opener-Policy`, `Permissions-Policy` and related), a
+  `/healthz` endpoint that checks the database, a container `HEALTHCHECK`, and dependency audits in CI.
+- Expired credentials (client tokens, verification codes, share links, unused deploy tokens, OIDC
+  states) are deleted daily by `rd:prune-expired`.
+
+### Fixed
+
+- **Device policies now clear settings they stop managing.** Moving a device to another policy, or
+  removing its policy, sends an empty value for each setting the old policy had pushed, so the device
+  returns to its default instead of keeping the old value. Settings the server never pushed are left
+  alone. Verified against the RustDesk client source for 1.4.9 – 1.5.5.
+- **Policy pushes can no longer be skipped**: the version sent to clients is a hash of the pushed
+  settings, not the save second, so two saves in the same second or a switch between policies always
+  reaches the device.
+- **Renamed Windows installers now carry the API server**, and work when the public key contains `/`.
+- Deleting a device group, user group, user, device or policy now does what its dialog says
+  (members ungrouped, assignments and grants removed) instead of leaving orphaned references.
+
+### Changed
+
+- **Settings page rebuilt** as tabs (General, E-mail, Security, Data retention, Advanced). Values set by
+  the environment are shown read-only with where they come from, the effective RustDesk connection
+  values are visible, changes are saved together from an unsaved-changes bar, and the raw key/value
+  list moved to Advanced.
+- **Clearer wording** across the console: each page says plainly what it shows, one term ("device
+  policy") is used throughout, and short plain-language explanations of ID server, relay server,
+  public key, API server, device policy and address book appear where those terms are used.
+- **Empty states explain what to do next**; delete confirmations list their side effects, and
+  irreversible or bulk deletes ask you to type to confirm.
+- **Device list**: filters for owner, group, OS, client version and last seen (kept in the URL), `/`
+  to jump to search, RustDesk IDs grouped for reading with a copy button, an "inherited (default)"
+  policy hint, and a count badge on "Waiting for approval".
+- Sign-in and SSO failures show a plain next step instead of a provider's raw error; email templates
+  name the server, the inviter and the requesting address.
+
 ### Removed
 
 - The encrypted notes vault (`DevOps/vault/`, `scripts/vault.mjs`). Its notes moved to the maintainers'
@@ -1019,7 +1087,8 @@ First stable release of the independent RD-API-Server application.
 See the [complete v1.0.0 release notes](docs/releases/v1.0.0.md) for installation, upgrade,
 security, and verification details.
 
-[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.5...HEAD
+[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.6...HEAD
+[1.10.0-beta.6]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.5...v1.10.0-beta.6
 [1.10.0-beta.5]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.4...v1.10.0-beta.5
 [1.10.0-beta.4]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.3...v1.10.0-beta.4
 [1.10.0-beta.3]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.2...v1.10.0-beta.3
