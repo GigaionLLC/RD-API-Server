@@ -1,0 +1,276 @@
+# promtool fixtures for alerts.yml.
+#
+#   promtool check rules alerts.yml
+#   promtool test rules tests/alerts.test.yml
+#
+# Each group feeds synthetic series and asserts the verdict of one rule — both that it fires
+# and that it stays quiet on the traffic it must tolerate. promtool compares alert labels and
+# annotations exactly, so these fixtures also pin the wording an operator will read at 3am;
+# if a description changes, change it here in the same commit.
+#
+# Note that promtool's clock starts at zero, so `time()` is the eval time in seconds: the
+# scheduler rules below are written against that instead of pretending to be wall-clock.
+rule_files:
+  - ../alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  # The process is gone: the scrape fails and the readiness probe fails with it.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="rustdesk-api",instance="app:8080"}'
+        values: '0x20'
+      - series: 'probe_success{job="rustdesk-health",instance="app:8080"}'
+        values: '0x20'
+      - series: 'probe_http_status_code{job="rustdesk-health",instance="app:8080"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: RustdeskApiDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: rustdesk-api
+              instance: 'app:8080'
+            exp_annotations:
+              summary: 'RustDesk API is down on app:8080'
+              description: 'Prometheus has not scraped app:8080 for two minutes. Check the process and the reverse proxy. If /healthz still answers, the scrape is what is failing (token or network): that is RustdeskMetricsScrapeFailing, not an outage.'
+      # A dead process is not a reachable database, and it is not a scrape-only problem.
+      - eval_time: 4m
+        alertname: RustdeskDatabaseDown
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: RustdeskMetricsScrapeFailing
+        exp_alerts: []
+
+  # /metrics is blocked but the application is healthy: the scrape token changed. The outage
+  # alert must stay quiet, the scrape alert must fire.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="rustdesk-api",instance="app:8080"}'
+        values: '0x20'
+      - series: 'probe_success{job="rustdesk-health",instance="app:8080"}'
+        values: '1x20'
+      - series: 'probe_http_status_code{job="rustdesk-health",instance="app:8080"}'
+        values: '200x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: RustdeskMetricsScrapeFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: rustdesk-api
+              instance: 'app:8080'
+            exp_annotations:
+              summary: 'Metrics scraping fails while the API is healthy'
+              description: 'The API answers its readiness probe but Prometheus cannot scrape /metrics. Compare RUSTDESK_METRICS_TOKEN with the token file the scrape job reads, and check that the proxy passes /metrics through. Every counter and alert in this file is blind until this is fixed.'
+      - eval_time: 15m
+        alertname: RustdeskApiDown
+        exp_alerts: []
+
+  # The probe series is missing entirely (no blackbox_exporter): "API down" fails open rather
+  # than silently never firing, because a blind monitor is worse than a noisy one.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="rustdesk-api",instance="app:8080"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: RustdeskApiDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: rustdesk-api
+              instance: 'app:8080'
+            exp_annotations:
+              summary: 'RustDesk API is down on app:8080'
+              description: 'Prometheus has not scraped app:8080 for two minutes. Check the process and the reverse proxy. If /healthz still answers, the scrape is what is failing (token or network): that is RustdeskMetricsScrapeFailing, not an outage.'
+
+  # Database unreachable: the app serves /metrics but /healthz answers 503.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="rustdesk-api",instance="app:8080"}'
+        values: '1x20'
+      - series: 'probe_success{job="rustdesk-health",instance="app:8080"}'
+        values: '0x20'
+      - series: 'probe_http_status_code{job="rustdesk-health",instance="app:8080"}'
+        values: '503x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: RustdeskDatabaseDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: rustdesk-health
+              instance: 'app:8080'
+            exp_annotations:
+              summary: 'The API cannot reach its database'
+              description: '/healthz reports 503, which this application returns only when a connection to MariaDB fails. The API is up but cannot serve devices, the console, or sign-ins. Check the database container, its credentials, and DB_HOST/DB_PORT, then read the application log.'
+      - eval_time: 5m
+        alertname: RustdeskApiDown
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: RustdeskMetricsScrapeFailing
+        exp_alerts: []
+
+  # Half of the console traffic failing: ratio and floor both hold.
+  - interval: 1m
+    input_series:
+      - series: 'rustdesk_http_requests_total{group="console",status="2xx"}'
+        values: '0+6x20'
+      - series: 'rustdesk_http_requests_total{group="console",status="5xx"}'
+        values: '0+30x20'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: RustdeskServerErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              group: console
+            exp_annotations:
+              summary: 'More than 5% of console requests are failing'
+              description: 'The console surface returns 5xx for more than 5% of requests while handling at least six a minute. Read the application log from the console (System, Server logs) and check the database. One group failing alone usually means one broken route.'
+
+  # Healthy traffic on a quiet surface: no alert, however few requests there are.
+  - interval: 1m
+    input_series:
+      - series: 'rustdesk_http_requests_total{group="console",status="2xx"}'
+        values: '0+6x20'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: RustdeskServerErrorRate
+        exp_alerts: []
+
+  # A single 5xx on a surface handling one request a minute is a 50% ratio but must not page.
+  - interval: 1m
+    input_series:
+      - series: 'rustdesk_http_requests_total{group="api",status="2xx"}'
+        values: '0+1x20'
+      - series: 'rustdesk_http_requests_total{group="api",status="5xx"}'
+        values: '0+1x20'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: RustdeskServerErrorRate
+        exp_alerts: []
+
+  # Credential stuffing: failures with no successes behind them.
+  - interval: 1m
+    input_series:
+      - series: 'rustdesk_login_attempts_total{result="failure"}'
+        values: '0+12x20'
+      - series: 'rustdesk_login_attempts_total{result="success"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: RustdeskLoginFailureSpike
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: 'Sign-in failures outnumber successes more than three to one'
+              description: 'Failed sign-ins have run at more than three times the success rate for ten minutes, and at least three a minute. Either someone is guessing credentials, or a client integration retries with a stale password. Sign-in history (Activity, Sign-in history) shows the accounts and source addresses.'
+
+  # One operator mistyping while the fleet signs in normally is not an attack.
+  - interval: 1m
+    input_series:
+      - series: 'rustdesk_login_attempts_total{result="failure"}'
+        values: '0+6x20'
+      - series: 'rustdesk_login_attempts_total{result="success"}'
+        values: '0+180x20'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: RustdeskLoginFailureSpike
+        exp_alerts: []
+
+  # Devices exist, and no heartbeat has arrived for more than 30 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'rustdesk_client_heartbeats_total'
+        values: '40x40'
+      - series: 'rustdesk_devices_total'
+        values: '3x40'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: RustdeskNoClientHeartbeats
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: 'No client has sent a heartbeat in 30 minutes'
+              description: 'Devices are registered but POST /api/heartbeat has seen no traffic for half an hour. If this is not a scheduled shutdown window, check the client API route and the reverse proxy. Heartbeats also carry strategy pushes and pending disconnects, so devices are unmanaged while this holds.'
+
+  # Heartbeats flowing: quiet.
+  - interval: 1m
+    input_series:
+      - series: 'rustdesk_client_heartbeats_total'
+        values: '0+240x40'
+      - series: 'rustdesk_devices_total'
+        values: '3x40'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: RustdeskNoClientHeartbeats
+        exp_alerts: []
+
+  # An empty deployment is not a silent fleet.
+  - interval: 1m
+    input_series:
+      - series: 'rustdesk_client_heartbeats_total'
+        values: '0x40'
+      - series: 'rustdesk_devices_total'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: RustdeskNoClientHeartbeats
+        exp_alerts: []
+
+  # Cron never installed: the timestamp is 0 and grows further behind every minute.
+  - interval: 1m
+    input_series:
+      - series: 'rustdesk_scheduler_last_run_timestamp_seconds'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: RustdeskSchedulerNotRunning
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: 'The scheduler has not run for over ten minutes'
+              description: 'php artisan schedule:run is not running, or metrics:snapshot keeps failing. Without it, failed webhook deliveries are never retried, audit retention is not enforced, devices are not swept offline, and every gauge stops moving. Install the cron entry (* * * * * cd /app && php artisan schedule:run) and check the scheduler log.'
+
+  # A snapshot 100 seconds old, on a clock 30 minutes in: quiet.
+  - interval: 1m
+    input_series:
+      - series: 'rustdesk_scheduler_last_run_timestamp_seconds'
+        values: '1700x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: RustdeskSchedulerNotRunning
+        exp_alerts: []
+
+  # A Slack destination that stopped accepting messages.
+  - interval: 1m
+    input_series:
+      - series: 'rustdesk_webhook_delivery_failures_total{type="slack"}'
+        values: '0+1x40'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: RustdeskWebhookFailures
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              type: slack
+            exp_annotations:
+              summary: 'Webhook deliveries are failing (slack)'
+              description: '30 slack deliveries failed in the last 30 minutes, so the events that webhook carries (alerts, new sessions, new devices) are going unnoticed. Open Integrations, Webhooks, use Test, and resend the failed deliveries once the endpoint answers.'
+
+  # A single transient failure that a retry recovered from: quiet.
+  - interval: 1m
+    input_series:
+      - series: 'rustdesk_webhook_delivery_failures_total{type="discord"}'
+        values: '0+1x2 2x40'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: RustdeskWebhookFailures
+        exp_alerts: []

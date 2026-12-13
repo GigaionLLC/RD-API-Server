@@ -177,6 +177,7 @@ class DockerPinTableTest extends TestCase
             'docker/Dockerfile*',
             '*compose*.yml',
             'docker/*compose*.yml',
+            'deploy/*/*compose*.yml',
             'examples/*compose*.yml',
             '.github/workflows/*.yml',
             'scripts/*.sh',

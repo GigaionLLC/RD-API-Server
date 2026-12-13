@@ -1,0 +1,341 @@
+{
+  "uid": "rustdesk-api-overview",
+  "title": "RD-API-Server overview",
+  "description": "Health, traffic and delivery signals from the RustDesk API server's own /metrics and /healthz endpoints. Every panel reads a metric documented in docs/monitoring/metrics.md.",
+  "tags": ["rustdesk", "api-server"],
+  "timezone": "browser",
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": { "list": [] },
+  "annotations": { "list": [] },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Metrics scrape",
+      "description": "Whether the last Prometheus scrape of /metrics succeeded. A zero here means every counter panel is stale: check RUSTDESK_METRICS_TOKEN.",
+      "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+          "expr": "up{job=\"rustdesk-api\"}",
+          "instant": true,
+          "legendFormat": "scrape"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "Failing", "index": 0 },
+                "1": { "text": "OK", "index": 1 }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Devices online",
+      "description": "rustdesk_devices_online, sampled once a minute by php artisan metrics:snapshot. Compare with the registered total on the devices panel.",
+      "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+          "expr": "rustdesk_devices_online",
+          "instant": true,
+          "legendFormat": "online"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] } },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Scheduler last run",
+      "description": "Age of rustdesk_scheduler_last_run_timestamp_seconds. Over ten minutes means the cron entry is missing or metrics:snapshot is failing: retries, pruning and offline sweeps all stop.",
+      "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+          "expr": "time() - rustdesk_scheduler_last_run_timestamp_seconds",
+          "instant": true,
+          "legendFormat": "age"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 300 },
+              { "color": "red", "value": 600 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Sign-in failures (15m)",
+      "description": "increase(rustdesk_login_attempts_total{result=\"failure\"}[15m]). A sustained climb is credential guessing, or one integration retrying with a stale password.",
+      "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+          "expr": "sum(increase(rustdesk_login_attempts_total{result=\"failure\"}[15m]))",
+          "instant": true,
+          "legendFormat": "failures"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 20 }, { "color": "red", "value": 100 }]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Requests by surface and status",
+      "description": "rate(rustdesk_http_requests_total[5m]) split by group and status class. console, api and auth tell you which surface is talking; the status class tells you whether it is working.",
+      "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 5 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+          "expr": "sum by (group, status) (rate(rustdesk_http_requests_total[5m]))",
+          "legendFormat": "{{group}} {{status}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "custom": { "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "stacking": { "mode": "none" } } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Server error ratio by surface",
+      "description": "5xx share of each surface, the value RustdeskServerErrorRate alerts on. The rule also requires at least six requests a minute, so a single failure on a quiet surface does not page.",
+      "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 5 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+          "expr": "sum by (group) (rate(rustdesk_http_requests_total{status=\"5xx\"}[5m])) / sum by (group) (rate(rustdesk_http_requests_total[5m]))",
+          "legendFormat": "{{group}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "custom": { "fillOpacity": 10, "lineWidth": 1, "showPoints": "never" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 0.05 }]
+          }
+        },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Sign-in outcomes",
+      "description": "rate(rustdesk_login_attempts_total[5m]) by result. success, failure, throttled and challenge; throttled only comes from endpoints that answer 429 (the client API).",
+      "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 14 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+          "expr": "sum by (result) (rate(rustdesk_login_attempts_total[5m]))",
+          "legendFormat": "{{result}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "custom": { "fillOpacity": 10, "lineWidth": 1, "showPoints": "never" } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Client heartbeats",
+      "description": "Client heartbeats per second. Clients heartbeat every 15-30 seconds while running, so this falling to zero with devices registered is what RustdeskNoClientHeartbeats alerts on.",
+      "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 14 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+          "expr": "sum(rate(rustdesk_client_heartbeats_total[5m]))",
+          "legendFormat": "heartbeats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "custom": { "fillOpacity": 20, "lineWidth": 1, "showPoints": "never" } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "single" } }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Webhook failures by format",
+      "description": "Failed delivery attempts per second, split by webhook format. Retries are counted too, so a dead destination climbs instead of plateauing.",
+      "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 23 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+          "expr": "sum by (type) (rate(rustdesk_webhook_delivery_failures_total[5m]))",
+          "legendFormat": "{{type}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "custom": { "fillOpacity": 20, "lineWidth": 1, "showPoints": "never" } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Fleet: registered vs online",
+      "description": "rustdesk_devices_total and rustdesk_devices_online. The gap between the two lines is the offline fleet; a gap that closes to zero without devices being deleted is usually a heartbeat or network problem.",
+      "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 23 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+          "expr": "rustdesk_devices_total",
+          "legendFormat": "registered"
+        },
+        {
+          "refId": "B",
+          "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+          "expr": "rustdesk_devices_online",
+          "legendFormat": "online"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "custom": { "fillOpacity": 5, "lineWidth": 2, "showPoints": "never" } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Running build",
+      "description": "rustdesk_build_info carries the application version as a label, so an upgrade is visible here without asking.",
+      "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+      "gridPos": { "h": 6, "w": 12, "x": 0, "y": 32 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+          "expr": "rustdesk_build_info",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        { "id": "organize", "options": { "excludeByName": { "Time": true, "__name__": true, "Value": true, "job": true, "instance": true }, "renameByName": { "version": "Version" } } }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "options": { "showHeader": true }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Readiness probe",
+      "description": "probe_success for GET /healthz. Zero means the endpoint answered 503 (database unreachable) or did not answer at all; probe_http_status_code distinguishes the two.",
+      "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+      "gridPos": { "h": 6, "w": 12, "x": 12, "y": 32 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+          "expr": "probe_success{job=\"rustdesk-health\"}",
+          "legendFormat": "probe_success"
+        },
+        {
+          "refId": "B",
+          "datasource": { "type": "prometheus", "uid": "rustdesk-prometheus" },
+          "expr": "probe_http_status_code{job=\"rustdesk-health\"} / 1000",
+          "legendFormat": "status / 1000"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "min": 0, "max": 1, "custom": { "fillOpacity": 10, "lineWidth": 2, "showPoints": "never" } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    }
+  ]
+}
