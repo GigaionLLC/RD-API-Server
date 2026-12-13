@@ -64,6 +64,44 @@ class StrategyCatalogTest extends TestCase
             ->assertSee('Proxy');
     }
 
+    public function test_editor_badges_every_setting_whose_client_is_newer_than_the_floor(): void
+    {
+        $strategy = Strategy::create(['name' => 'P', 'enabled' => true, 'options' => [], 'modified_at' => 1]);
+
+        $content = (string) $this->actingAs($this->admin())
+            ->get(route('admin.strategies.edit', $strategy))
+            ->assertOk()
+            ->getContent();
+
+        // The two 1.5.4 settings: an administrator has to know that a 1.4.9 client ignores them.
+        $this->assertStringContainsString('RustDesk 1.5.4+', $this->optionBlock($content, 'api-idle-heartbeat-interval-seconds'));
+        $this->assertStringContainsString('RustDesk 1.5.4+', $this->optionBlock($content, 'allow-drm-capture'));
+
+        // A setting the oldest supported client (docs/compatibility.md) already reads says nothing.
+        $this->assertStringNotContainsString('rd-badge', $this->optionBlock($content, 'enable-keyboard'));
+
+        // A settings key a 1.5.3+ client drops from a server push says so, and the full sentence
+        // the old help line carried is still there — as the badge's tooltip and for screen readers.
+        $block = $this->optionBlock($content, 'allow-websocket');
+        $this->assertStringContainsString('Ignored in pushes since 1.5.3', $block);
+        $this->assertStringContainsString('ignores this when pushed by a server; set it at install time with --option or the config string.', $block);
+
+        // Every ignored-since option carries exactly one badge, and no other row does.
+        $this->assertSame(3, substr_count($content, 'Ignored in pushes since 1.5.3'));
+
+        // The legend the option area opens with, read from the one floor constant.
+        $this->assertStringContainsString(
+            'Badges show the RustDesk version a setting needs, when newer than 1.4.9, and settings the client ignores when a server pushes them.',
+            $content,
+        );
+
+        // The sentence is no longer a paragraph of its own: the badge carries it.
+        $this->assertStringNotContainsString(
+            'rd-strategy-section__help">RustDesk 1.5.3+ ignores this when pushed by a server',
+            $content,
+        );
+    }
+
     public function test_editor_labels_options_a_strategy_push_cannot_apply(): void
     {
         $strategy = Strategy::create(['name' => 'P', 'enabled' => true, 'options' => [], 'modified_at' => 1]);

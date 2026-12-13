@@ -6,6 +6,22 @@ notes.
 
 ## [Unreleased]
 
+## [1.10.0-beta.3] - 2026-12-13
+
+Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.3`
+(also `next`); `latest` stays on 1.9.0.
+
+**Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16
+
+### Added
+
+- **RustDesk version badges on settings.** The Strategy editor and Client Config → Available options
+  now show a **RustDesk X+** badge on every setting that needs a client newer than the oldest
+  supported one (1.4.9), and an **Ignored in pushes since X** badge on settings RustDesk 1.5.3+ no
+  longer accepts from a server. The version each setting first appeared in is derived from the
+  RustDesk source history (`scripts/rustdesk-key-history.sh`, pinned in
+  `tests/Fixtures/rustdesk/key-history-1.5.5.tsv`) and recorded for every catalog option.
+
 ## [1.10.0-beta.2] - 2026-12-13
 
 Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.2`
@@ -962,7 +978,8 @@ First stable release of the independent RD-API-Server application.
 See the [complete v1.0.0 release notes](docs/releases/v1.0.0.md) for installation, upgrade,
 security, and verification details.
 
-[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.2...HEAD
+[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.3...HEAD
+[1.10.0-beta.3]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.2...v1.10.0-beta.3
 [1.10.0-beta.2]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.1...v1.10.0-beta.2
 [1.10.0-beta.1]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.9.0...v1.10.0-beta.1
 [1.6.2]: docs/releases/v1.6.2.md

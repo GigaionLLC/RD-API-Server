@@ -150,6 +150,37 @@ class ClientConfigOptionsPageTest extends TestCase
         $this->assertStringNotContainsString('Custom-built client only', $row);
     }
 
+    /**
+     * The same "RustDesk X+" badge the Strategy editor shows, for the same keys: one helper
+     * (ClientOptionCatalog::needsNewerThanFloor) decides, so the two pages cannot disagree.
+     */
+    public function test_a_setting_that_needs_a_newer_client_carries_the_same_badge(): void
+    {
+        $content = (string) $this->actingAs($this->admin())
+            ->get(route('admin.client-config.options'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('RustDesk 1.5.4+', $this->rowFor($content, 'api-idle-heartbeat-interval-seconds'));
+        $this->assertStringContainsString('RustDesk 1.5.4+', $this->rowFor($content, 'allow-drm-capture'));
+
+        // A key the oldest supported client already reads says nothing, and its Notices cell keeps
+        // the em dash instead of going blank.
+        $keyboardRow = $this->rowFor($content, 'enable-keyboard');
+        $this->assertStringNotContainsString('rd-badge--info', $keyboardRow);
+        $this->assertStringContainsString('—', $keyboardRow);
+
+        // Every badge is the one the catalog implies — no key above the floor is left unlabelled.
+        $expected = 0;
+        foreach (array_keys(ClientOptionCatalog::all()) as $key) {
+            if (ClientOptionCatalog::needsNewerThanFloor($key) !== null) {
+                $expected++;
+            }
+        }
+        $this->assertGreaterThan(0, $expected);
+        $this->assertSame($expected, substr_count($content, 'rd-badge rd-badge--info" title="This setting needs RustDesk'));
+    }
+
     public function test_a_sensitive_key_carries_the_secret_value_badge(): void
     {
         $content = (string) $this->actingAs($this->admin())

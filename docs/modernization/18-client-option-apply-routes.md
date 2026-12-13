@@ -109,6 +109,31 @@ keys are allow-listed against the catalog.
 4. Re-check §1–§3 file references (`git grep` the function names) and update the "Verified
    against" line at the top.
 
+### When each key arrived — and when it left
+
+`min_client` in `config/client_options.php` (and `removed_in` in `config/strategy_options.php`)
+are claims about the client's history, so they are re-derived from the client's own git history
+rather than remembered:
+
+```bash
+scripts/rustdesk-key-history.sh ../rustdesk ../hbb_common > tests/Fixtures/rustdesk/key-history-<version>.tsv
+```
+
+The script greps every release tag from 1.2.0 to the version you pass in `KEY_HISTORY_LAST_TAG`
+(the submodule commit recorded at each tag, for the releases where `libs/hbb_common` is a
+submodule) for each key as a quoted option name, and prints `key<TAB>first_tag<TAB>last_tag`.
+`<=1.2.0` means the oldest searched tag already has the key; `-` means no searched tag does.
+`ClientOptionCatalogTest` compares every `min_client` against that fixture, so a wrong release
+number fails the suite instead of living in the docs.
+
+Re-run it as part of the release procedure: bump `KEY_HISTORY_LAST_TAG`, regenerate the fixture,
+and for every key whose `first_tag` moved, set `min_client` to it. For the keys of
+`config/strategy_options.php`'s `removed` map, `removed_in` must be the release **after**
+`last_tag`. A key above `ClientOptionCatalog::SUPPORTED_FLOOR` (the oldest client of
+[`docs/compatibility.md`](../compatibility.md)) is badged "RustDesk X+" in the Strategy editor and
+on the Available options page; the floor and the Compatibility line are checked against each
+other by `CompatibilityDocTest`.
+
 ### Defaults and examples
 
 Every key also records `default` (what the stock client behaves as when the key is absent, in the

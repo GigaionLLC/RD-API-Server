@@ -117,6 +117,7 @@
                         </div>
 
                         <div class="rd-strategy-editor__body">
+                            <p class="rd-help">Badges show the RustDesk version a setting needs, when newer than {{ ClientOptionCatalog::SUPPORTED_FLOOR }}, and settings the client ignores when a server pushes them.</p>
                             <div class="rd-toolbar rd-strategy-toolbar" aria-label="Bulk controls for the current category">
                                 <div class="rd-toolbar__group">
                                     <span class="rd-muted">Apply to this category:</span>
@@ -155,6 +156,12 @@
                                                             $inputId = 'strategy-opt-'.$opt['key'];
                                                             $state = $optionStates[$opt['key']] ?? ['custom' => false, 'only_y_means_on' => false, 'kept_notice' => null];
                                                             $locked = ! ($canSetFullAdminOnly ?? true) && in_array(strtolower((string) $opt['key']), \App\Services\ClientConfigService::FULL_ADMIN_ONLY_OPTION_KEYS, true);
+                                                            // The RustDesk release this setting needs, when it is newer than the
+                                                            // supported floor: one helper for this editor and Client Config → Available
+                                                            // options, so the two pages cannot disagree.
+                                                            $needsClient = ClientOptionCatalog::needsNewerThanFloor((string) $opt['key']);
+                                                            $ignoredSince = $opt['strategy_ignored_since'] ?? null;
+                                                            $ignoredSentence = $ignoredSince === null ? null : 'RustDesk '.$ignoredSince.'+ ignores this when pushed by a server; set it at install time with --option or the config string.';
                                                         @endphp
                                                         <div class="rd-strategy-option">
                                                             <div class="rd-strategy-option__label">
@@ -162,9 +169,20 @@
                                                                     <span>{{ $opt['label'] }}</span>
                                                                     <code class="rd-strategy-option__key">{{ $opt['key'] }}</code>
                                                                 </label>
-                                                                @if (! empty($opt['strategy_ignored_since']))
-                                                                    <p class="rd-strategy-section__help">RustDesk {{ $opt['strategy_ignored_since'] }}+ ignores this when pushed by a server; set it at install time with <code>--option</code> or the config string.</p>
-                                                                @elseif (! empty($strategyInertNotes[$opt['key'] ?? '']))
+                                                                @if ($needsClient !== null || $ignoredSince !== null)
+                                                                    <div class="rd-option-flags">
+                                                                        @if ($needsClient !== null)
+                                                                            <span class="rd-badge rd-badge--info" title="This setting needs RustDesk {{ $needsClient }} or newer.">RustDesk {{ $needsClient }}+</span>
+                                                                        @endif
+                                                                        @if ($ignoredSince !== null)
+                                                                            <span class="rd-badge rd-badge--warning" title="{{ $ignoredSentence }}">
+                                                                                Ignored in pushes since {{ $ignoredSince }}
+                                                                                <span class="visually-hidden">{{ $ignoredSentence }}</span>
+                                                                            </span>
+                                                                        @endif
+                                                                    </div>
+                                                                @endif
+                                                                @if ($ignoredSince === null && ! empty($strategyInertNotes[$opt['key'] ?? '']))
                                                                     <p class="rd-strategy-section__help">{{ $strategyInertNotes[$opt['key']] }}</p>
                                                                 @endif
                                                                 @if (! empty($opt['note']))
