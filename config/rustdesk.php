@@ -111,9 +111,22 @@ return [
     // `Authorization: Bearer <token>`.
     'metrics_token' => env('RUSTDESK_METRICS_TOKEN', ''),
 
-    // Delete audit rows (connection / file / login logs + alarms) older than this many days.
-    // 0 = keep forever. Pruned by the scheduled `audit:prune` command.
-    'audit_retention_days' => (int) env('RUSTDESK_AUDIT_RETENTION_DAYS', 0),
+    // Delete audit rows (connection / file / sign-in logs, alarms, SSO role-sync log) older than
+    // this many days. 0 = keep forever. A connection whose session is still open is never pruned.
+    // Pruned daily by the scheduled `audit:prune` command.
+    'audit_retention_days' => (int) env('RUSTDESK_AUDIT_RETENTION_DAYS', 180),
+
+    // Admin console action audit (who opened/changed what in the console). 0 = keep forever.
+    'console_audit_retention_days' => (int) env('RUSTDESK_CONSOLE_AUDIT_RETENTION_DAYS', 365),
+
+    // Outgoing mail log (may hold message bodies). 0 = keep forever.
+    'mail_log_retention_days' => (int) env('RUSTDESK_MAIL_LOG_RETENTION_DAYS', 90),
+
+    // Dead credentials and one-time records (expired/revoked client tokens, used or expired
+    // verification codes, expired share links, expired never-used deploy tokens, stale OIDC
+    // sign-in states) are deleted this many days after they stopped working. Pruned daily by
+    // `rd:prune-expired`. Kept for a short while so an admin can still inspect recent activity.
+    'expired_record_grace_days' => max(0, (int) env('RUSTDESK_EXPIRED_RECORD_GRACE_DAYS', 7)),
 
     // Outbound webhooks are restricted to standard web ports by default. Add a public custom
     // HTTP(S) port here only when a deployment intentionally needs it.

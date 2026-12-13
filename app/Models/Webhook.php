@@ -65,6 +65,8 @@ class Webhook extends Model
             'enabled' => 'boolean',
             'last_triggered_at' => 'datetime',
             'failure_count' => 'integer',
+            // Encrypted at rest with APP_KEY (migration 2026_12_13_210002); readers see plaintext.
+            'secret' => 'encrypted',
         ];
     }
 

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\LoginLog;
 use App\Models\User;
+use App\Services\LoginAttemptRecorder;
 use App\Services\TwoFactorService;
 use App\Support\RecentAdminAuthentication;
 use App\Support\TotpSecretFormat;
@@ -65,6 +67,7 @@ class TwoFactorController extends Controller
     public function __construct(
         private readonly TwoFactorService $twoFactor,
         private readonly RecentAdminAuthentication $recentAuthentication,
+        private readonly LoginAttemptRecorder $attempts,
     ) {}
 
     // --- Self-service management (authenticated) ----------------------------------------
@@ -338,15 +341,24 @@ class TwoFactorController extends Controller
 
     public function verifyChallenge(Request $request): RedirectResponse
     {
+        $isEmail = $request->session()->get(self::PENDING_METHOD) === self::METHOD_EMAIL;
+        $method = $isEmail ? LoginLog::METHOD_EMAIL_CODE : LoginLog::METHOD_TOTP;
+
         $validator = Validator::make($request->all(), ['code' => ['required', 'string']]);
         if ($validator->fails()) {
+            $pendingId = $request->session()->get(self::PENDING_USER);
             self::clearPendingChallenge($request);
+            if (is_numeric($pendingId)) {
+                $this->attempts->failure($request, $method, 'invalid_code', (int) $pendingId, null);
+            }
 
             return redirect()->route('admin.login')->withErrors($validator);
         }
 
         $user = $this->pendingUser($request);
         if (! $user) {
+            $this->attempts->failureOnce((string) $request->ip(), 60, $request, $method, 'challenge_expired', null, null);
+
             return redirect()->route('admin.login');
         }
 
@@ -354,13 +366,14 @@ class TwoFactorController extends Controller
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
             self::clearPendingChallenge($request);
+            $this->attempts->failureOnce($throttleKey, $seconds, $request, $method, 'throttled', (int) $user->id, $user->username);
 
             return redirect()->route('admin.login')
                 ->withErrors(['username' => "Too many two-factor attempts. Try again in {$seconds} seconds."]);
         }
 
         $code = (string) $request->input('code');
-        if ($request->session()->get(self::PENDING_METHOD) === self::METHOD_EMAIL) {
+        if ($isEmail) {
             $ok = $this->twoFactor->verifyEmailCode(
                 $user,
                 self::CONSOLE_CHALLENGE_ID,
@@ -372,12 +385,16 @@ class TwoFactorController extends Controller
             $ok = $this->twoFactor->verifyTotp($user, $code);
             if (! $ok) {
                 $ok = $this->twoFactor->verifyRecoveryCode($user, $code);
+                if ($ok) {
+                    $method = 'recovery_code';
+                }
             }
         }
 
         if (! $ok) {
             RateLimiter::hit($throttleKey);
             self::clearPendingChallenge($request);
+            $this->attempts->failure($request, $method, 'invalid_code', (int) $user->id, $user->username);
 
             return redirect()->route('admin.login')
                 ->withErrors(['code' => 'Invalid authentication code. Sign in again to retry.']);
@@ -396,6 +413,7 @@ class TwoFactorController extends Controller
             'last_login_at' => now(),
             'last_login_ip' => $request->ip(),
         ])->save();
+        $this->attempts->success($request, $method, $user);
 
         return redirect()->intended(route('admin.dashboard'));
     }
@@ -433,6 +451,8 @@ class TwoFactorController extends Controller
         self::clearPendingChallenge($request);
 
         if (trim((string) $user->email) === '') {
+            app(LoginAttemptRecorder::class)->failure($request, LoginLog::METHOD_EMAIL_CODE, 'no_email', (int) $user->id, $user->username);
+
             return redirect()->route('admin.login')
                 ->withErrors(['username' => 'Email verification is required for this account, but it has no email address. Ask an administrator to fix the account.']);
         }
@@ -452,6 +472,7 @@ class TwoFactorController extends Controller
                 'user_id' => $user->id,
                 'error' => $e->getMessage(),
             ]);
+            app(LoginAttemptRecorder::class)->failure($request, LoginLog::METHOD_EMAIL_CODE, 'email_send_failed', (int) $user->id, $user->username);
 
             return redirect()->route('admin.login')
                 ->withErrors(['username' => 'The verification email could not be sent. Check the mail settings or contact an administrator.']);

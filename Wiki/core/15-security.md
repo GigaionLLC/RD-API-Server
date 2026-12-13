@@ -286,8 +286,38 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   the application key via the model's `encrypted` cast; the client API returns the same plaintext.
   See the Authenticator Secret and Application-Key Boundary below — the key and the database are
   one backup unit.
+- OAuth/OIDC provider `client_secret` and webhook `secret` are encrypted the same way (since
+  1.10.0-beta.6, migration `2026_12_13_210002`, idempotent and reversible while the key is
+  present). Admin forms never re-display them: a blank field keeps the stored value; a webhook
+  update with `clear_secret=1` removes it.
 - New deploy tokens without an explicit expiry expire after `RUSTDESK_DEPLOY_TOKEN_TTL_DAYS`
   (default 365).
+- Dead credentials are deleted by the daily `rd:prune-expired` command
+  `RUSTDESK_EXPIRED_RECORD_GRACE_DAYS` (default 7) after they stopped working: expired or revoked
+  client tokens, used or expired verification codes, expired share links, expired never-used
+  deploy tokens (used ones wait for the audit window), and stale OIDC sign-in states.
+
+## Sign-in Attempt Log and Retention
+
+- Every console sign-in (password, LDAP, SSO callback, TOTP/email/recovery-code challenge) and
+  every client `/api/login` attempt writes one `login_logs` row (`App\Services\LoginAttemptRecorder`):
+  `status` success/failure, `method`, the attempted name (control characters stripped, max 100
+  characters), user id when known, IP, user agent (max 255), and a machine-readable
+  `failure_reason` (`invalid_credentials`, `throttled`, `account_locked`, `account_disabled`,
+  `not_admin`, `sso_required`, `invalid_code`, `challenge_expired`, `sso_*`, …). The password is
+  never passed to the recorder.
+- A wrong password and an unknown account produce the same reason and the same single insert, so
+  the log adds no timing or response difference. Throttled and locked-out rejections, and stale
+  challenge posts, are recorded at most once per throttle window per account+source, so a flood
+  cannot grow the table at request rate. A failed write is logged without the attempted name and
+  never breaks the sign-in.
+- The correct first factor of an account with a second factor is not recorded on its own; the
+  challenge result is.
+- Retention (daily `audit:prune`, 0 = keep forever): `RUSTDESK_AUDIT_RETENTION_DAYS` (default 180)
+  for connection / file / sign-in logs, alarms and SSO role-sync log;
+  `RUSTDESK_CONSOLE_AUDIT_RETENTION_DAYS` (365); `RUSTDESK_MAIL_LOG_RETENTION_DAYS` (90). A
+  connection `new` row without a matching `close` row (same peer, session and connection id) is
+  treated as an open session and never deleted. Deletes run in batches of 5000.
 
 ## Login Throttling and Disclosure Boundary
 
@@ -493,7 +523,8 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   referrer disclosure. A database or session disclosure without the application key therefore
   does not reveal a usable seed.
 - The same key also encrypts address-book peer passwords/hashes and undelivered OIDC sign-in
-  results (since v1.7.0), so losing it also loses saved peer passwords.
+  results (since v1.7.0), and OAuth provider client secrets and webhook secrets (since
+  1.10.0-beta.6), so losing it also loses saved peer passwords and those integration secrets.
 - The runtime uses an explicit `APP_KEY` when configured; otherwise it generates and persists one
   at `storage/app/.appkey`. The database and that key are one backup unit. Restoring the database
   without the matching key makes existing authenticator secrets unreadable and keyed recovery

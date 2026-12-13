@@ -28,6 +28,8 @@ class OauthProvider extends Model
             'auto_register' => 'boolean',
             'pkce_enable' => 'boolean',
             'enabled' => 'boolean',
+            // Encrypted at rest with APP_KEY (migration 2026_12_13_210002); readers see plaintext.
+            'client_secret' => 'encrypted',
         ];
     }
 }
