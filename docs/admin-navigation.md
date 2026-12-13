@@ -40,13 +40,38 @@ not reachable from the menu, and an item whose permission differs from its route
 | **Activity & audit → Session recordings** | Recordings | Find, stream/download and delete recorded sessions. |
 | **Integrations → API keys** | — | Scoped keys for the admin REST API (`/api/v1`). |
 | **Integrations → Webhooks** | — | Event delivery to Slack, Telegram or a generic HMAC-signed endpoint. |
-| **System → Settings** | — | Server key-value configuration and outbound email. |
+| **System → Settings** | — | Tabbed server configuration: General (connection values), E-mail (SMTP), Security, Data retention, Advanced (raw key/value grid). |
 | **System → Support report** | — | One paste-able bundle: version, environment, config, diagnostics, recent log. |
 | **System → Diagnostics** | Remote diagnostics | Whether the browser remote desktop can run here, and what to change if not. |
 
 Two things are intentionally *not* on the menu: two-factor sign-in (it belongs to the account, in
 the user menu) and the create/edit screens for a record (they are reached from the row they
 belong to — the list item stays highlighted while you are on them).
+
+## Settings screen
+
+**System → Settings** is tabbed (General · E-mail · Security · Data retention · Advanced) and each
+value carries one plain sentence saying what it does. Most values are read-only, because they are
+read from the environment once at boot: a read-only row shows a **Set by environment (`VAR_NAME`)**
+badge, **Default (`VAR_NAME`)** when the operator has not set it, or **Configured (`VAR_NAME`)**
+when the value differs from the built-in default but the variable is not visible to the running
+process (a cached configuration and a container environment do that). Change those in the
+environment and restart; the console cannot override them.
+
+The one editable section is **E-mail**: SMTP host, port, username, password, sender and encryption
+are stored in the `system_settings` table and apply only where an environment variable is unset, so
+a value pinned in the environment can never be silently replaced from the browser. The password is
+stored encrypted with the application key, is never rendered back, and an empty field keeps the
+saved one unless *Remove the saved password* is ticked.
+
+Edits do not save one field at a time: a sticky bar appears with **N unsaved changes**, **Discard**
+and **Save**, and the bar saves every changed field across all tabs in one go. The top of the
+General tab shows the effective RustDesk connection values (ID server, relay, API server, and
+whether a public key is set) with their source, because those must agree with the RustDesk servers
+themselves.
+
+**Advanced** holds the raw key/value grid that used to be the whole page. A key there has no effect
+unless some code reads it.
 
 Routes, URLs, permission strings and database values did not change in this rename. Only what the
 console *calls* a page did.

@@ -1197,6 +1197,271 @@
     });
   };
 
+  /* Settings screen: tabs, the raw key/value grid and the unsaved-changes bar */
+  function settingRow(key, value, canEdit) {
+    var $row = $(
+      '<div class="rd-card rd-card--quiet" data-setting-row>' +
+        '<div class="rd-card__body rd-stack rd-stack--sm">' +
+          '<div class="rd-form-grid rd-form-grid--2">' +
+            '<input class="rd-input rd-input--mono" name="setting_keys[]" placeholder="key" aria-label="Setting key">' +
+            '<input class="rd-input rd-input--mono" name="setting_values[]" placeholder="value" aria-label="Setting value">' +
+          '</div>' +
+          '<div class="rd-actions rd-actions--end">' +
+            '<button type="button" class="rd-btn rd-btn--ghost rd-set-remove" aria-label="Remove setting">' +
+              '<i class="ri-close-line" aria-hidden="true"></i> Remove' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+    $row.find('input[name="setting_keys[]"]').val(key || '');
+    $row.find('input[name="setting_values[]"]').val(value === null || typeof value === 'undefined' ? '' : String(value));
+    if (!canEdit) {
+      $row.find('.rd-set-remove').remove();
+    }
+    return $row;
+  }
+
+  // A form's comparable state. "pairs" forms compare as a key -> value map, so reordering
+  // nothing and re-adding a removed row are not counted as changes.
+  function trackedState($form) {
+    var state = {};
+    if ($form.attr('data-rd-track') === 'pairs') {
+      $form.find('[data-setting-row]').each(function () {
+        var key = $.trim($(this).find('input[name="setting_keys[]"]').val() || '');
+        if (key !== '') {
+          state[key] = $(this).find('input[name="setting_values[]"]').val() || '';
+        }
+      });
+      return state;
+    }
+
+    $form.find(':input[name]').not(':disabled').each(function () {
+      var $input = $(this);
+      state[$input.attr('name')] = $input.is(':checkbox') ? ($input.is(':checked') ? '1' : '') : String($input.val() || '');
+    });
+    return state;
+  }
+
+  function countChanges(initial, current) {
+    var changes = 0;
+    var seen = {};
+    $.each(current, function (key, value) {
+      seen[key] = true;
+      if (!Object.prototype.hasOwnProperty.call(initial, key) || initial[key] !== value) {
+        changes++;
+      }
+    });
+    $.each(initial, function (key) {
+      if (!seen[key]) {
+        changes++;
+      }
+    });
+    return changes;
+  }
+
+  RD.bindSettings = function (root) {
+    $(root || document).find('[data-rd-settings]').each(function () {
+      var $page = $(this);
+      if ($page.data('rdSettingsBound')) {
+        return;
+      }
+      $page.data('rdSettingsBound', true);
+
+      var canEdit = $page.attr('data-can-edit') === '1';
+      var $tabs = $page.find('[data-settings-tab]');
+      var $forms = $page.find('form[data-rd-track]');
+      var $bar = $page.find('[data-rd-savebar]');
+      var $rows = $page.find('#settingRows');
+      var $pairsForm = $rows.closest('form');
+      var saving = false;
+
+      function selectTab(name, focus) {
+        var $tab = $tabs.filter('[data-settings-tab="' + name + '"]');
+        if (!$tab.length) {
+          return;
+        }
+        $tabs.attr('aria-selected', 'false').attr('tabindex', '-1');
+        $tab.attr('aria-selected', 'true').attr('tabindex', '0');
+        $page.find('[data-settings-pane]').prop('hidden', true);
+        $page.find('[data-settings-pane="' + name + '"]').prop('hidden', false);
+        if (focus) {
+          $tab.trigger('focus');
+        }
+        if (window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(null, '', '#' + name);
+        }
+      }
+
+      $tabs.on('click', function () {
+        selectTab($(this).attr('data-settings-tab'), false);
+      });
+      $tabs.on('keydown', function (event) {
+        var index = $tabs.index(this);
+        var next = null;
+        if (event.key === 'ArrowRight') {
+          next = (index + 1) % $tabs.length;
+        } else if (event.key === 'ArrowLeft') {
+          next = (index - 1 + $tabs.length) % $tabs.length;
+        } else if (event.key === 'Home') {
+          next = 0;
+        } else if (event.key === 'End') {
+          next = $tabs.length - 1;
+        }
+        if (next !== null) {
+          event.preventDefault();
+          selectTab($tabs.eq(next).attr('data-settings-tab'), true);
+        }
+      });
+      var hash = (window.location.hash || '').replace(/^#/, '');
+      if (hash && /^[a-z-]+$/.test(hash)) {
+        selectTab(hash, false);
+      }
+
+      function renderPairs(map) {
+        $rows.empty();
+        var keys = Object.keys(map);
+        if (!keys.length && canEdit) {
+          $rows.append(settingRow('', '', canEdit));
+        }
+        keys.forEach(function (key) {
+          $rows.append(settingRow(key, map[key], canEdit));
+        });
+      }
+
+      if ($pairsForm.length) {
+        var stored = {};
+        try {
+          stored = JSON.parse($pairsForm.attr('data-settings') || '{}') || {};
+        } catch (error) {
+          stored = {};
+        }
+        renderPairs(stored);
+        $page.find('#addSetting').on('click', function () {
+          $rows.append(settingRow('', '', canEdit));
+          $rows.find('input[name="setting_keys[]"]').last().trigger('focus');
+          refresh();
+        });
+        $rows.on('click', '.rd-set-remove', function () {
+          $(this).closest('[data-setting-row]').remove();
+          refresh();
+        });
+      }
+
+      function snapshot() {
+        $forms.each(function () {
+          $(this).data('rdInitial', trackedState($(this)));
+        });
+      }
+
+      function pending() {
+        var total = 0;
+        $forms.each(function () {
+          var $form = $(this);
+          var changes = countChanges($form.data('rdInitial') || {}, trackedState($form));
+          $form.data('rdChanges', changes);
+          total += changes;
+        });
+        return total;
+      }
+
+      function refresh() {
+        if (!canEdit || !$bar.length) {
+          return;
+        }
+        var total = pending();
+        $bar.prop('hidden', total === 0);
+        $bar.find('[data-rd-savebar-count]').text(
+          total === 1 ? '1 unsaved change' : total + ' unsaved changes'
+        );
+      }
+
+      function discard() {
+        $forms.each(function () {
+          var $form = $(this);
+          var initial = $form.data('rdInitial') || {};
+          if ($form.attr('data-rd-track') === 'pairs') {
+            renderPairs(initial);
+            return;
+          }
+          $form.find(':input[name]').not(':disabled').each(function () {
+            var $input = $(this);
+            var value = initial[$input.attr('name')] || '';
+            if ($input.is(':checkbox')) {
+              $input.prop('checked', value === '1');
+            } else {
+              $input.val(value);
+            }
+          });
+        });
+        refresh();
+      }
+
+      function save() {
+        if (saving) {
+          return;
+        }
+        var $dirty = $forms.filter(function () {
+          return ($(this).data('rdChanges') || 0) > 0;
+        });
+        if (!$dirty.length) {
+          return;
+        }
+        saving = true;
+        var $save = $bar.find('[data-rd-savebar-save]');
+        $save.prop('disabled', true).attr('aria-busy', 'true');
+
+        var requests = $dirty.map(function () {
+          var $form = $(this);
+          return RD.api({
+            url: $form.data('url'),
+            method: ($form.data('method') || 'POST').toUpperCase(),
+            json: true,
+            data: serializeLiveForm($form)
+          }).done(function () {
+            var $password = $form.find('input[name="password"]');
+            if ($password.length && $password.val()) {
+              $password.attr('placeholder', $password.attr('data-saved-placeholder') || '');
+            }
+            $password.val('');
+            $form.find('input[name="clear_password"]').prop('checked', false);
+            $form.data('rdInitial', trackedState($form));
+          });
+        }).get();
+
+        $.when.apply($, requests).done(function () {
+          RD.toast('Settings saved', 'success');
+        }).fail(function (xhr) {
+          var response = (xhr && xhr.responseJSON) || {};
+          RD.toast(response.error || response.message || 'Some settings could not be saved', 'error');
+        }).always(function () {
+          saving = false;
+          $save.prop('disabled', false).attr('aria-busy', 'false');
+          refresh();
+        });
+      }
+
+      snapshot();
+      refresh();
+      $forms.on('input change', ':input', refresh);
+      $forms.on('submit', function (event) {
+        event.preventDefault();
+        refresh();
+        save();
+      });
+      $bar.find('[data-rd-savebar-save]').on('click', save);
+      $bar.find('[data-rd-savebar-discard]').on('click', discard);
+      $(window).on('beforeunload.rdSettings', function (event) {
+        if (canEdit && pending() > 0) {
+          event.preventDefault();
+          event.returnValue = '';
+          return '';
+        }
+        return undefined;
+      });
+    });
+  };
+
   /* Clipboard buttons */
   function fallbackCopy(source, text) {
     var temporary = null;
@@ -1305,6 +1570,7 @@
     RD.bindConfirms(document);
     RD.bindCombobox(document);
     RD.bindCopyButtons(document);
+    RD.bindSettings(document);
 
     // Page-level Blade scripts register their own ready handlers after this
     // bundle. Publish readiness on the next task so automation and extensions

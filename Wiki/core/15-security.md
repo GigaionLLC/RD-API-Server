@@ -494,6 +494,11 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   does not reveal a usable seed.
 - The same key also encrypts address-book peer passwords/hashes and undelivered OIDC sign-in
   results (since v1.7.0), so losing it also loses saved peer passwords.
+- The SMTP password saved on the settings screen (`system_settings` key `smtp.password`) is
+  encrypted with the same key and is never rendered back to a browser. Restoring a database
+  without its key leaves it unreadable, and the mailer then runs without a password until one is
+  entered again — the console asks rather than falling back to treating the ciphertext as the
+  password.
 - The runtime uses an explicit `APP_KEY` when configured; otherwise it generates and persists one
   at `storage/app/.appkey`. The database and that key are one backup unit. Restoring the database
   without the matching key makes existing authenticator secrets unreadable and keyed recovery
