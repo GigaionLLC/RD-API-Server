@@ -10,8 +10,8 @@ use App\Models\Strategy;
 use App\Models\User;
 use App\Services\AdminScopeService;
 use App\Services\DeviceIdentity;
-use App\Services\DeviceOnlineStatus;
 use App\Support\ClientVersion;
+use App\Support\DeviceFilter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -101,20 +101,7 @@ class DeviceController extends Controller
      */
     private function devicesQuery(User $actor, string $permission, string $q, ?string $status): Builder
     {
-        DeviceOnlineStatus::sweep();
-
-        return $this->scope->scopeDevices(Device::query(), $actor, $permission)
-            ->when($q !== '', fn (Builder $query) => $query->where(fn (Builder $w) => $w
-                ->where('rustdesk_id', 'like', "%{$q}%")
-                ->orWhere('hostname', 'like', "%{$q}%")
-                ->orWhere('alias', 'like', "%{$q}%")))
-            ->when($status === 'online', fn (Builder $query) => $query->where('is_online', true))
-            ->when($status === 'offline', fn (Builder $query) => $query->where('is_online', false))
-            // Advisory only: "reported a client older than the supported floor". A device that has
-            // never uploaded its sysinfo has no version and is not counted as outdated.
-            ->when($status === 'client_old', fn (Builder $query) => $query
-                ->whereNotNull('version_sort')
-                ->where('version_sort', '<', ClientVersion::floorKey()))
+        return DeviceFilter::apply($this->scope->scopeDevices(Device::query(), $actor, $permission), $q, $status)
             ->orderByDesc('last_online_at');
     }
 
@@ -271,6 +258,55 @@ class DeviceController extends Controller
         return redirect()
             ->route('admin.devices.index')
             ->with('status', 'Device deleted.');
+    }
+
+    /**
+     * DELETE /admin/devices/bulk-delete — delete the selected devices (or the whole filtered set).
+     *
+     * Deleting a fleet row is not recoverable from the console, so the request has to carry the
+     * literal word DELETE, typed by the operator: a mis-click cannot do it, and neither can a
+     * re-submitted form that never showed the dialog. The check is server-side — the dialog is a
+     * courtesy, not the control.
+     */
+    public function bulkDelete(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['array'],
+            'ids.*' => ['integer'],
+            'all' => ['nullable', 'boolean'],
+            'q' => ['nullable', 'string'],
+            'status' => ['nullable', 'string'],
+            'confirm' => ['required', 'string'],
+        ]);
+
+        if ($data['confirm'] !== 'DELETE') {
+            return back()->withErrors(['confirm' => 'Type DELETE to confirm deleting devices.']);
+        }
+
+        $actor = $request->user();
+
+        if ($request->boolean('all')) {
+            $query = $this->devicesQuery(
+                $actor,
+                'devices.edit',
+                trim((string) ($data['q'] ?? '')),
+                $data['status'] ?? null,
+            );
+        } else {
+            $ids = array_values(array_map('intval', $data['ids'] ?? []));
+            if ($ids === []) {
+                return back()->withErrors(['ids' => 'Select at least one device.']);
+            }
+
+            $this->scope->authorizeDeviceIds($actor, $ids, 'devices.edit');
+            $query = Device::query()->whereIn('id', $ids);
+        }
+
+        $count = $query->delete();
+
+        return redirect()
+            ->route('admin.devices.index')
+            ->with('status', "Deleted {$count} device(s).");
     }
 
     /**

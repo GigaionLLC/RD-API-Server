@@ -24,6 +24,7 @@ use App\Http\Controllers\Admin\StrategyController;
 use App\Http\Controllers\Admin\SupportController;
 use App\Http\Controllers\Admin\TwoFactorController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\UserSecurityController;
 use App\Http\Controllers\Admin\WebClientController;
 use App\Http\Controllers\Admin\WebhookController;
 use App\Http\Controllers\MetricsController;
@@ -74,6 +75,10 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::get('/admin/devices/export', [DeviceController::class, 'export'])->middleware('permission:devices.view')->name('admin.devices.export');
     Route::get('/admin/devices/search', [DeviceController::class, 'search'])->middleware('permission:devices.view')->name('admin.devices.search');
     Route::post('/admin/devices/bulk', [DeviceController::class, 'bulkUpdate'])->middleware('permission:devices.edit')->name('admin.devices.bulk');
+    // Bulk delete and bulk disconnect are their own endpoints rather than another `field` on the
+    // assign bar: one is destructive and one is a session control with a different permission.
+    Route::delete('/admin/devices/bulk-delete', [DeviceController::class, 'bulkDelete'])->middleware('permission:devices.edit')->name('admin.devices.bulk-delete');
+    Route::post('/admin/devices/disconnect', [SessionController::class, 'disconnectMany'])->middleware('permission:sessions.edit')->name('admin.devices.disconnect-many');
     // Browser remote desktop. The frame route returns the viewer document itself; the
     // browser then speaks the RustDesk protocol straight to hbbs/hbbr over WebSocket, so
     // this application is never in the media path.
@@ -91,6 +96,9 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     // A reinstall keeps the RustDesk id but not the uuid, so the device is refused until somebody
     // with device permission says "this is still the same machine".
     Route::post('/admin/devices/{device}/reset-identity', [DeviceController::class, 'resetIdentity'])->middleware('permission:devices.edit')->name('admin.devices.reset-identity');
+    // Per-device force-disconnect: every connection this device has open, delivered on its next
+    // heartbeat. It is a session control, so it needs `sessions.edit` like the sessions page.
+    Route::post('/admin/devices/{device}/disconnect', [SessionController::class, 'disconnectDevice'])->middleware('permission:sessions.edit')->name('admin.devices.disconnect');
     Route::delete('/admin/devices/{device}', [DeviceController::class, 'destroy'])->middleware('permission:devices.edit')->name('admin.devices.destroy');
 
     // Users
@@ -103,6 +111,18 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::put('/admin/users/{user}', [UserController::class, 'update'])->middleware('permission:users.edit')->name('admin.users.update');
     Route::put('/admin/users/{user}/password', [UserController::class, 'resetPassword'])->middleware('permission:users.edit')->name('admin.users.password');
     Route::delete('/admin/users/{user}', [UserController::class, 'destroy'])->middleware('permission:users.edit')->name('admin.users.destroy');
+    // Security actions on one account: end a console session, revoke a client token, reset the
+    // second factor, unlink a federated identity. They are separate endpoints because each is a
+    // distinct recovery decision with its own confirmation, and because a form cannot express them
+    // as fields of the account update.
+    Route::delete('/admin/users/{user}/sessions/{session}', [UserSecurityController::class, 'revokeSession'])
+        ->where('session', '[A-Za-z0-9]{8,128}')->middleware('permission:users.edit')->name('admin.users.sessions.destroy');
+    Route::delete('/admin/users/{user}/sessions', [UserSecurityController::class, 'revokeSessions'])->middleware('permission:users.edit')->name('admin.users.sessions.destroy-all');
+    Route::delete('/admin/users/{user}/tokens/{token}', [UserSecurityController::class, 'revokeToken'])->middleware('permission:users.edit')->name('admin.users.tokens.destroy');
+    Route::delete('/admin/users/{user}/tokens', [UserSecurityController::class, 'revokeTokens'])->middleware('permission:users.edit')->name('admin.users.tokens.destroy-all');
+    Route::post('/admin/users/{user}/two-factor/reset', [UserSecurityController::class, 'resetTwoFactor'])->middleware('permission:users.edit')->name('admin.users.two-factor.reset');
+    Route::delete('/admin/users/{user}/identities/{kind}/{identity}', [UserSecurityController::class, 'unlinkIdentity'])
+        ->whereIn('kind', ['ldap', 'sso'])->whereNumber('identity')->middleware('permission:users.edit')->name('admin.users.identities.destroy');
 
     // Groups (user groups)
     Route::get('/admin/groups/search', [GroupController::class, 'search'])->middleware('permission:groups.view')->name('admin.groups.search');

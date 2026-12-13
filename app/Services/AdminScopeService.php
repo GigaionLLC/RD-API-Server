@@ -455,6 +455,19 @@ class AdminScopeService
     }
 
     /**
+     * There is no delegated-role hierarchy that can safely compare two administrators.
+     * Until one exists, only a full administrator may modify another account that has
+     * full or delegated console authority. Delegated user managers may still manage every
+     * ordinary account.
+     */
+    public function authorizePrivilegedAccount(User $actor, User $subject): void
+    {
+        if (! $actor->is_admin && ($subject->is_admin || $subject->adminRoles()->exists())) {
+            abort(403, 'Only a full administrator may manage privileged accounts.');
+        }
+    }
+
+    /**
      * @return Collection<int, AdminRole>
      */
     private function roles(User $user): Collection

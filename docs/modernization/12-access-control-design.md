@@ -150,3 +150,16 @@ experience.
   collaborator rows remain available for a later re-enable, but non-owner read/write grants are
   dormant while `is_shared` is false. Disabled books are omitted from shared-profile discovery,
   and direct GUID requests cannot use a retained collaborator row to bypass that state.
+- **Per-account security actions are delegated, but never against privilege.** Ending an
+  account's console sessions, revoking its client tokens, resetting its two-factor enrollment,
+  and unlinking an LDAP/SSO identity all live on the user edit page and require `users.edit`
+  plus that account being inside the actor's scope. The same full-administrator rule as the rest
+  of the user surface applies: a delegated user manager cannot perform them against a full or
+  delegated administrator. Two deliberate asymmetries: the break-glass administrator's second
+  factor can only be cleared from a shell (`rustdesk:admin:reset --clear-2fa`), because a stolen
+  console session must not be able to strip it; and an account that requires SSO refuses to lose
+  its last linked identity, since no sign-in path would remain. Every action is recorded in the
+  console audit log, and removing the last identity warns that a local password has to follow.
+  Ending your own current session signs you out, which is the honest outcome rather than a
+  silent exception. Note that `sessions.edit` covers device-wide and bulk disconnect on the
+  device list, while ending *browser console* sessions is a `users.edit` action on the account.

@@ -2,6 +2,14 @@
 @section('title', 'Edit User')
 
 @section('content')
+    @include('admin.partials.flash')
+    @if ($errors->any())
+        {{-- Security actions below redirect back here, so a refusal has to be visible on this page. --}}
+        <div class="rd-callout rd-callout--danger" role="alert">
+            <i class="ri-error-warning-line rd-danger" aria-hidden="true"></i>
+            <div><strong>That change was not applied.</strong> {{ $errors->first() }}</div>
+        </div>
+    @endif
     <header class="rd-page-header">
         <div class="rd-page-header__copy">
             <div class="rd-page-header__eyebrow">People &amp; Access / Users</div>
@@ -166,6 +174,8 @@
             </div>
         </div>
         @endif
+
+        @include('admin.users.partials.security')
     </div>
 @endsection
 
