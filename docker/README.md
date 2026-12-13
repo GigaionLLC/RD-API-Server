@@ -14,7 +14,7 @@ digest prevents a registry tag from silently resolving to different bytes later.
 | Composer | 2.11.3 | `sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365` | both Dockerfiles |
 | PHP extension installer | 2.13.4 | `sha256:584fcc217b94a10187367552f6571cd8680ee4bf22bd752f1087a7d55e35e7de` | both Dockerfiles |
 | MariaDB | 11.8.10 | `sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088` | both Compose files, toolchain (`app`/`test`/`e2e`/`screenshots`), performance harness, `examples/full-stack`, `ci.yml`, `scripts/ci-runtime-smoke.sh` |
-| Mailpit | 1.34.0 | `sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e` | `docker/compose.toolchain.yml` (dev SMTP) |
+| Mailpit | 1.34.1 | `sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d` | `docker/compose.toolchain.yml` (dev SMTP) |
 | k6 | 1.8.3 | `sha256:2cd9cd09e4119340a122aaf06f30cf3009c19db23b87954909fba0d3eda58e08` | `docker/compose.performance.yml`, `ci.yml` (perf harness validation) |
 | RustDesk server (full-stack example) | 1.1.16 | `sha256:8ecdab65deb7c84652a626380e31d11a8f1fbafd97916d57f95c20628f943c00` | `examples/full-stack.docker-compose.yml` |
 
