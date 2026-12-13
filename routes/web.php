@@ -190,6 +190,7 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::get('/admin/client-config', [ClientConfigController::class, 'index'])->middleware('permission:deploy.view')->name('admin.client-config.index');
     Route::post('/admin/client-config', [ClientConfigController::class, 'generate'])->middleware('permission:deploy.view')->name('admin.client-config.generate');
     Route::get('/admin/client-config/options', [ClientConfigController::class, 'options'])->middleware('permission:deploy.view')->name('admin.client-config.options');
+    Route::post('/admin/client-config/options', [ClientConfigController::class, 'build'])->middleware('permission:deploy.view')->name('admin.client-config.build');
 
     // Outbound webhooks / notifications (Slack / Telegram / generic JSON).
     Route::get('/admin/webhooks', [WebhookController::class, 'index'])->middleware('permission:webhooks.view')->name('admin.webhooks.index');
