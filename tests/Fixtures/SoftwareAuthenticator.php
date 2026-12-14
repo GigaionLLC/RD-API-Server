@@ -168,12 +168,18 @@ final class SoftwareAuthenticator
             throw new RuntimeException('The test authenticator key has no EC coordinates.');
         }
 
+        // OpenSSL drops leading zero bytes, so roughly one key in 128 has a 31-byte coordinate.
+        // A real authenticator always sends fixed-width P-256 coordinates; pad to 32 bytes or the
+        // test fails at random (it did on CI for 1.10.0-beta.7).
+        $x = str_pad((string) $ec['x'], 32, "\0", STR_PAD_LEFT);
+        $y = str_pad((string) $ec['y'], 32, "\0", STR_PAD_LEFT);
+
         return (new Encoder)->encode([
             1 => 2,     // kty: EC2
             3 => -7,    // alg: ES256
             -1 => 1,    // crv: P-256
-            -2 => ByteStringObject::create((string) $ec['x']),
-            -3 => ByteStringObject::create((string) $ec['y']),
+            -2 => ByteStringObject::create($x),
+            -3 => ByteStringObject::create($y),
         ]);
     }
 
