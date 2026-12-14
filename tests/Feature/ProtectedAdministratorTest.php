@@ -126,7 +126,7 @@ class ProtectedAdministratorTest extends TestCase
     {
         $admin = $this->protectedAdmin();
 
-        $this->actingAs($this->otherFullAdmin())
+        $this->actingAs($this->otherFullAdmin())->confirmSensitiveAction()
             ->delete(route('admin.users.destroy', $admin))
             ->assertRedirect(route('admin.users.index'));
 

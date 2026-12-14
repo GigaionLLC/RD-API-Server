@@ -84,6 +84,16 @@
                 </button>
             </form>
 
+            @if (($passkeyCount ?? 0) > 0)
+                <div class="rd-auth__divider">or</div>
+                <div class="rd-stack rd-stack--sm">
+                    <button type="button" class="rd-btn rd-btn--ghost rd-btn--block" id="passkeyChallenge">
+                        <i class="ri-fingerprint-line" aria-hidden="true"></i> Use a passkey instead
+                    </button>
+                    <span class="rd-help rd-help--error" id="passkeyChallengeError" role="alert" hidden></span>
+                </div>
+            @endif
+
             <a href="{{ route('admin.login') }}" class="rd-btn rd-btn--ghost rd-btn--block">Cancel</a>
 
             <footer class="rd-auth__footer">{{ $emailMethod ? 'No email? Check your spam folder, then sign in again to receive a new code.' : 'If you no longer have access to your authenticator, use an unused recovery code.' }}</footer>
@@ -92,5 +102,38 @@
 </main>
 <script src="{{ asset('assets/vendor/jquery/jquery.min.js') }}"></script>
 <script src="{{ asset('assets/js/app.js') }}"></script>
+@if (($passkeyCount ?? 0) > 0)
+<script>
+    $(function () {
+        var $button = $('#passkeyChallenge');
+        var $error = $('#passkeyChallengeError');
+
+        if (!RD.webauthn.supported()) {
+            $button.closest('.rd-stack').remove();
+            $('.rd-auth__divider').last().remove();
+            return;
+        }
+
+        $button.on('click', function () {
+            $button.prop('disabled', true);
+            $error.prop('hidden', true).text('');
+
+            RD.webauthnCeremony({
+                optionsUrl: '{{ route('admin.2fa.challenge.passkey.options') }}',
+                verifyUrl: '{{ route('admin.2fa.challenge.passkey') }}',
+                create: false
+            }).done(function (response) {
+                window.location.assign(
+                    response && response.redirect ? response.redirect : '{{ route('admin.login') }}'
+                );
+            }).fail(function (message) {
+                $error.prop('hidden', false).text(String(message));
+            }).always(function () {
+                $button.prop('disabled', false);
+            });
+        });
+    });
+</script>
+@endif
 </body>
 </html>

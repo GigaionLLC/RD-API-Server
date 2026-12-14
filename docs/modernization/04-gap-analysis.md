@@ -50,13 +50,13 @@ catalog ([03](03-pro-feature-catalog.md)). Ratings are guidance, not gospel.
 | 11 | **Control Role (in‑session perms)** | ❌ | ★★ | L | Yes(≥1.4.5) | 12 perms delivered via the strategy/option push (#1). Do after #1. |
 | 12 | **Admin Role (scoped console)** | ❌ | ★★ | L | n/a | Replace boolean admin with role/permission matrix (Global/Individual/Group‑scoped). |
 | 13 | **Scoped API tokens + CLI** | ⚠️ | ★★ | M | n/a | `UserToken` is a session token. Add API keys with scopes (Device/Audit/User/Group/Strategy/AB) + a CLI. |
-| 14 | **Multiple relays + geo** | ⚠️ | ★ | L | needs hbbs | Single relay + `relay-servers` server‑cmd today. True geo lives in `hbbs`; API can manage the relay list. |
+| 14 | **Multiple relays + geo** | ❌ | ★ | L | needs hbbs | One relay, from `RUSTDESK_RELAY_SERVER`. No relay list: the `relay-servers` server‑cmd that would push one to hbbs is **not implemented** (see #20 — hbbs takes commands only on its loopback admin port). |
 | 15 | **Custom Client Generator** | ❌ | ★★ | XL | n/a | Full white‑label build needs a signing/build pipeline. Realistic subset: config‑string + filename‑encoding + `--config` helpers. |
 | 16 | **OIDC / SSO** | ✅ | — | — | — | GitHub/Google/OIDC/Linux.do/WebAuth + PKCE. Keep; add provider presets (Azure/Okta) UX. |
 | 17 | **LDAP / AD** | ✅ | — | — | — | Bind+search, admin/allow groups, sync. Ahead of Pro (which lacks LDAP groups). |
 | 18 | **Address books (personal + shared)** | ✅ | — | — | — | Collections + read/rw/full rules. Solid. |
 | 19 | **Connection & file audit** | ✅ | — | — | — | Have. Extend with alarm + console‑operation categories. |
-| 20 | **Server commands to hbbs/hbbr** | ✅ | — | — | — | Have (`relay-servers`, ip‑blocker, blacklist, bandwidth…). |
+| 20 | **Server commands to hbbs/hbbr** | ❌ | — | — | — | **Not implemented.** The `ServerCmd` model exists and nothing reads it: no route, controller, command or scheduled job touches hbbs/hbbr. It cannot be: both servers accept `relay-servers`, `blacklist-add`, `limit-speed` and friends only on a **non-WebSocket loopback TCP connection**, which is their unauthenticated admin console ([web-client-deployment.md §7](../web-client-deployment.md#7-never-tcp-proxy-21115-or-21117-from-localhost)). This application runs in its own container, so it is not loopback; a TCP proxy to make it look loopback would hand that console to every client that can reach the proxy. |
 | 21 | **WebSocket / web client self‑host** | ✅ | — | — | — | `ws-host` + bundled web client. Modernize UX. |
 | 22 | **Captcha / IP ban / login limiter** | ✅ | — | — | — | Have. |
 

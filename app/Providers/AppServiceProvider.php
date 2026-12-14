@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Services\SystemSettings;
 use App\Support\LoginThrottle;
 use App\Support\MariaDbConnectionBoundary;
+use App\Support\Rendezvous\HbbsPresence;
+use App\Support\Rendezvous\RelayPairing;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +21,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Both are configured from the environment and rebuilt per resolution, so a test (or
+        // a console command) that changes the configuration gets the class it configured.
+        $this->app->bind(HbbsPresence::class, fn (): HbbsPresence => HbbsPresence::fromConfig());
+        $this->app->bind(RelayPairing::class, fn (): RelayPairing => RelayPairing::fromConfig());
     }
 
     /**
@@ -97,6 +102,24 @@ class AppServiceProvider extends ServiceProvider
             'rd-audit-api',
             (int) config('rustdesk.audit_api_per_minute', 15000),
         ));
+
+        // Public install links (`/s/<token>`). The visitor is anonymous by construction, so the
+        // only thing that can be counted is the source address: every token shares one bucket, so
+        // a script cannot spray guesses across addresses, and a person following a link never
+        // comes close to the ceiling. An over-limit request gets a bare 429 and therefore learns
+        // nothing about the token it tried.
+        RateLimiter::for('install-share', fn (Request $request): Limit => Limit::perMinute(30)
+            ->by('rd-install-share:'.LoginThrottle::ipBucket($request->ip())));
+
+        // A switch-grant is sent once or twice per user switch and is fire-and-forget, so a source
+        // that sends more is either broken or probing. Each accepted request writes an audit row,
+        // which is exactly what a limiter has to bound.
+        RateLimiter::for('switch-grant', fn (Request $request): Limit => Limit::perMinute(60)
+            ->by('rd-switch-grant:'.LoginThrottle::ipBucket($request->ip()))
+            ->response(fn (): JsonResponse => response()->json(
+                ['accepted' => false, 'server_time' => now()->getTimestamp()],
+                429,
+            )));
     }
 
     /**

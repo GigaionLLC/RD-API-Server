@@ -126,16 +126,19 @@ class LoginAttemptLogTest extends TestCase
         $this->assertSame(1, LoginLog::where('failure_reason', 'throttled')->count());
     }
 
-    public function test_console_non_admin_is_recorded_as_failure(): void
+    public function test_console_non_admin_sign_in_is_recorded_as_success(): void
     {
+        // Since the self-service area exists, a client account signing in here is not a failure:
+        // it lands on `/me`. The attempt is still recorded, now as a completed sign-in.
         $user = User::create(['username' => 'plain', 'password' => self::PASSWORD, 'status' => User::STATUS_NORMAL]);
 
         $this->post('/admin/login', ['username' => 'plain', 'password' => self::PASSWORD])
-            ->assertSessionHasErrors('username');
+            ->assertRedirect(route('me.index'));
 
         $log = $this->onlyLog();
-        $this->assertSame('not_admin', $log->failure_reason);
+        $this->assertSame(LoginLog::STATUS_SUCCESS, $log->status);
         $this->assertSame($user->id, $log->user_id);
+        $this->assertNull($log->failure_reason);
     }
 
     // --- Admin console: second factor ------------------------------------------------------

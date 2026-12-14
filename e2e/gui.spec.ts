@@ -18,6 +18,17 @@ async function uiReady(page: Page) {
     await page.locator('html[data-rd-ready="true"]').waitFor({ state: 'attached', timeout: 30_000 });
 }
 
+// Console writes that can mint a credential or change who may sign in ask for one factor again.
+// Proving it once covers the next ten minutes, which is the whole of one test.
+async function confirmSensitiveAction(page: Page) {
+    await page.goto('/admin/confirm', { waitUntil: 'domcontentloaded' });
+    await page.fill('#confirm-password', PASS);
+    await Promise.all([
+        page.waitForURL(/\/admin$/, { waitUntil: 'domcontentloaded' }),
+        page.getByRole('button', { name: /confirm/i }).click({ noWaitAfter: true }),
+    ]);
+}
+
 // Create a personal address book and peer through the real client API. CI only seeds the admin.
 async function seedAddressBook(request: APIRequestContext, projectName: string) {
     const login = await request.post('/api/login', {
@@ -157,6 +168,21 @@ test('devices list reveals the bulk assignment workflow after selection', async 
     await expect(page.getByRole('dialog', { name: 'Apply bulk device change' })).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(apply).toBeFocused();
+
+    // Bulk delete is the one irreversible action, so it asks for the word to be typed instead of
+    // a yes/no dialog. The button stays disabled until it matches exactly.
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    const deleteDialog = page.getByRole('dialog', { name: 'Delete devices' });
+    await expect(deleteDialog).toBeVisible();
+    const runDelete = deleteDialog.getByRole('button', { name: 'Delete devices' });
+    await expect(runDelete).toBeDisabled();
+    await deleteDialog.locator('#bulkDeleteConfirm').fill('delete');
+    await expect(runDelete).toBeDisabled();
+    await deleteDialog.locator('#bulkDeleteConfirm').fill('DELETE');
+    await expect(runDelete).toBeEnabled();
+    await deleteDialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.locator('#bulkForm')).toBeVisible();
+
     await expectNoPageOverflow(page);
 });
 
@@ -725,6 +751,7 @@ test('sso role mapping screen creates a mapping and shows it in the list', async
     test.skip(testInfo.project.name !== 'desktop-dark', 'One project is enough for a CRUD walkthrough.');
 
     await signIn(page);
+    await confirmSensitiveAction(page);
 
     // A mapping needs a role to point at, so create one first.
     const roleName = `E2E Mapping Target ${Date.now()}`;
@@ -764,6 +791,7 @@ test('a global role cannot be selected as a mapping target while the opt-in is o
     test.skip(testInfo.project.name !== 'desktop-dark', 'Server-configuration dependent; one project suffices.');
 
     await signIn(page);
+    await confirmSensitiveAction(page);
 
     const roleName = `E2E Global ${Date.now()}`;
     await page.goto('/admin/roles/create', { waitUntil: 'domcontentloaded' });
@@ -779,4 +807,73 @@ test('a global role cannot be selected as a mapping target while the opt-in is o
     // The default build ships SSO_ROLE_MAPPING_ALLOW_GLOBAL unset, so the option must be inert.
     const globalOption = page.locator('#admin_role_id option', { hasText: roleName });
     await expect(globalOption).toBeDisabled();
+});
+
+test('connection rules: pick a subject and device, save, and check the tester', async ({ page, request }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-dark', 'One project is enough for a CRUD walkthrough.');
+
+    // A device must be known for the rule target and the tester. The e2e environment has
+    // auto-registration on, so one heartbeat is enough.
+    const deviceId = `e2e-rule-${Date.now()}`;
+    const heartbeat = await request.post('/api/heartbeat', {
+        data: { id: deviceId, uuid: `${deviceId}-uuid`, modified_at: 0 },
+    });
+    expect(heartbeat.ok()).toBeTruthy();
+
+    await signIn(page);
+    await page.goto('/admin/control-roles/create', { waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+
+    const roleName = `E2E Read-only ${Date.now()}`;
+    await page.fill('#name', roleName);
+    await page.check('input[name="perms[]"][value="clipboard"]');
+    await page.getByRole('button', { name: /create control role/i }).click();
+    await page.waitForURL(/\/admin\/control-roles$/, { waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+    await expect(page.locator('.rd-callout--warning')).toContainText('Not enforced yet');
+
+    await page.goto('/admin/access-rules/create', { waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+
+    const ruleName = `E2E Rule ${Date.now()}`;
+    await page.fill('#name', ruleName);
+    await page.fill('#priority', '1');
+    await page.fill('#subject_user', 'admin');
+    await page.locator('.rd-combo__menu.is-open .rd-combo__item').first().click();
+    await expect(page.locator('#subject_user_id')).not.toHaveValue('');
+
+    await page.check('input[name="target_scope"][value="device"]');
+    await page.fill('#target_device', deviceId);
+    await page.locator('.rd-combo__menu.is-open .rd-combo__item').first().click();
+    await expect(page.locator('#target_device_id')).not.toHaveValue('');
+
+    await page.selectOption('#control_role_id', { label: roleName });
+    await page.getByRole('button', { name: /create rule/i }).click();
+    await page.waitForURL(/\/admin\/access-rules$/, { waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+
+    const row = page.locator('.rd-table tbody tr', { hasText: ruleName });
+    await expect(row).toContainText('Allow');
+    await expect(row).toContainText(roleName);
+    await expectNoPageOverflow(page);
+
+    // The tester runs the enforcement evaluator, so this is the decision the server would act on.
+    const testerUserCombo = page.locator('[data-access-tester] .rd-combo').nth(0);
+    const testerDeviceCombo = page.locator('[data-access-tester] .rd-combo').nth(1);
+
+    await page.fill('#test_user', 'admin');
+    await testerUserCombo.locator('.rd-combo__menu.is-open .rd-combo__item').first().click();
+    await page.fill('#test_device', deviceId);
+    await testerDeviceCombo.locator('.rd-combo__menu.is-open .rd-combo__item').first().click();
+    await page.getByRole('button', { name: /check access/i }).click();
+
+    const verdict = page.locator('[data-access-tester-result] .rd-callout');
+    await expect(verdict).toContainText('Allowed');
+    await expect(verdict).toContainText(ruleName);
+
+    await row.getByRole('button', { name: /delete rule/i }).click();
+    await expect(page.getByRole('dialog', { name: 'Confirm action' })).toBeVisible();
+    await page.getByRole('button', { name: /^confirm$/i }).click();
+    await page.waitForURL(/\/admin\/access-rules$/, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.rd-table tbody tr', { hasText: ruleName })).toHaveCount(0);
 });

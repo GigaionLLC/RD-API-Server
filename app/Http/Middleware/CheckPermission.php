@@ -28,6 +28,10 @@ class CheckPermission
         'webhooks.edit',
         'oauth.edit',
         'roles.edit',
+        // A public install link publishes this server's connection details to anyone holding the
+        // address. No user, device or group bounds that audience, so a group- or self-scoped role
+        // must not be able to mint one.
+        'deploy.share',
     ];
 
     public function __construct(private readonly AdminScopeService $scope) {}

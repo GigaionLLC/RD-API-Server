@@ -7,13 +7,16 @@ use App\Models\Device;
 use App\Models\User;
 use App\Services\AdminScopeService;
 use App\Services\DeviceOnlineStatus;
+use App\Services\RelayProbeService;
 use App\Services\ServerKeyService;
 use App\Services\WebClientDiagnosticsService;
+use App\Services\WebClientSessions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -43,6 +46,8 @@ class WebClientController extends Controller
         private readonly AdminScopeService $scope,
         private readonly WebClientDiagnosticsService $diagnostics,
         private readonly ServerKeyService $serverKeys,
+        private readonly WebClientSessions $sessions,
+        private readonly RelayProbeService $relayProbe,
     ) {}
 
     /**
@@ -58,6 +63,43 @@ class WebClientController extends Controller
         return view('admin.web_client.diagnostics', [
             'report' => $this->diagnostics->report($request),
         ]);
+    }
+
+    /**
+     * Run the end-to-end relay check and show what happened on the diagnostics page.
+     *
+     * A TCP connection to the relay port — the check the page already makes — only proves
+     * something is listening. hbbr is silent until it has paired two connections, so a
+     * wrong licence key, an intermediary, or a different service on 21117 all pass it. This
+     * opens the two connections a real session would, pairs them with a fresh uuid and the
+     * server's public key, and requires bytes to cross.
+     *
+     * Redirects rather than answering JSON so the page keeps working without JavaScript, and
+     * so the result survives a reload instead of living in an element that a second press
+     * overwrites. The target is never taken from the request: it is the relay this
+     * deployment is configured with, which is what keeps this from being an SSRF primitive.
+     */
+    public function probeRelay(Request $request): RedirectResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        // Two outbound connections and a round trip per press is cheap, but a held-down key
+        // or a script should not be able to spend the relay's attention on it.
+        $allowed = RateLimiter::attempt(
+            'rd-relay-probe:'.$actor->getAuthIdentifier(),
+            max(1, (int) config('rustdesk.relay_probe.per_minute', 6)),
+            fn (): bool => true,
+            60,
+        );
+
+        if (! $allowed) {
+            return redirect()->route('admin.web-client.diagnostics')
+                ->with('relay_probe_error', 'Too many relay checks in the last minute. Wait a moment and try again.');
+        }
+
+        return redirect()->route('admin.web-client.diagnostics')
+            ->with('relay_probe', $this->relayProbe->probe());
     }
 
     /**
@@ -104,7 +146,9 @@ class WebClientController extends Controller
 
         $this->authorizePeer($actor, $peer);
 
-        return $this->viewerDocument($this->clientConfig(null, $actor, $peer));
+        $session = $this->sessions->start($actor, $request, $peer);
+
+        return $this->viewerDocument($this->clientConfig(null, $actor, $peer, $session->viewer_id));
     }
 
     /**
@@ -155,7 +199,9 @@ class WebClientController extends Controller
             throw new NotFoundHttpException;
         }
 
-        return $this->viewerDocument($this->clientConfig($device, $actor));
+        $session = $this->sessions->start($actor, $request, (string) $device->rustdesk_id);
+
+        return $this->viewerDocument($this->clientConfig($device, $actor, '', $session->viewer_id));
     }
 
     /**
@@ -235,7 +281,7 @@ class WebClientController extends Controller
      *                               the device list, which a support desk regularly does.
      * @return array<string, mixed>
      */
-    private function clientConfig(?Device $device, User $actor, string $peerId = ''): array
+    private function clientConfig(?Device $device, User $actor, string $peerId = '', ?string $viewerId = null): array
     {
         $idServer = (string) config('rustdesk.id_server');
         $relayServer = (string) config('rustdesk.relay_server');
@@ -255,6 +301,11 @@ class WebClientController extends Controller
             'peerLabel' => $device
                 ? ($device->alias ?: ($device->hostname ?: $device->rustdesk_id))
                 : $peerId,
+            // The peer id this session presents to hbbs and to the controlled device. It is what
+            // the device reports back in its connection audit, so one id per viewer document is
+            // what makes a browser connection attributable to a panel user. Absent on the page
+            // that only previews endpoints (no session has been started there).
+            'myId' => $viewerId,
             // Shown in the peer's connection manager, so the operator is identifiable there.
             'myName' => (string) ($actor->username ?: 'operator'),
             // Fail closed. This deployment always knows the server key, so a handshake

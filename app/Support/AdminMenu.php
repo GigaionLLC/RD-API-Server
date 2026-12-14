@@ -94,6 +94,7 @@ final class AdminMenu
                     self::item('client-options', 'Client settings builder', 'Available options', 'ri-list-check-2', 'admin.client-config.options', 'deploy.view', ['admin.client-config.options']),
                     self::item('strategies', 'Device policies', 'Strategies', 'ri-settings-5-line', 'admin.strategies.index', 'strategies.view', ['admin.strategies.*']),
                     self::item('deploy-tokens', 'Install tokens', 'Deploy tokens', 'ri-key-2-line', 'admin.deploy-tokens.index', 'deploy.view', ['admin.deploy-tokens.*']),
+                    self::item('install-shares', 'Install links', null, 'ri-link-m', 'admin.install-shares.index', 'deploy.view', ['admin.install-shares.*']),
                 ],
             ],
             [
@@ -103,6 +104,8 @@ final class AdminMenu
                 'items' => [
                     self::item('users', 'Users', null, 'ri-user-line', 'admin.users.index', 'users.view', ['admin.users.*']),
                     self::item('groups', 'User groups', null, 'ri-group-line', 'admin.groups.index', 'groups.view', ['admin.groups.*']),
+                    // Who may reach which device — the enforced rule list and its tester.
+                    self::item('access-rules', 'Connection rules', 'Access rules', 'ri-shield-keyhole-line', 'admin.access-rules.index', 'access_rules.view', ['admin.access-rules.*', 'admin.control-roles.*']),
                     self::item('address-books', 'Shared address books', 'Address books', 'ri-book-2-line', 'admin.address-books.index', 'address_books.view', ['admin.address-books.*']),
                     self::item('roles', 'Admin roles', null, 'ri-shield-user-line', 'admin.roles.index', 'roles.view', ['admin.roles.*']),
                 ],
@@ -151,6 +154,8 @@ final class AdminMenu
                 'items' => [
                     self::item('settings', 'Settings', null, 'ri-tools-line', 'admin.settings.index', 'settings.view', ['admin.settings.*']),
                     self::item('support', 'Support report', null, 'ri-bug-line', 'admin.support', 'settings.view', ['admin.support', 'admin.support.download']),
+                    self::item('about', 'About', null, 'ri-information-line', 'admin.about', 'settings.view', ['admin.about']),
+                    self::item('logs', 'Server logs', 'Application log', 'ri-file-list-3-line', 'admin.logs.index', 'settings.view', ['admin.logs.*']),
                     self::item('diagnostics', 'Diagnostics', 'Remote diagnostics', 'ri-stethoscope-line', 'admin.web-client.diagnostics', 'settings.view', ['admin.web-client.*']),
                 ],
             ],

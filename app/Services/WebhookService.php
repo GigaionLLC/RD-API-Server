@@ -13,7 +13,8 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Delivers server events to configured outbound webhooks (Slack / Telegram / generic JSON).
+ * Delivers server events to configured outbound webhooks (Slack / Telegram / Discord / ntfy /
+ * generic JSON).
  *
  * Delivery is synchronous and best-effort with a short timeout, so it works without a queue
  * worker running (the simple single-container deployment). It never throws — a failing or slow
@@ -38,7 +39,10 @@ class WebhookService
     /** Deprecated: HMAC-SHA256 over the raw body only (replayable). Removed in a later release. */
     public const LEGACY_SIGNATURE_HEADER = 'X-RustDesk-Signature';
 
-    public function __construct(private readonly WebhookDestinationGuard $destinationGuard) {}
+    public function __construct(
+        private readonly WebhookDestinationGuard $destinationGuard,
+        private readonly MetricsCollector $metrics,
+    ) {}
 
     /**
      * Fan a server event out to every enabled webhook subscribed to it.
@@ -113,6 +117,12 @@ class WebhookService
 
         $attempts = $delivery->attempts + 1;
 
+        // Counted per attempt, not per delivery: a destination that is down fails every retry,
+        // and "this endpoint has not accepted a message for an hour" is the thing to alert on.
+        if (! $ok) {
+            $this->metrics->increment(MetricsCollector::WEBHOOK_FAILURES, ['type' => (string) $hook->type]);
+        }
+
         $delivery->forceFill([
             'attempts' => $attempts,
             'status' => $ok ? WebhookDelivery::STATUS_SUCCESS : WebhookDelivery::STATUS_FAILED,
@@ -154,6 +164,10 @@ class WebhookService
             Webhook::TYPE_SLACK => $request
                 ->asJson()
                 ->post($hook->url, ['text' => $summary]),
+            Webhook::TYPE_DISCORD => $request
+                ->asJson()
+                ->post($hook->url, $this->discordPayload($summary)),
+            Webhook::TYPE_NTFY => $this->postNtfy($request, $hook, $event, $summary),
             Webhook::TYPE_TELEGRAM => $request
                 ->asJson()
                 ->post($hook->url, [
@@ -162,6 +176,76 @@ class WebhookService
                     'disable_web_page_preview' => true,
                 ]),
             default => $this->postGeneric($request, $hook, $event, $summary, $payload),
+        };
+    }
+
+    /**
+     * Discord executes a plain-text `content` field. `allowed_mentions` is emptied on purpose:
+     * the text is built from operator-controlled data such as a device hostname, and a hostname
+     * of `@everyone` must not ping a whole server.
+     *
+     * @return array<string, mixed>
+     */
+    private function discordPayload(string $summary): array
+    {
+        return [
+            'content' => Str::limit($summary, 1900, '…'),
+            'allowed_mentions' => ['parse' => []],
+        ];
+    }
+
+    /**
+     * ntfy publishes the message as the request body to a topic URL. The display title and
+     * priority travel as headers, and an access token (stored as the webhook secret) becomes a
+     * bearer credential — ntfy protects publishing with a token, not a query parameter.
+     */
+    private function postNtfy(PendingRequest $request, Webhook $hook, string $event, string $summary): Response
+    {
+        $headers = [
+            'Title' => $this->ntfyTitle($event),
+            'Priority' => $this->ntfyPriority($event),
+            'Tags' => $this->ntfyTag($event),
+        ];
+
+        if (! empty($hook->secret)) {
+            $headers['Authorization'] = 'Bearer '.$hook->secret;
+        }
+
+        return $request
+            ->withHeaders($headers)
+            ->withBody($summary, 'text/plain; charset=utf-8')
+            ->post($hook->url);
+    }
+
+    /** ntfy shows this above the message; the topic is already the destination. */
+    private function ntfyTitle(string $event): string
+    {
+        return match ($event) {
+            'alarm.raised' => 'RustDesk alarm',
+            'connection.new' => 'RustDesk session started',
+            'connection.closed' => 'RustDesk session ended',
+            'device.new' => 'RustDesk device registered',
+            default => 'RustDesk event',
+        };
+    }
+
+    /**
+     * ntfy priority scale is 1 (min) to 5 (max); 3 is the default. Alarms are what an operator
+     * should look at now, so they go out at 4 rather than as another silent notification.
+     */
+    private function ntfyPriority(string $event): int
+    {
+        return $event === 'alarm.raised' ? 4 : 3;
+    }
+
+    private function ntfyTag(string $event): string
+    {
+        return match ($event) {
+            'alarm.raised' => 'warning',
+            'connection.new' => 'arrow_forward',
+            'connection.closed' => 'checkered_flag',
+            'device.new' => 'new',
+            default => 'bell',
         };
     }
 
@@ -224,6 +308,7 @@ class WebhookService
             'connection.new' => '🟢 RustDesk session started'.$suffix,
             'connection.closed' => '⚪ RustDesk session ended'.$suffix,
             'device.new' => '🆕 RustDesk device registered'.$suffix,
+            'device.rebound' => 'RustDesk device re-bound'.$suffix,
             default => 'RustDesk event '.$event.$suffix,
         };
     }

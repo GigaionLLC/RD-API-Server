@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * An audit record of a connection event between peers.
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable([
     'guid', 'action', 'conn_id', 'peer_id', 'from_peer', 'from_name', 'ip', 'session_id',
     'type', 'primary_auth', 'two_factor', 'conn_audit_ref', 'uuid', 'client_nonce', 'closed_at',
-    'note',
+    'note', 'web_client_session_id',
 ])]
 class AuditConn extends Model
 {
@@ -25,6 +26,26 @@ class AuditConn extends Model
     public const ACTION_NEW = 'new';
 
     public const ACTION_CLOSE = 'close';
+
+    /**
+     * The browser-viewer session that started this connection, when the controlled device reported
+     * a viewer id (App\Services\WebClientSessions). Null for installed clients and for rows written
+     * before attribution existed.
+     *
+     * @return BelongsTo<WebClientSession, $this>
+     */
+    public function webClientSession(): BelongsTo
+    {
+        return $this->belongsTo(WebClientSession::class);
+    }
+
+    /**
+     * The panel user behind a browser-viewer connection, or null for an ordinary client.
+     */
+    public function browserOperator(): ?User
+    {
+        return $this->webClientSession?->user;
+    }
 
     /**
      * First-factor method the controller used against the controlled device.
@@ -48,6 +69,23 @@ class AuditConn extends Model
     public const TWO_FACTOR = [
         1 => 'TOTP',
         2 => 'Trusted device',
+    ];
+
+    /**
+     * The RustDesk connection type carried on a "new" event (`type` column).
+     *
+     * Lives here rather than in the view because the live-session page and its polled refresh
+     * both render it, and two copies of a wire enum is how a table starts describing a session
+     * two different ways.
+     *
+     * @var array<int, string>
+     */
+    public const CONNECTION_TYPES = [
+        0 => 'Remote Desktop',
+        1 => 'File Transfer',
+        2 => 'Port Transfer',
+        3 => 'View Camera',
+        4 => 'Terminal',
     ];
 
     /**

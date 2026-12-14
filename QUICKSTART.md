@@ -2,6 +2,17 @@
 
 Self-host RD‑API‑Server (admin console + client API for the RustDesk client) in one command.
 
+## Requirements
+
+- **RustDesk client 1.4.9 or newer.** Older clients still connect and check in, but they are not
+  supported: this server has no legacy endpoints for them (for example `GET /api/ab`). The device
+  list badges and filters them, and the Setup guide step "Clients are 1.4.9 or newer" completes
+  only when no device reports an older version. Set `RUSTDESK_MIN_CLIENT_VERSION` to raise the
+  floor; leave it unset to follow the catalog default. Details: [docs/compatibility.md](docs/compatibility.md).
+- **rustdesk-server 1.1.16** for `hbbs`/`hbbr` (1.1.15 or newer if you use the browser viewer).
+- **MariaDB 11.8 / InnoDB** — the only supported database.
+- Docker, or PHP 8.5 + Composer for a source install.
+
 ## 1. Set first-run secrets and run it
 
 Create a `.env` file next to `docker-compose.yml`. Generate unique values with a password
@@ -33,6 +44,7 @@ external-only deployment, maintain a custom Compose definition/override that rem
 both the `db` service and the app's `depends_on` entry.
 
 - **Admin console:** http://localhost:21114/admin
+- **My account (self-service):** http://localhost:21114/me — for ordinary client accounts; administrators land in the console instead
 - **Client API base:** http://localhost:21114/api
 - **Initial login:** `admin` / the `ADMIN_PASS` you supplied, or the generated password shown in the container log.
 
@@ -65,14 +77,38 @@ the database and the environment, never from a tick box, so it cannot drift from
 1. **Server connection details** — the ID server, public key and API address clients are given.
 2. **Secure your admin account** — two-factor sign-in for the account that manages everything.
 3. **Get clients onto this server** — at least one device has reported in.
-4. **Default device group** — where a new device lands, and what a strategy can target.
-5. **Default strategy** — the settings every device without a more specific assignment receives.
+4. **Clients are 1.4.9 or newer** — no device reports a client below the supported floor
+   (set by `RUSTDESK_MIN_CLIENT_VERSION`). Done when no device reports an older version; a
+   device on an older client keeps working, it is only flagged.
+5. **Default device group** — where a new device lands, and what a strategy can target.
+6. **Default strategy** — the settings every device without a more specific assignment receives.
 
 Below those, the optional steps cover strategy assignments, users and groups, single sign-on,
 shared address books, and the settings that only the device itself can apply. Every step links
 to the page where it is done; the guide only reads state and never changes anything. Until the
 required steps are complete, the dashboard carries a card with "N of M required steps done" and
 a link back to the guide.
+
+### Signing in without a password, and the extra step before risky changes
+
+**Two-factor sign-in** (user menu → two-factor) can register **passkeys** next to the
+authenticator app: *Add a passkey* asks the browser or the operating system for Face ID, Touch ID,
+Windows Hello or a security key, and the registered key then appears in the list where it can be
+renamed or removed (ten per account). With a passkey registered, the login page offers **Sign in
+with a passkey** — no username or password — and the two-factor challenge offers **Use a passkey
+instead** of typing a code. Passkeys are bound to the console's host name, so serving the console
+under a new name means registering them again. Allowing it needs nothing beyond `APP_URL`; only a
+proxy that publishes a different external host needs `WEBAUTHN_RP_ID` / `WEBAUTHN_ALLOWED_ORIGINS`.
+
+Creating or rotating API keys, changing roles and permissions, resetting someone else's password,
+deleting an account, changing single sign-on wiring and granting address-book sharing ask for one
+factor again (password, authenticator/recovery code or passkey) and stay unlocked for ten minutes.
+That is deliberate: an unattended session should not be able to mint a key or delete an operator.
+
+**Forgot your password?** appears on the login page once a real mail transport is configured
+(`MAIL_MAILER=smtp`, not `log` or `array`). It answers the same sentence for every address, mails a
+link that works once for thirty minutes, and signs every session of that account out when the new
+password is set. LDAP and single sign-on accounts recover at the directory or provider, not here.
 
 ### Rolling out configured clients and enrolling devices
 
@@ -89,6 +125,14 @@ server — encoded exactly like the config string (`rustdesk-licensed-<payload>.
 for a key that contains `/` and for an API server that is only reachable over https on port 443.
 Keep the name exactly as generated: the client stops reading it at the first `--` it finds, so
 editing the encoded part breaks it.
+
+**Handing the steps to someone else.** The same content has two ready-made pages: `/me/install` for
+any signed-in account (it detects the visitor's operating system, with tabs to override it), and
+**Install links** (Deploy & configure clients) for people who have no account here. A link carries
+a label, a deadline (1 hour to 30 days, or a date) and an optional view cap; its address is shown
+once and only its SHA-256 digest is stored. Sharing is **off** until you turn it on there, and
+every link responds with the same 404 once it expires, is revoked or runs out of views. See
+[docs/install-links.md](docs/install-links.md).
 
 **Devices do not appear under All devices or Waiting for approval?** That is the default enrollment
 policy (§5): an unknown client is answered with `{}` from heartbeat and `ID_NOT_FOUND` from
@@ -333,6 +377,21 @@ RUSTDESK_EXPIRED_RECORD_GRACE_DAYS=7
 Both prune commands need the scheduler cron (`* * * * * php artisan schedule:run`); they can
 also be run by hand: `php artisan audit:prune [--days=N]`, `php artisan rd:prune-expired [--grace=N]`.
 
+**Watching it.** `GET /healthz` answers `200`/`503` for a load balancer and needs no token. The
+metrics endpoint needs the cron entry below even when nothing else does: `metrics:snapshot` runs
+every minute and is what moves most gauges — including
+`rustdesk_scheduler_last_run_timestamp_seconds`, so a missing cron shows up as an alert instead of
+looking like a quiet fleet. Ready-made Prometheus rules, a Grafana dashboard and a compose example
+live in **[deploy/monitoring/](deploy/monitoring/README.md)**; the metric reference is
+**[docs/monitoring/metrics.md](docs/monitoring/metrics.md)**. The console's devices, dashboard and
+sessions pages poll their own JSON every 15 seconds (paused while the tab is hidden), and
+**System → Server logs** tails the application log with a level filter, a download, and
+credential masking.
+
+```cron
+* * * * * cd /app && php artisan schedule:run >> /dev/null 2>&1
+```
+
 These are the secure defaults. Existing approved devices continue reporting normally, while an
 unknown stock client receives `{}` from heartbeat and `ID_NOT_FOUND` from sysinfo until it is
 deployed or approved. Legacy first-seen enrollment can be restored only by setting
@@ -425,8 +484,12 @@ skipped entirely, so a local administrator is always the way back in if your pro
 mappings screen lists recent sign-in reconciliations and the reason each one did or did not change
 anything.
 
-**Webhooks** (Slack / Telegram / generic) are configured in the console under **Webhooks** — no
-env needed. Failed deliveries retry automatically if the scheduler cron is running; add it to
+**Webhooks** (Slack / Telegram / Discord / ntfy / generic) are configured in the console under
+**Webhooks** — no env needed. Leave the type on **Detect from URL** and paste the destination, or
+pick a format explicitly for a self-hosted or compatible endpoint (say, a private ntfy server):
+`https://ntfy.example.com/ops` is recognised by the `ntfy` host label, a Discord channel webhook by
+its `discord.com` host, and an unrelated endpoint stays generic unless you say otherwise.
+Failed deliveries retry automatically if the scheduler cron is running; add it to
 keep retries flowing:
 
 ```bash

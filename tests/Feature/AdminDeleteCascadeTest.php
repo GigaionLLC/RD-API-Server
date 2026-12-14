@@ -196,6 +196,7 @@ class AdminDeleteCascadeTest extends TestCase
         ]);
 
         $this->actingAs($admin)
+            ->confirmSensitiveAction()
             ->delete(route('admin.users.destroy', $user))
             ->assertRedirect(route('admin.users.index'))
             ->assertSessionHas('status', 'User deleted. Their devices are now unassigned and their tokens revoked.');

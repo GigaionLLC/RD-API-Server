@@ -10,9 +10,21 @@
                 <h1 class="rd-page-header__title">Install &amp; connect</h1>
                 <p class="rd-page-header__description">Everything a new machine needs to reach this server: the connection values, an install command or QR code per platform, and the file name to hand out. Nothing here changes the server's own settings.</p>
             </div>
+            <div class="rd-page-header__actions">
+                <a href="{{ route('me.install') }}" class="rd-btn rd-btn--ghost"><i class="ri-download-2-line" aria-hidden="true"></i> Installer page</a>
+            </div>
         </header>
 
         @include('admin.client_config.subnav', ['clientConfigPage' => 'generate'])
+
+        <div class="rd-callout rd-callout--warning" role="status">
+            <i class="ri-smartphone-line" aria-hidden="true"></i>
+            <p>
+                <strong>Clients must be RustDesk {{ e($minClientVersion ?? \App\Support\ClientVersion::floor()) }} or newer.</strong>
+                Older clients still connect, but they are not supported and the device list badges them,
+                so install a current client. The floor is set by <code>RUSTDESK_MIN_CLIENT_VERSION</code>.
+            </p>
+        </div>
 
         <ol class="rd-config-steps" aria-label="Client configuration workflow">
             <li class="rd-config-steps__item {{ $configString ? 'is-complete' : 'is-current' }}"><div><strong>Configure</strong><small>Server endpoints and key</small></div></li>

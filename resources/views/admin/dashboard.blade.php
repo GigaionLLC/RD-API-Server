@@ -16,6 +16,10 @@
     $chartCategories = $chartCategories ?? [];
     // Required setup steps still to do; the card disappears once none are left.
     $setup = $setup ?? ['done' => 0, 'total' => 0, 'remaining' => 0];
+    // Server health rows (App\Services\ServerHealth) and the operator's announcement.
+    $health = $health ?? [];
+    $healthStatus = $healthStatus ?? 'unknown';
+    $announcement = $announcement ?? ['html' => null, 'level' => 'info', 'updated_at' => null, 'text' => ''];
 @endphp
 
 @section('content')
@@ -28,6 +32,10 @@
                 <p class="rd-page-header__description">
                     How many devices this server knows, how many are online now, and what connected recently.
                 </p>
+                <p class="rd-live" id="dashboardLive" data-live-state="live" role="status" aria-live="off">
+                    <span class="rd-live__dot" aria-hidden="true"></span>
+                    <span class="rd-live__text">Live</span>
+                </p>
             </div>
             @if (auth()->user()?->hasPermission('devices.view'))
                 <div class="rd-page-header__actions">
@@ -37,6 +45,36 @@
                 </div>
             @endif
         </header>
+
+        @if (! empty($announcement['html']))
+            @php
+                // Levels map onto the callout tones the design system already defines.
+                $announcementTone = match ($announcement['level'] ?? 'info') {
+                    'critical' => 'danger',
+                    'warning' => 'warning',
+                    default => 'info',
+                };
+                $announcementIcon = match ($announcementTone) {
+                    'danger' => 'ri-error-warning-line',
+                    'warning' => 'ri-alert-line',
+                    default => 'ri-megaphone-line',
+                };
+            @endphp
+            <section class="rd-announcement" aria-labelledby="announcement-title">
+                <div class="rd-callout rd-callout--{{ $announcementTone }}">
+                    <i class="{{ $announcementIcon }}" aria-hidden="true"></i>
+                    <div>
+                        <p class="rd-card__eyebrow" id="announcement-title">
+                            Announcement
+                            @if ($announcement['updated_at'])
+                                <span class="rd-muted">· posted {{ $announcement['updated_at']->diffForHumans() }}</span>
+                            @endif
+                        </p>
+                        <div class="rd-announcement__body">{!! $announcement['html'] !!}</div>
+                    </div>
+                </div>
+            </section>
+        @endif
 
         @if ($setup['remaining'] > 0)
             <section class="rd-card rd-card--quiet" aria-labelledby="setup-progress-title">
@@ -62,9 +100,9 @@
 
         <section aria-labelledby="fleet-summary-title">
             <h2 class="visually-hidden" id="fleet-summary-title">Fleet summary</h2>
-            <div class="rd-summary">
+            <div class="rd-summary rd-summary--five">
                 @foreach ($stats as $s)
-                    <article class="rd-summary__item rd-summary__item--{{ $s['tone'] }}">
+                    <article class="rd-summary__item rd-summary__item--{{ $s['tone'] }}" data-live-tile="{{ $s['key'] ?? '' }}">
                         <span class="rd-summary__icon" aria-hidden="true"><i class="{{ $s['icon'] }}"></i></span>
                         <div>
                             <p class="rd-summary__label">{{ $s['label'] }}</p>
@@ -147,6 +185,68 @@
                 </div>
             </section>
         </div>
+
+        <section class="rd-card rd-card--flush" aria-labelledby="server-health-title">
+            <div class="rd-card__header">
+                <div>
+                    <p class="rd-card__eyebrow">Operability</p>
+                    <h2 class="rd-card__title" id="server-health-title">Server health</h2>
+                    <p class="rd-help">Checked on this page load. No credentials are shown here — only whether a value is set.</p>
+                </div>
+                <span class="rd-badge rd-badge--{{ $healthStatus === 'ok' ? 'online' : ($healthStatus === 'fail' ? 'offline' : 'warning') }}">
+                    <span class="dot" aria-hidden="true"></span>{{ ucfirst($healthStatus) }}
+                </span>
+            </div>
+            <div class="rd-table-wrap" role="region" tabindex="0" aria-label="Server health checks">
+                <table class="rd-table rd-table--compact">
+                    <thead>
+                        <tr>
+                            <th>Component</th>
+                            <th>Status</th>
+                            <th>Detail</th>
+                            <th>Next step</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @forelse ($health as $check)
+                        @php
+                            $checkBadge = match ($check['status']) {
+                                'ok' => 'online',
+                                'warn' => 'warning',
+                                'fail' => 'offline',
+                                default => 'muted',
+                            };
+                            $checkLabel = match ($check['status']) {
+                                'ok' => 'OK',
+                                'warn' => 'Attention',
+                                'fail' => 'Failing',
+                                default => 'Unknown',
+                            };
+                        @endphp
+                        <tr>
+                            <td class="rd-table__primary">{{ $check['label'] }}</td>
+                            <td>
+                                <span class="rd-badge rd-badge--{{ $checkBadge }}">
+                                    <span class="dot" aria-hidden="true"></span>{{ $checkLabel }}
+                                </span>
+                            </td>
+                            <td class="rd-muted rd-break">{{ $check['detail'] }}</td>
+                            <td class="rd-muted rd-break">{{ $check['hint'] ?? '—' }}</td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4">
+                                <div class="rd-empty">
+                                    <i class="ri-heart-pulse-line rd-empty__icon" aria-hidden="true"></i>
+                                    <p class="rd-empty__title">No health checks available</p>
+                                </div>
+                            </td>
+                        </tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </div>
 @endsection
 
@@ -161,6 +261,18 @@
             { name: 'Connections', data: series },
             { name: 'New devices', data: devices }
         ], cats, ['primary', 'info']);
+
+        // Keep the four cards honest without reloading the page. The chart, the setup card and
+        // the recent-device table are not polled: they describe history, not current state.
+        RD.livePoll({
+            url: @json(route('admin.dashboard.live')),
+            status: '#dashboardLive',
+            onData: function (data) {
+                $.each(data.tiles || [], function (_, tile) {
+                    $('[data-live-tile="' + tile.key + '"]').find('.rd-summary__value').text(tile.value);
+                });
+            }
+        });
     });
 </script>
 @endpush

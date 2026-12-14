@@ -80,4 +80,50 @@
             </form>
         </div>
     </div>
+
+    @if ($canEdit)
+    <div class="rd-card rd-card--quiet rd-max-w-lg rd-mt">
+        <div class="rd-card__header">
+            <h2 class="rd-card__title">Device identity</h2>
+        </div>
+        <div class="rd-card__body rd-stack rd-stack--md">
+            <p class="rd-muted">
+                A device is identified by its RustDesk ID plus a uuid derived from the machine. A
+                reinstall keeps the ID and changes the uuid, and an owned device is then refused
+                until you say the change is expected.
+            </p>
+            <dl class="rd-form-grid rd-form-grid--2">
+                <div class="rd-field">
+                    <dt class="rd-label">RustDesk ID</dt>
+                    <dd class="rd-mono">{{ $device->rustdesk_id }}</dd>
+                </div>
+                <div class="rd-field">
+                    <dt class="rd-label">Current uuid</dt>
+                    <dd class="rd-mono">{{ $device->uuid ?: '—' }}</dd>
+                </div>
+            </dl>
+            @if ($device->identity_reset_at && $device->identity_reset_at->gt(now()->subMinutes(\App\Services\DeviceIdentity::REBIND_WINDOW_MINUTES)))
+                <div class="rd-callout rd-callout--info" role="status">
+                    <i class="ri-time-line" aria-hidden="true"></i>
+                    <p>
+                        Identity reset {{ $device->identity_reset_at->diffForHumans() }}. The next
+                        upload from this ID may re-bind a new uuid until
+                        {{ $device->identity_reset_at->copy()->addMinutes(\App\Services\DeviceIdentity::REBIND_WINDOW_MINUTES)->format('Y-m-d H:i') }}.
+                    </p>
+                </div>
+            @endif
+            <form method="POST" action="{{ route('admin.devices.reset-identity', $device) }}" class="rd-actions" data-confirm="Allow the next heartbeat from {{ $device->rustdesk_id }} to replace this device's uuid? Only do this after a reinstall of this machine.">
+                @csrf
+                <button type="submit" class="rd-btn rd-btn--ghost">
+                    <i class="ri-fingerprint-line" aria-hidden="true"></i> Reset device identity
+                </button>
+            </form>
+            <p class="rd-help">
+                Nothing is granted by this: the device keeps its owner, group and strategy, and the
+                window closes on its own after {{ \App\Services\DeviceIdentity::REBIND_WINDOW_MINUTES }} minutes.
+                The action is recorded in the console audit log.
+            </p>
+        </div>
+    </div>
+    @endif
 @endsection

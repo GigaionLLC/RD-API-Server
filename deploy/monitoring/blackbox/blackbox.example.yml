@@ -1,0 +1,14 @@
+# blackbox_exporter modules used by the `rustdesk-health` scrape job.
+#
+# The only job here is "did GET /healthz answer 2xx": a 503 means the application is running
+# but cannot reach its database, and probe_success / probe_http_status_code in Prometheus are
+# what RustdeskDatabaseDown reads. No other probe is needed, so no other module is defined.
+modules:
+  http_2xx:
+    prober: http
+    timeout: 5s
+    http:
+      method: GET
+      preferred_ip_protocol: ip4
+      # The endpoint returns no redirects; following them would hide a broken proxy.
+      follow_redirects: false

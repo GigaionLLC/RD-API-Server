@@ -54,17 +54,31 @@ command, backed by MariaDB.
 - **Shared address books** — RustDesk‑client‑style manager (peer cards, tags, add/edit dialogs) for **any** user's book,
   with **shared / team books** (collaborators at read · read‑write · full‑control)
 - **Webhooks / notifications** — push alerts and connection / device events to **Slack**, **Telegram**,
-  or a generic **HMAC‑signed** JSON endpoint, with per‑hook test + delivery status
+  **Discord**, **ntfy**, or a generic **HMAC‑signed** JSON endpoint. The format is detected from the URL
+  host (and can be overridden), with per‑hook test + delivery status
 - **Install & connect** — produce a server‑config string, mobile **QR**, per‑OS `--config`
   command, and renamed‑installer filename to roll out pre‑configured clients
+- **Install page & public install links** — a `/me/install` page any signed‑in account can open
+  (OS detected, overridable, with the client download link and the exact steps), and **expiring**,
+  **revocable** `/s/<token>` links that show the same steps to people with no account — off by
+  default, rate‑limited, counted and audited
 - **API Keys** — scoped keys for the **admin REST API** (`/api/v1`)
 - **Device groups** (with a designated default for new devices), Users, User groups
 - **Access control** (cumulative user‑group + device‑group grants) and **Admin roles**
   (scoped, delegated console permissions; `is_admin` = full access)
+- **Connection rules** — ordered allow/deny rules per user or user group against a device, a
+  device group, or the whole fleet, with a configurable default action, an admin tester, and
+  after‑the‑fact enforcement through the force‑disconnect channel
+  ([docs/access-rules.md](docs/access-rules.md)); **control roles** (named in‑session permission
+  sets) are recorded on allow rules but not enforced yet
 - **Active sessions** + force‑disconnect, **Alerts**, **Session recordings**, **Install tokens**,
   **Waiting for approval**
 - **Single sign‑on** (OAuth/OIDC), **LDAP/AD**, **SSO role mapping**, **SMTP** settings; connection /
   file / sign‑in / admin‑action audit logs
+- **Running it** — token‑gated **Prometheus `/metrics`** (counters, plus gauges sampled by the
+  scheduler) and a plain `/healthz` probe, ready‑made alerts + Grafana dashboard in
+  `deploy/monitoring/`; **live** console numbers (devices, dashboard, sessions) that poll instead of
+  reloading; a **server log viewer** with level filter, download and credential redaction
 - Email subsystem with DB‑managed templates + send logs
 
 The console menu is organised by task rather than by RustDesk's own vocabulary —
@@ -90,6 +104,15 @@ A quick look at the dark admin console — full set in the
 | Connection logs — with RustDesk 1.4.9 auth details | Webhooks / notifications |
 |---|---|
 | [![Connection logs](docs/screenshots/connection-logs.png)](docs/screenshots/connection-logs.png) | [![Webhooks](docs/screenshots/webhooks.png)](docs/screenshots/webhooks.png) |
+
+## ✅ Requirements
+
+| Component | Requirement |
+|---|---|
+| RustDesk client | **1.4.9 or newer.** Older clients are not supported and have no legacy endpoints here; they are never blocked, just reported (device list badge + filter, Setup guide step). Change the floor with `RUSTDESK_MIN_CLIENT_VERSION` — see [docs/compatibility.md](docs/compatibility.md). |
+| rustdesk-server (`hbbs`/`hbbr`) | 1.1.16 (1.1.15 or newer for the browser viewer) |
+| Database | MariaDB 11.8 with InnoDB — the only supported database |
+| This server | Docker (bundled image) or PHP 8.5 + Composer for a source install |
 
 ## 🚀 Quick start (production · Docker + MariaDB)
 
@@ -319,6 +342,8 @@ architecture and conventions are in **[AGENT.md](AGENT.md)**.
   publishing
 - **[v1.0.0 release notes](docs/releases/v1.0.0.md)** — first stable release and upgrade boundaries
 - **[QUICKSTART.md](QUICKSTART.md)** — deployment & configuration
+- **[docs/backup-restore.md](docs/backup-restore.md)** — what to back up (database, `APP_KEY`, key
+  files), how to restore, what is lost, and the order to upgrade or roll back in
 - **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** — build, test, lint, contribute
 - **[docs/sqlite-to-mariadb.md](docs/sqlite-to-mariadb.md)** — breaking upgrade boundary for
   installations created with the retired SQLite path

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Device;
 use App\Models\Strategy;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -12,8 +13,19 @@ class DeviceTelemetrySecurityTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * The stored uuid is what authorises a heartbeat to see the strategy and the disconnect queue.
+     *
+     * Since the identity-rebind work, a *different* uuid on a device that belongs to somebody is a
+     * 403 (and an alarm) rather than a silent `{}`; a request with no uuid at all is still answered
+     * silently, because it makes no identity claim. App\Services\DeviceIdentity owns that decision;
+     * this test pins that neither shape leaks the policy or consumes the disconnect queue.
+     */
     public function test_heartbeat_requires_the_stored_uuid_before_returning_strategy_or_disconnects(): void
     {
+        $owner = User::create([
+            'username' => 'telemetry-owner', 'password' => 'secret12345', 'status' => User::STATUS_NORMAL,
+        ]);
         $strategy = Strategy::create([
             'name' => 'Sensitive policy',
             'enabled' => true,
@@ -29,23 +41,31 @@ class DeviceTelemetrySecurityTest extends TestCase
             'strategy_id' => $strategy->id,
             'approved' => true,
             'hostname' => 'Trusted host',
+            'user_id' => $owner->id,
         ]);
         Cache::put('rd:disconnect:known-device', [42], now()->addMinutes(5));
 
-        foreach (['', 'attacker-uuid'] as $uuid) {
-            $response = $this->postJson('/api/heartbeat', [
-                'id' => 'known-device',
-                'uuid' => $uuid,
-                'modified_at' => 0,
-                'conns' => [1, 2, 3],
-            ])->assertOk();
+        // No uuid at all: malformed, answered exactly as before.
+        $this->postJson('/api/heartbeat', [
+            'id' => 'known-device',
+            'uuid' => '',
+            'modified_at' => 0,
+            'conns' => [1, 2, 3],
+        ])->assertOk()->assertExactJson([]);
 
-            $this->assertSame('{}', $response->getContent());
-            $this->assertSame('trusted-uuid', $device->refresh()->uuid);
-            $this->assertSame('Trusted host', $device->hostname);
-            $this->assertFalse($device->is_online);
-            $this->assertSame([42], Cache::get('rd:disconnect:known-device'));
-        }
+        // A different uuid on an owned device: refused, and nothing is disclosed.
+        $this->postJson('/api/heartbeat', [
+            'id' => 'known-device',
+            'uuid' => 'attacker-uuid',
+            'modified_at' => 0,
+            'conns' => [1, 2, 3],
+        ])->assertStatus(403)->assertExactJson([]);
+
+        $device->refresh();
+        $this->assertSame('trusted-uuid', $device->uuid);
+        $this->assertSame('Trusted host', $device->hostname);
+        $this->assertFalse($device->is_online);
+        $this->assertSame([42], Cache::get('rd:disconnect:known-device'));
 
         $this->postJson('/api/heartbeat', [
             'id' => 'known-device',
@@ -61,11 +81,15 @@ class DeviceTelemetrySecurityTest extends TestCase
 
     public function test_sysinfo_rejects_wrong_identity_without_mutating_inventory_or_presets(): void
     {
+        $owner = User::create([
+            'username' => 'inventory-owner', 'password' => 'secret12345', 'status' => User::STATUS_NORMAL,
+        ]);
         $device = Device::create([
             'rustdesk_id' => 'inventory-device',
             'uuid' => 'trusted-uuid',
             'hostname' => 'Original hostname',
             'approved' => true,
+            'user_id' => $owner->id,
         ]);
 
         $this->postJson('/api/sysinfo', [
@@ -75,7 +99,7 @@ class DeviceTelemetrySecurityTest extends TestCase
             'strategy_name' => 'Attacker strategy',
             'device_group_name' => 'Attacker group',
             'address_book_name' => 'Attacker book',
-        ])->assertOk()->assertSeeText('ID_NOT_FOUND');
+        ])->assertStatus(403)->assertSeeText('ID_NOT_FOUND');
 
         $device->refresh();
         $this->assertSame('trusted-uuid', $device->uuid);

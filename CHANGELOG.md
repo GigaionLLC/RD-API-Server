@@ -6,6 +6,64 @@ notes.
 
 ## [Unreleased]
 
+## [1.10.0-beta.7] - 2026-12-14
+
+Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.7`
+(also `next`); `latest` stays on 1.9.0.
+
+**Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16
+
+**Upgrade notes:**
+- **Minimum client version** is now stated and configurable: `RUSTDESK_MIN_CLIENT_VERSION` (default 1.4.9).
+  Older clients keep working but are flagged "Client too old"; legacy endpoints for older clients are not
+  implemented.
+- Non-administrator accounts can now sign in to the web console; they land in their own **My account**
+  area and never see console pages.
+- Sensitive console actions (API keys, roles, other users' passwords/2FA, SSO/LDAP settings, deletes, install
+  links) now ask you to confirm with your password, authenticator code or passkey (valid 10 minutes).
+- New features that talk to the RustDesk server — online status from hbbs (`RUSTDESK_HBBS_PRESENCE`) and the
+  relay probe — are **off by default**.
+
+### Added
+
+- **My account** (`/me`) for every user: profile and password, two-factor, sessions (console and RustDesk
+  client sign-ins, sign out one or all), my devices (rename), and my address books (personal and shared, with
+  the same read/write rules the RustDesk client uses).
+- **Install the client** page that picks your operating system, with the official download, the exact steps
+  and a QR code; and **install links** (`/s/…`) to share those instructions with people who have no account —
+  expiring, view-limited, revocable, audited, rate-limited and off by default.
+- **Passkeys** for console sign-in (no password needed; the passkey's own PIN or biometric is required) and as a
+  second factor; **forgot password** for the console by email (single-use, 30-minute links).
+- **Connection rules**: allow/deny rules by user or user group and device or device group, in priority order,
+  with a "can this user reach this device?" tester. Sessions that break a rule are disconnected on the device's
+  next heartbeat (after-the-fact; a hard pre-connect block needs RustDesk server support). **Control roles**
+  (keyboard, clipboard, file transfer, …) are recorded but not enforced yet — the RustDesk client does not let a
+  server restrict them per session.
+- **Device and session controls**: disconnect a device, bulk disconnect/delete, reset a device's identity after
+  an OS reinstall; on a user's page, sign out their sessions, reset their 2FA, unlink their SSO.
+- **Dashboard** failed-sign-in and server-health tiles and an announcement; **About** page (version, migrations,
+  runtime); user pages list their devices and address books; filter counts on device and user lists.
+- **Monitoring**: more `/metrics` (requests and errors, sign-ins, heartbeats, webhook failures, scheduler
+  heartbeat, build info) plus ready-made Prometheus alert rules and a Grafana dashboard (`deploy/monitoring/`).
+- **Live updates** on the dashboard, device list and sessions (polling, pauses in background tabs).
+- **Server logs** viewer with secret redaction; **Discord** and **ntfy** webhook formats.
+- **ICE/TURN** presets and validation in the device-policy editor; how many devices ignore each setting the
+  client no longer accepts from a server; backup & restore runbook (`docs/backup-restore.md`).
+- **Online status from hbbs** (optional) and an end-to-end **relay check** in diagnostics.
+
+### Security
+
+- Every new sign-in path (passkey, password reset, self-service area) records the attempt and uses the same
+  lockout and second-factor budget as the existing ones.
+- Password hashing is capped in concurrency so a login burst cannot exhaust memory; logs redact tokens,
+  passwords and authorization headers.
+- A device that changes its uuid is re-bound only when unowned or when its owner's token is presented.
+
+### Fixed
+
+- Documentation no longer claims RustDesk server commands are implemented (they need the server's local admin
+  port).
+
 ## [1.10.0-beta.6] - 2026-12-13
 
 Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.6`
@@ -1087,7 +1145,8 @@ First stable release of the independent RD-API-Server application.
 See the [complete v1.0.0 release notes](docs/releases/v1.0.0.md) for installation, upgrade,
 security, and verification details.
 
-[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.6...HEAD
+[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.7...HEAD
+[1.10.0-beta.7]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.6...v1.10.0-beta.7
 [1.10.0-beta.6]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.5...v1.10.0-beta.6
 [1.10.0-beta.5]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.4...v1.10.0-beta.5
 [1.10.0-beta.4]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.3...v1.10.0-beta.4

@@ -10,6 +10,7 @@ use App\Models\StrategyAssignment;
 use App\Models\User;
 use App\Services\SetupGuide;
 use App\Services\TwoFactorService;
+use App\Support\ClientVersion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -94,6 +95,8 @@ class SetupGuideTest extends TestCase
             'rustdesk_id' => 'setup-device',
             'uuid' => 'setup-device-uuid',
             'approved' => true,
+            // A device on the supported floor, so the "Clients are X or newer" step is satisfied.
+            'version' => ClientVersion::floor(),
         ]);
 
         DeviceGroup::create(['name' => 'Workstations', 'is_default' => true]);
@@ -108,7 +111,7 @@ class SetupGuideTest extends TestCase
 
         $response->assertOk()
             ->assertSee('Setup guide')
-            ->assertSee('0 of 5 required steps done')
+            ->assertSee('0 of 6 required steps done')
             ->assertSee('ID server: not set')
             ->assertSee('public key: not set')
             ->assertSee('API server: not set')
@@ -140,11 +143,11 @@ class SetupGuideTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.setup'))
             ->assertOk()
-            ->assertSee('5 of 5 required steps done')
+            ->assertSee('6 of 6 required steps done')
             ->assertSee('Two-factor sign-in is active for your account.')
             ->assertSee('Devices have contacted this server.')
             ->assertSee('New devices join the default group automatically.')
-            ->assertDontSee('0 of 5 required steps done');
+            ->assertDontSee('0 of 6 required steps done');
     }
 
     public function test_the_optional_steps_report_their_own_state_without_counting_against_progress(): void
@@ -155,7 +158,7 @@ class SetupGuideTest extends TestCase
         $this->actingAs($admin)->get(route('admin.setup'))
             ->assertSee('Only the default strategy applies so far.')
             ->assertSee('Every address book is private to its owner so far.')
-            ->assertSee('5 of 5 required steps done');
+            ->assertSee('6 of 6 required steps done');
 
         $strategy = Strategy::query()->firstOrFail();
         StrategyAssignment::create([
@@ -166,7 +169,7 @@ class SetupGuideTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.setup'))
             ->assertSee('At least one strategy is assigned to a group, user or device.')
-            ->assertSee('5 of 5 required steps done');
+            ->assertSee('6 of 6 required steps done');
     }
 
     public function test_a_disabled_default_strategy_is_reported_as_not_applied(): void
@@ -179,7 +182,7 @@ class SetupGuideTest extends TestCase
         $this->actingAs($admin)->get(route('admin.setup'))
             ->assertOk()
             ->assertSee('The default strategy is disabled, so its settings are not pushed.')
-            ->assertSee('4 of 5 required steps done');
+            ->assertSee('5 of 6 required steps done');
     }
 
     public function test_the_service_builds_the_same_list_for_the_page_and_the_dashboard(): void
@@ -190,13 +193,13 @@ class SetupGuideTest extends TestCase
         $steps = $guide->steps($admin);
         $summary = $guide->summary($admin);
 
-        $this->assertCount(10, $steps);
-        $this->assertSame(['server', 'two_factor', 'clients', 'device_group', 'strategy'], array_column(
-            array_slice($steps, 0, 5),
+        $this->assertCount(11, $steps);
+        $this->assertSame(['server', 'two_factor', 'clients', 'client_version', 'device_group', 'strategy'], array_column(
+            array_slice($steps, 0, 6),
             'key',
         ));
-        $this->assertSame(5, $summary['total']);
-        $this->assertSame(5, $summary['remaining']);
+        $this->assertSame(6, $summary['total']);
+        $this->assertSame(6, $summary['remaining']);
         $this->assertSame(
             count(array_filter($steps, static fn (array $step): bool => $step['required'])),
             $summary['total'],
@@ -279,7 +282,7 @@ class SetupGuideTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('Finish setting up: 0 of 5 required steps done')
+            ->assertSee('Finish setting up: 0 of 6 required steps done')
             ->assertSee('Open setup guide');
 
         $this->completeRequiredSetup($admin);

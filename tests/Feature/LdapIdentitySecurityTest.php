@@ -70,8 +70,9 @@ class LdapIdentitySecurityTest extends TestCase
         $this->post('/admin/login', [
             'username' => 'administrator',
             'password' => 'ldap-password',
-        ])->assertSessionHasErrors('username');
-        $this->assertGuest();
+        ])->assertRedirect(route('me.index'));
+        $this->assertAuthenticatedAs($linkedUser);
+        $this->assertNotSame($localAdmin->id, (int) auth()->id());
         $this->assertSame(2, User::count());
         $this->assertSame(1, LdapIdentity::count());
     }

@@ -150,3 +150,50 @@ experience.
   collaborator rows remain available for a later re-enable, but non-owner read/write grants are
   dormant while `is_shared` is false. Disabled books are omitted from shared-profile discovery,
   and direct GUID requests cannot use a retained collaborator row to bypass that state.
+- **Per-account security actions are delegated, but never against privilege.** Ending an
+  account's console sessions, revoking its client tokens, resetting its two-factor enrollment,
+  and unlinking an LDAP/SSO identity all live on the user edit page and require `users.edit`
+  plus that account being inside the actor's scope. The same full-administrator rule as the rest
+  of the user surface applies: a delegated user manager cannot perform them against a full or
+  delegated administrator. Two deliberate asymmetries: the break-glass administrator's second
+  factor can only be cleared from a shell (`rustdesk:admin:reset --clear-2fa`), because a stolen
+  console session must not be able to strip it; and an account that requires SSO refuses to lose
+  its last linked identity, since no sign-in path would remain. Every action is recorded in the
+  console audit log, and removing the last identity warns that a local password has to follow.
+  Ending your own current session signs you out, which is the honest outcome rather than a
+  silent exception. Note that `sessions.edit` covers device-wide and bulk disconnect on the
+  device list, while ending *browser console* sessions is a `users.edit` action on the account.
+
+## Connection rules — the enforced layer (DONE, soft enforcement)
+
+Layer 1 only filters what a client *lists*; a device ID can still be dialled. The rule layer
+answers the connection question itself: an ordered list of allow/deny rows whose subject is a user
+or user group and whose target is a device, a device group, or every device. The first enabled rule
+in `priority, id` order decides; with no match the configurable default action applies, and it
+defaults to **allow** so an upgrade changes nothing. `access_rules.view` reads the list and runs the
+tester, `access_rules.edit` writes — full administrators only, because a rule can grant any account
+reach to any device.
+
+Enforcement rides the audit stream, not the connection: `/api/audit/conn` reports a session that is
+already up, so a denied one is queued on the console's existing `rd:disconnect:<peer>` channel and
+closes on the device's next heartbeat, with an `access_rule_denied` alarm. A pre-connect refusal
+needs `hbbs` to consult the rules (a Pro rendezvous-server capability), and the connecting account
+must come from the controller's peer id because the payload carries no bearer and `conn_audit_ref`
+cannot be resolved without `hbbs` identity support. Full detail, limits, and rollout guidance:
+[docs/access-rules.md](../access-rules.md).
+
+The console tester and the enforcement path call the same `AccessRuleService::evaluate()`, so the
+answer an operator sees is the decision the server acts on; `tests/Feature/AccessRuleTest.php`
+asserts that parity.
+
+## Layer 2 status, revised
+
+The "largely redundant" finding above still holds for *enforcement*, but the model now exists:
+`control_roles` holds a named set of the eight in-session capabilities (keyboard/mouse, clipboard,
+file transfer, audio, terminal, TCP tunnel, restart, recording), attachable to an allow rule, with
+strict-boolean storage so an unchecked box can only narrow a session. It is **not enforced**, and
+the UI says so (`ControlRole::ENFORCED = false`): the client accepts those keys only as device
+strategy options, and a strategy cannot be scoped to a rule's subject — pushing one rule's
+restriction would restrict every controller of that device. Per-device policy therefore stays with
+the Strategy editor, and per-session permissions wait for a client or hbbs that accepts them.
+

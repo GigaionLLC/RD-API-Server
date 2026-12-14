@@ -214,6 +214,9 @@
             }
           }, 1600);
         }).fail(function (xhr) {
+          if (RD.reauthRedirect && RD.reauthRedirect(xhr)) {
+            return;
+          }
           var response = xhr.responseJSON || {};
           setLiveFormState($button, 'error');
           RD.toast(response.error || response.message || 'Save failed', 'error');
@@ -1699,6 +1702,303 @@
         var copied = fallbackCopy(source, text);
         RD.toast(copied ? 'Copied to clipboard' : 'Unable to copy this value', copied ? 'success' : 'error');
       });
+  };
+
+  /* Passkeys (WebAuthn) */
+  function base64UrlToBuffer(value) {
+    var normalised = String(value).replace(/-/g, '+').replace(/_/g, '/');
+    while (normalised.length % 4 !== 0) {
+      normalised += '=';
+    }
+    var binary = window.atob(normalised);
+    var bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes.buffer;
+  }
+
+  function bufferToBase64Url(buffer) {
+    var bytes = new Uint8Array(buffer);
+    var binary = '';
+    for (var i = 0; i < bytes.length; i += 1) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return window.btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  RD.webauthn = {
+    supported: function () {
+      return typeof window.PublicKeyCredential === 'function' &&
+        !!(window.navigator && window.navigator.credentials);
+    },
+
+    /* Turn the server's JSON options into the Buffers the WebAuthn API requires. */
+    creationOptions: function (options) {
+      var publicKey = $.extend({}, options);
+      publicKey.challenge = base64UrlToBuffer(options.challenge);
+      if (options.user) {
+        publicKey.user = $.extend({}, options.user, { id: base64UrlToBuffer(options.user.id) });
+      }
+      publicKey.excludeCredentials = (options.excludeCredentials || []).map(function (item) {
+        return $.extend({}, item, { id: base64UrlToBuffer(item.id) });
+      });
+      return publicKey;
+    },
+
+    requestOptions: function (options) {
+      var publicKey = $.extend({}, options);
+      publicKey.challenge = base64UrlToBuffer(options.challenge);
+      publicKey.allowCredentials = (options.allowCredentials || []).map(function (item) {
+        return $.extend({}, item, { id: base64UrlToBuffer(item.id) });
+      });
+      return publicKey;
+    },
+
+    /* Serialise a PublicKeyCredential into the JSON the server validates. */
+    serialize: function (credential) {
+      var response = credential.response || {};
+      var payload = {
+        id: credential.id,
+        rawId: bufferToBase64Url(credential.rawId),
+        type: credential.type,
+        response: {
+          clientDataJSON: bufferToBase64Url(response.clientDataJSON)
+        },
+        clientExtensionResults: credential.getClientExtensionResults
+          ? credential.getClientExtensionResults()
+          : {}
+      };
+
+      if (typeof response.attestationObject !== 'undefined') {
+        payload.response.attestationObject = bufferToBase64Url(response.attestationObject);
+        if (typeof response.getTransports === 'function') {
+          payload.response.transports = response.getTransports();
+        }
+      } else {
+        payload.response.authenticatorData = bufferToBase64Url(response.authenticatorData);
+        payload.response.signature = bufferToBase64Url(response.signature);
+        payload.response.userHandle = response.userHandle
+          ? bufferToBase64Url(response.userHandle)
+          : null;
+      }
+
+      return payload;
+    },
+
+    message: function (error) {
+      var name = error && error.name ? error.name : '';
+      if (name === 'NotAllowedError') {
+        return 'The passkey prompt was cancelled or timed out. Try again.';
+      }
+      if (name === 'InvalidStateError') {
+        return 'That authenticator is already registered with this account.';
+      }
+      if (name === 'SecurityError') {
+        return 'This browser refuses a passkey for this address. A passkey needs HTTPS, or localhost in development.';
+      }
+      if (name === 'NotSupportedError') {
+        return 'This device has no authenticator that can create a passkey.';
+      }
+      return (error && error.message) || 'The passkey step failed.';
+    },
+
+    failure: function (xhr) {
+      var response = (xhr && xhr.responseJSON) || {};
+      return response.error || response.message || 'The passkey step failed.';
+    }
+  };
+
+  /*
+   * Run one WebAuthn ceremony against the server. `start` returns the options JSON, the
+   * browser produces a credential, `finish` posts it back. Every page uses this pair so the
+   * base64url handling and the error text live in one place.
+   */
+  RD.webauthnCeremony = function (spec) {
+    var deferred = $.Deferred();
+
+    if (!RD.webauthn.supported()) {
+      deferred.reject('This browser cannot use passkeys.');
+      return deferred.promise();
+    }
+
+    RD.api({ url: spec.optionsUrl, method: 'POST', json: true, data: spec.optionsData || {} })
+      .done(function (response) {
+        var options = (response && response.options) || {};
+        var request;
+        try {
+          request = spec.create
+            ? RD.webauthn.creationOptions(options)
+            : RD.webauthn.requestOptions(options);
+        } catch (error) {
+          deferred.reject('The passkey challenge from the server was not readable.');
+          return;
+        }
+
+        var call = spec.create
+          ? window.navigator.credentials.create({ publicKey: request })
+          : window.navigator.credentials.get({ publicKey: request });
+
+        call.then(function (credential) {
+          var body = $.extend({}, spec.verifyData || {}, {
+            credential: RD.webauthn.serialize(credential)
+          });
+
+          RD.api({ url: spec.verifyUrl, method: 'POST', json: true, data: body })
+            .done(function (result) { deferred.resolve(result || {}); })
+            .fail(function (xhr) { deferred.reject(RD.webauthn.failure(xhr)); });
+        }).catch(function (error) {
+          deferred.reject(RD.webauthn.message(error));
+        });
+      })
+      .fail(function (xhr) {
+        deferred.reject(RD.webauthn.failure(xhr));
+      });
+
+    return deferred.promise();
+  };
+
+  /* A 423 from a sensitive route means "confirm your identity first": navigate, do not retry. */
+  RD.reauthRedirect = function (xhr) {
+    var response = (xhr && xhr.responseJSON) || {};
+    if (xhr && xhr.status === 423 && typeof response.redirect === 'string' && response.redirect !== '') {
+      window.location.assign(response.redirect);
+      return true;
+    }
+    return false;
+  };
+
+  /*
+   * Live status polling for a page region.
+   *
+   *   RD.livePoll({
+   *     url: '/admin/devices/live?page=2',
+   *     status: '#devicesLive',        // the .rd-live element (optional)
+   *     interval: 15000,               // default 15s
+   *     onData: function (data) {}     // called only on success
+   *   });
+   *
+   * Three decisions worth keeping:
+   *
+   * - Chained timeouts, not setInterval. A slow response must not let two requests overtake
+   *   each other, and a failed one must not keep firing at full speed.
+   * - Nothing runs while the tab is hidden. An admin console left open overnight in a
+   *   background tab should send zero requests, so visibility starts and stops the timer and
+   *   aborts a request already in flight.
+   * - Failure is visible, not silent. The status element moves to "Reconnecting" and the
+   *   interval backs off (15s, 30s, 60s, up to 8x); a 401/419 stops polling entirely because
+   *   the session is gone and the login page is the only useful next step.
+   *
+   * The DOM updates belong to the page (each renders its own cells), so this only owns the
+   * timer, the request and the status element.
+   */
+  RD.livePoll = function (options) {
+    options = options || {};
+
+    var url = options.url;
+    var interval = options.interval || 15000;
+    var maxInterval = interval * 8;
+    var onData = options.onData || function () {};
+    var $status = options.status ? $(options.status) : $();
+    var timer = null;
+    var request = null;
+    var failures = 0;
+    var stopped = false;
+
+    function setState(state, detail) {
+      if (!$status.length) {
+        return;
+      }
+      $status.attr('data-live-state', state);
+      $status.find('.rd-live__text').text(detail || {
+        live: 'Live',
+        paused: 'Paused',
+        stale: 'Reconnecting',
+        off: 'Stopped'
+      }[state] || 'Live');
+    }
+
+    function schedule(delay) {
+      window.clearTimeout(timer);
+      if (!stopped) {
+        timer = window.setTimeout(poll, delay);
+      }
+    }
+
+    function inFlight() {
+      return request && request.readyState !== 4;
+    }
+
+    function poll() {
+      if (stopped) {
+        return;
+      }
+
+      if (document.visibilityState === 'hidden') {
+        setState('paused');
+        return;
+      }
+
+      request = RD.api({ url: url }).done(function (data) {
+        failures = 0;
+        setState('live');
+        if ($status.length) {
+          $status.attr('title', 'Last updated at ' + new Date().toLocaleTimeString());
+        }
+        onData(data || {});
+        schedule(interval);
+      }).fail(function (xhr) {
+        // An abort is this code pausing on purpose, not a failure to report.
+        if (xhr && xhr.statusText === 'abort') {
+          return;
+        }
+
+        if (xhr && (xhr.status === 401 || xhr.status === 403 || xhr.status === 419)) {
+          // Signed out or no longer allowed in: retrying cannot fix either, and hammering the
+          // endpoint would just fill the log.
+          setState('off', xhr.status === 403 ? 'No access' : 'Signed out');
+          stopped = true;
+          return;
+        }
+
+        failures += 1;
+        setState('stale');
+        schedule(Math.min(interval * Math.pow(2, failures), maxInterval));
+      });
+    }
+
+    function onVisibility() {
+      if (document.visibilityState === 'hidden') {
+        window.clearTimeout(timer);
+        if (inFlight()) {
+          request.abort();
+        }
+        setState('paused');
+        return;
+      }
+
+      // Back in view: refresh now rather than waiting out the interval, so the numbers are
+      // never stale for the first fifteen seconds after someone looks at the page.
+      poll();
+    }
+
+    document.addEventListener('visibilitychange', onVisibility);
+
+    setState(document.visibilityState === 'hidden' ? 'paused' : 'live');
+    // The page was just rendered with fresh data, so the first poll waits one interval.
+    schedule(interval);
+
+    return {
+      refresh: poll,
+      stop: function () {
+        stopped = true;
+        window.clearTimeout(timer);
+        document.removeEventListener('visibilitychange', onVisibility);
+        if (inFlight()) {
+          request.abort();
+        }
+      }
+    };
   };
 
   $(function () {

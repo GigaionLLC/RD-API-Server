@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Device;
 use App\Models\Strategy;
+use App\Models\User;
 use App\Services\WebhookService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -85,9 +86,12 @@ class DeviceAutoRegistrationSecurityTest extends TestCase
             'options' => ['default-connect-password' => 'trusted-secret'],
             'modified_at' => 91,
         ]);
+        // The refusal raises a security alarm (which notifies webhooks); what must never happen is
+        // a registration or a re-bind event for an identifier nobody proved they own.
         $this->mock(WebhookService::class)
-            ->shouldReceive('dispatch')
-            ->never();
+            ->shouldReceive('dispatch')->with('device.new', Mockery::any())->never()
+            ->shouldReceive('dispatch')->with('device.rebound', Mockery::any())->never()
+            ->shouldReceive('dispatch')->with('alarm.raised', Mockery::any())->once();
 
         $claim = $this->withServerVariables(['REMOTE_ADDR' => self::SOURCE_ONE])
             ->postJson('/api/heartbeat', [
@@ -99,11 +103,16 @@ class DeviceAutoRegistrationSecurityTest extends TestCase
         $this->assertSame('{}', $claim->getContent());
         $this->assertDatabaseMissing('devices', ['rustdesk_id' => 'shared-id']);
 
+        $owner = User::create([
+            'username' => 'claim-owner', 'password' => 'secret12345', 'status' => User::STATUS_NORMAL,
+        ]);
         $device = Device::create([
             'rustdesk_id' => 'shared-id',
             'uuid' => 'trusted-uuid',
             'strategy_id' => $strategy->id,
             'approved' => true,
+            // Owned, so a different uuid cannot re-bind the device without proof.
+            'user_id' => $owner->id,
         ]);
         Cache::put('rd:disconnect:shared-id', [21], now()->addMinutes(5));
 
@@ -112,10 +121,11 @@ class DeviceAutoRegistrationSecurityTest extends TestCase
                 'id' => 'shared-id',
                 'uuid' => 'attacker-uuid',
                 'modified_at' => 0,
-            ])->assertOk();
+            ])->assertStatus(403);
 
         $this->assertSame('{}', $wrongIdentity->getContent());
         $this->assertFalse($device->refresh()->is_online);
+        $this->assertSame('trusted-uuid', $device->uuid);
         $this->assertSame([21], Cache::get('rd:disconnect:shared-id'));
 
         $this->withServerVariables(['REMOTE_ADDR' => self::SOURCE_TWO])

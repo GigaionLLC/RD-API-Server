@@ -239,7 +239,33 @@ defence in depth.
 
 ---
 
-## 10. Troubleshooting
+## 10. Who was that? Browser sessions in the audit log
+
+The viewer is a RustDesk client in a browser: it connects to `hbbs` itself and logs in to the
+controlled device with its own peer id and name. The controlled device then reports that pair in its
+own connection audit (`{"peer": [my_id, my_name]}`), which is the only place this server ever learns
+who connected.
+
+Every served viewer document therefore gets its **own** viewer id — `wc-` plus 12 random characters
+— recorded in `web_client_sessions` with the panel user, target peer and source address. When an
+audit row arrives whose controller is one of those ids, the row is attributed to that user, and both
+Audit logs → Connections and the Live sessions page show a `Browser · <username>` badge.
+
+| | |
+|---|---|
+| Id shape | `wc-<12 lowercase alphanumerics>`, minted per served viewer document |
+| Where it is used | `my_id` in the viewer's login request (the browser sends it to `hbbs`, not to this server) |
+| Attribution window | 24 hours from session start; an older id attributes nothing |
+| Unknown ids | A `wc-…` id no session minted attributes nothing — a client cannot borrow a name |
+| Operator name | `my_name` is the panel username, so it also appears on the device's own connection list |
+
+Nothing about this grants access: the id is a label, the controlled device decides whether to accept
+the connection, and the panel user's device scope was already enforced before the viewer document
+was served.
+
+---
+
+## 11. Troubleshooting
 
 | Symptom | Cause |
 |---|---|
@@ -251,3 +277,43 @@ defence in depth.
 | "Wrong Password" | The peer's own connection password, which this server does not hold. |
 | Two operators disconnect each other | Client-IP headers are being forwarded to 21118. See §6. |
 | Black screen, no error | Almost always the relay endpoint: `/ws/relay` must reach **21119**, not 21117. |
+
+---
+
+## 11. Checking the relay end to end
+
+The Diagnostics page opens a TCP connection to each configured upstream, which proves only
+that something is listening — hbbr says nothing when a connection arrives, so a firewall, a
+wrong key and a healthy relay all pass that check. **Check the relay** goes further: it opens
+two connections, sends `RequestRelay` on each with a fresh uuid and `RUSTDESK_PUBLIC_KEY` as
+the licence key, then requires 24 random bytes written on the first to arrive unchanged on
+the second. That is the handshake a session makes, so a pass means a relayed session works.
+
+| Result | What it means |
+|---|---|
+| "hbbr closed the connection instead of pairing it" | `RUSTDESK_PUBLIC_KEY` is not the key hbbr was started with (`-k`). |
+| "kept both connections open but never paired them" | Something other than hbbr is listening on the relay port. |
+| "did not accept a TCP connection" | The relay is unreachable from this container. |
+| "The configured relay is a loopback address" | See §7. Set `RUSTDESK_RELAY_PROBE_ALLOW_LOOPBACK=true` only on a single-host install. |
+
+The check is a POST from the diagnostics page, requires console permission `settings.edit`
+(a read-only delegated admin cannot run it), and is limited by
+`RUSTDESK_RELAY_PROBE_PER_MINUTE` (6) per administrator per minute. It never takes a host
+from the request: the target is `RUSTDESK_RELAY_SERVER`, so it cannot be aimed elsewhere.
+
+---
+
+## 12. Where "Online" comes from
+
+The device list answers this deployment's heartbeat by default: `is_online` plus a window
+(`RUSTDESK_OFFLINE_AFTER`, widened per device by a strategy's
+`api-idle-heartbeat-interval-seconds`). With `RUSTDESK_HBBS_PRESENCE=true` it also asks hbbs
+(`OnlineRequest`/`OnlineResponse` on port **21115** — the rendezvous port minus one) for the
+devices on the page, and a device counts as online when **either** source says so. A peer
+hbbs still has registered but that has not heartbeated here is online; the row names the
+source as `hbbs`, `heartbeat` or `hbbs + heartbeat`.
+
+The Online/Offline **filter** stays heartbeat-based. Presence answers per requested peer, so
+filtering the fleet by it would mean querying every device in the deployment on every page
+load. Presence costs one TCP round trip per page of devices, has a 1 s budget and a 30 s
+cache, and falls back to the heartbeat silently (one warning an hour in the log).

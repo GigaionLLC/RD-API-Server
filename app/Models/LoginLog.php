@@ -43,6 +43,12 @@ class LoginLog extends Model
 
     public const METHOD_EMAIL_CODE = 'email_code';
 
+    /** A WebAuthn assertion: passwordless sign-in, or the second factor after a password. */
+    public const METHOD_PASSKEY = 'passkey';
+
+    /** A completed console password reset (recovery by email), recorded as a credential event. */
+    public const METHOD_PASSWORD_RESET = 'password_reset';
+
     public function succeeded(): bool
     {
         return $this->status === self::STATUS_SUCCESS;

@@ -85,7 +85,7 @@ Groups of routes (CRUD unless noted):
 | `UserThird` | user_id, open_id, name, email, picture, union_id, oauth_type, op | Linked external identity. |
 | `UserToken` | user_id, device_uuid/id, token, expired_at | **Session** bearer token (not a scoped API key). |
 | `ShareRecord` | user_id, peer_id, share_token, password_type, password, expire | Guest web‑client share link. |
-| `ServerCmd` | cmd, alias, option, explain, target(21115 id / 21117 relay) | Stored hbbs/hbbr command. |
+| `ServerCmd` | cmd, alias, option, explain, target(21115 id / 21117 relay) | **Unused.** Model only: nothing reads or writes it (gap #20 in doc 04). |
 | `Version` | version | Schema/version bookkeeping. |
 
 ## 4. Authentication & authorization

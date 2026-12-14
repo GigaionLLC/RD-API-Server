@@ -127,12 +127,12 @@ class ApiKeyAuthorizationTest extends TestCase
     {
         $delegate = $this->delegate(['api_keys.view', 'api_keys.edit', 'devices.view']);
 
-        $this->actingAs($delegate)
+        $this->actingAs($delegate)->confirmSensitiveAction()
             ->post(route('admin.api-keys.store'), ['name' => 'Device reader', 'scopes' => ['devices.read']])
             ->assertSessionHas('new_api_key');
         $this->assertDatabaseHas('api_keys', ['user_id' => $delegate->id, 'name' => 'Device reader']);
 
-        $this->actingAs($delegate)
+        $this->actingAs($delegate)->confirmSensitiveAction()
             ->post(route('admin.api-keys.store'), ['name' => 'User writer', 'scopes' => ['users.write']])
             ->assertSessionHasErrors('scopes.0');
         $this->assertDatabaseMissing('api_keys', ['name' => 'User writer']);
@@ -150,11 +150,11 @@ class ApiKeyAuthorizationTest extends TestCase
             ->assertSee('Mine')
             ->assertDontSee('Theirs');
 
-        $this->actingAs($delegate)->post(route('admin.api-keys.rotate', $other))->assertForbidden();
+        $this->actingAs($delegate)->confirmSensitiveAction()->post(route('admin.api-keys.rotate', $other))->assertForbidden();
         $this->actingAs($delegate)->delete(route('admin.api-keys.destroy', $other))->assertForbidden();
         $this->assertModelExists($other);
 
-        $this->actingAs($delegate)->post(route('admin.api-keys.rotate', $own))->assertSessionHas('new_api_key');
+        $this->actingAs($delegate)->confirmSensitiveAction()->post(route('admin.api-keys.rotate', $own))->assertSessionHas('new_api_key');
         $this->actingAs($delegate)->delete(route('admin.api-keys.destroy', $own))->assertRedirect();
         $this->assertModelMissing($own);
     }
@@ -252,12 +252,12 @@ class ApiKeyAuthorizationTest extends TestCase
         ])->assertOk();
         $this->assertSame('Managed User', $managed->refresh()->display_name);
 
-        $this->actingAs($delegate)->putJson(route('admin.users.password', $managed), [
+        $this->actingAs($delegate)->confirmSensitiveAction()->putJson(route('admin.users.password', $managed), [
             'password' => 'replacement-password',
         ])->assertOk();
         $this->assertTrue(Hash::check('replacement-password', $managed->refresh()->password));
 
-        $this->actingAs($delegate)->delete(route('admin.users.destroy', $managed))->assertRedirect();
+        $this->actingAs($delegate)->confirmSensitiveAction()->delete(route('admin.users.destroy', $managed))->assertRedirect();
         $this->assertModelMissing($managed);
     }
 
@@ -311,10 +311,10 @@ class ApiKeyAuthorizationTest extends TestCase
         $targetDelegate = $this->delegate(['devices.view'], 'protected-delegate');
 
         $this->actingAs($delegate)->get(route('admin.users.edit', $targetAdmin))->assertForbidden();
-        $this->actingAs($delegate)->putJson(route('admin.users.password', $targetAdmin), [
+        $this->actingAs($delegate)->confirmSensitiveAction()->putJson(route('admin.users.password', $targetAdmin), [
             'password' => 'attacker-password',
         ])->assertForbidden();
-        $this->actingAs($delegate)->delete(route('admin.users.destroy', $targetAdmin))->assertForbidden();
+        $this->actingAs($delegate)->confirmSensitiveAction()->delete(route('admin.users.destroy', $targetAdmin))->assertForbidden();
 
         $this->actingAs($delegate)->post(route('admin.users.bulk'), [
             'ids' => [$targetDelegate->id],
@@ -358,7 +358,7 @@ class ApiKeyAuthorizationTest extends TestCase
             ->assertOk()
             ->assertSee('Owner key')
             ->assertSee('Create API key');
-        $this->actingAs($admin)->post(route('admin.api-keys.rotate', $key))->assertSessionHas('new_api_key');
+        $this->actingAs($admin)->confirmSensitiveAction()->post(route('admin.api-keys.rotate', $key))->assertSessionHas('new_api_key');
 
         $this->actingAs($admin)->post(route('admin.users.store'), [
             'username' => 'new-full-admin',

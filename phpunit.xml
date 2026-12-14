@@ -42,5 +42,8 @@
         <env name="PULSE_ENABLED" value="false" force="true"/>
         <env name="TELESCOPE_ENABLED" value="false" force="true"/>
         <env name="NIGHTWATCH_ENABLED" value="false" force="true"/>
+        <!-- One process boots the whole app for every test, so the ceiling has to fit the
+             suite's growth; PHP's 128M default is hit once the suite passes ~1300 tests. -->
+        <ini name="memory_limit" value="512M"/>
     </php>
 </phpunit>

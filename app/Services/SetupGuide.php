@@ -11,6 +11,7 @@ use App\Models\Strategy;
 use App\Models\StrategyAssignment;
 use App\Models\User;
 use App\Support\AdminMenu;
+use App\Support\ClientVersion;
 
 /**
  * The admin console's setup guide: the order a deployment is configured in, why each step
@@ -142,6 +143,17 @@ class SetupGuide
                 'route' => 'admin.client-config.index',
                 'permission' => 'deploy.view',
                 'state' => fn (User $user): array => $this->clientsState(),
+            ],
+            [
+                'key' => 'client_version',
+                'title' => 'Clients are '.ClientVersion::floor().' or newer',
+                'why' => 'Devices on an older client are not supported: newer settings reach only clients that understand them, and this server has no endpoints for pre-'.ClientVersion::floor().' clients. Devices are never blocked for their version — they are reported here so an upgrade can be finished.',
+                'required' => true,
+                'icon' => 'ri-smartphone-line',
+                'link' => $this->pageLabel('admin.devices.index'),
+                'route' => 'admin.devices.index',
+                'permission' => 'devices.view',
+                'state' => fn (User $user): array => $this->clientVersionState(),
             ],
             [
                 'key' => 'device_group',
@@ -315,6 +327,51 @@ class SetupGuide
             'detail' => $done
                 ? 'Devices have contacted this server.'
                 : 'No device has contacted this server yet.',
+        ];
+    }
+
+    /**
+     * Done when no device reports a client older than the supported floor.
+     *
+     * Three states, because "no device is too old" reads the same whether the fleet is current or
+     * empty, and an operator needs to know which one they are looking at. Devices that have not
+     * uploaded a version yet are counted as unknown, not as outdated — the floor is about what a
+     * device reported, and an unreported version is not evidence of an old client.
+     *
+     * @return array{done: bool|null, detail: string}
+     */
+    private function clientVersionState(): array
+    {
+        $floor = ClientVersion::floor();
+        $floorKey = ClientVersion::floorKey();
+
+        $outdated = Device::query()
+            ->whereNotNull('version_sort')
+            ->where('version_sort', '<', $floorKey)
+            ->count();
+        $unknown = Device::query()
+            ->where(fn ($query) => $query->whereNull('version')->orWhere('version', ''))
+            ->count();
+
+        if ($outdated > 0) {
+            return [
+                'done' => false,
+                'detail' => $outdated.' '.($outdated === 1 ? 'device reports' : 'devices report')
+                    .' a client older than '.$floor.'. Filter the device list by "Client older than '.$floor.'" to see them.',
+            ];
+        }
+
+        if (Device::query()->doesntExist()) {
+            return [
+                'done' => false,
+                'detail' => 'No device has reported a version yet.',
+            ];
+        }
+
+        return [
+            'done' => true,
+            'detail' => 'Every device that reported a version runs '.$floor.' or newer.'
+                .($unknown > 0 ? ' '.$unknown.' have not reported one yet.' : ''),
         ];
     }
 
