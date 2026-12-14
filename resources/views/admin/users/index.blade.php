@@ -7,6 +7,9 @@
         \App\Models\User::STATUS_DISABLED => ['Disabled', 'offline'],
         \App\Models\User::STATUS_UNVERIFIED => ['Unverified', 'muted'],
     ];
+    // Values the controller always passes; defaults keep the view renderable on its own.
+    $statusFilter = $statusFilter ?? null;
+    $filterCounts = $filterCounts ?? ['all' => 0, 'byStatus' => []];
 @endphp
 
 @section('content')
@@ -31,8 +34,17 @@
             <form method="GET" action="{{ route('admin.users.index') }}" class="rd-toolbar__group">
                 <label class="visually-hidden" for="user-search">Search users</label>
                 <input class="rd-input rd-toolbar__search" id="user-search" type="search" name="q" value="{{ $q }}" placeholder="Search users">
+                <label class="visually-hidden" for="user-status">Filter by status</label>
+                <select class="rd-select rd-toolbar__control" id="user-status" name="status" onchange="this.form.submit()">
+                    <option value="">All statuses ({{ number_format($filterCounts['all']) }})</option>
+                    @foreach ($statusLabels as $code => $label)
+                        <option value="{{ $code }}" @selected($statusFilter === $code)>
+                            {{ $label[0] }} ({{ number_format($filterCounts['byStatus'][$code] ?? 0) }})
+                        </option>
+                    @endforeach
+                </select>
                 <button class="rd-btn rd-btn--ghost" type="submit"><i class="ri-search-line" aria-hidden="true"></i> Search</button>
-                @if (filled($q))
+                @if (filled($q) || $statusFilter !== null)
                     <a class="rd-btn rd-btn--ghost" href="{{ route('admin.users.index') }}">Reset</a>
                 @endif
             </form>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AddressBook;
 use App\Models\AdminRole;
 use App\Models\AuthToken;
 use App\Models\DeployToken;
@@ -32,6 +33,24 @@ use Illuminate\View\View;
  */
 class UserController extends Controller
 {
+    /**
+     * How many owned devices / address books the edit page lists. The counts stay exact; the
+     * list is a preview with a link to the full page, so an account owning thousands of devices
+     * costs the same to render as one owning three.
+     */
+    private const OWNED_PREVIEW = 8;
+
+    /**
+     * Account states the list can be filtered by, in the order the select offers them.
+     *
+     * @var list<int>
+     */
+    private const FILTERABLE_STATUSES = [
+        User::STATUS_NORMAL,
+        User::STATUS_DISABLED,
+        User::STATUS_UNVERIFIED,
+    ];
+
     public function __construct(
         private readonly AdminScopeService $scope,
         private readonly AccountCredentialService $credentials,
@@ -63,6 +82,10 @@ class UserController extends Controller
     public function index(Request $request): View
     {
         $q = trim((string) $request->query('q', ''));
+        $status = $request->query('status');
+        $statusFilter = is_numeric($status) && in_array((int) $status, self::FILTERABLE_STATUSES, true)
+            ? (int) $status
+            : null;
 
         $actor = $request->user();
         $users = $this->scope->scopeUsers(User::query(), $actor, 'users.view')
@@ -73,9 +96,14 @@ class UserController extends Controller
                     ->orWhere('email', 'like', "%{$q}%")
                     ->orWhere('display_name', 'like', "%{$q}%"));
             })
+            ->when($statusFilter !== null, fn ($query) => $query->where('status', $statusFilter))
             ->orderBy('username')
             ->paginate(20)
             ->appends($request->query());
+
+        // Counts beside the status filter: one grouped query over the same scope and search,
+        // so the numbers cannot drift from the list they describe.
+        $filterCounts = $this->statusCounts($actor, $q);
 
         $canEdit = $request->user()->hasPermission('users.edit');
         $canManageAdminAccess = (bool) $request->user()->is_admin;
@@ -88,7 +116,33 @@ class UserController extends Controller
             ->groupBy('user_id')
             ->pluck('c', 'user_id');
 
-        return view('admin.users.index', compact('users', 'q', 'canEdit', 'canManageAdminAccess', 'deviceCounts'));
+        return view('admin.users.index', compact('users', 'q', 'statusFilter', 'filterCounts', 'canEdit', 'canManageAdminAccess', 'deviceCounts'));
+    }
+
+    /**
+     * Users per account status for the current search, keyed by status code plus `all`.
+     *
+     * @return array{all: int, byStatus: array<int, int>}
+     */
+    private function statusCounts(User $actor, string $q): array
+    {
+        $rows = $this->scope->scopeUsers(User::query(), $actor, 'users.view')
+            ->when($q !== '', fn ($query) => $query->where(fn ($search) => $search
+                ->where('username', 'like', "%{$q}%")
+                ->orWhere('email', 'like', "%{$q}%")
+                ->orWhere('display_name', 'like', "%{$q}%")))
+            ->select('status', DB::raw('COUNT(*) as aggregate'))
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        $byStatus = [];
+        $all = 0;
+        foreach ($rows as $code => $count) {
+            $byStatus[(int) $code] = (int) $count;
+            $all += (int) $count;
+        }
+
+        return ['all' => $all, 'byStatus' => $byStatus];
     }
 
     /**
@@ -239,6 +293,38 @@ class UserController extends Controller
             || UserThird::query()->where('user_id', $user->id)->exists();
         $hasActiveTotp = $user->hasActiveTotp();
 
+        // What this account owns: devices and address books, each counted and (for the first
+        // few) linked. Both queries are scoped by the operator's own visibility, so a delegated
+        // user manager sees the count they are allowed to act on rather than a fleet total.
+        $deviceCount = 0;
+        $devices = collect();
+        if ($request->user()->hasPermission('devices.view')) {
+            $deviceQuery = $this->scope->scopeDevices(Device::query(), $request->user(), 'devices.view')
+                ->where('user_id', $user->id);
+            $deviceCount = (clone $deviceQuery)->count();
+            $devices = $deviceQuery
+                ->orderByDesc('last_online_at')
+                ->limit(self::OWNED_PREVIEW)
+                ->get(['id', 'rustdesk_id', 'hostname', 'alias', 'os', 'is_online', 'last_online_at']);
+        }
+
+        $addressBooks = collect();
+        $addressBookPeerCount = 0;
+        if ($request->user()->hasPermission('address_books.view')) {
+            $addressBooks = $this->scope->scopeUserOwnedRecords(
+                AddressBook::query(),
+                $request->user(),
+                'address_books.view',
+            )
+                ->where('user_id', $user->id)
+                ->withCount('peers')
+                ->orderByDesc('is_personal')
+                ->orderBy('name')
+                ->limit(self::OWNED_PREVIEW)
+                ->get(['id', 'user_id', 'name', 'is_personal', 'is_shared']);
+            $addressBookPeerCount = (int) $addressBooks->sum('peers_count');
+        }
+
         // Everything "how does this account get in" in one place, for the security card. The
         // actions behind it live in UserSecurityController and need users.edit, so a view-only
         // visitor still sees the lists but no buttons.
@@ -262,7 +348,11 @@ class UserController extends Controller
             'canManageAdminAccess',
             'isFederated',
             'hasActiveTotp',
-            'security'
+            'security',
+            'deviceCount',
+            'devices',
+            'addressBooks',
+            'addressBookPeerCount',
         ));
     }
 

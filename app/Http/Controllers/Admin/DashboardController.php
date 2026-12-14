@@ -8,21 +8,27 @@ use App\Models\Device;
 use App\Models\User;
 use App\Services\AdminScopeService;
 use App\Services\DeviceOnlineStatus;
+use App\Services\ServerHealth;
 use App\Services\SetupGuide;
+use App\Support\DashboardAnnouncement;
+use App\Support\SignInFailures;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
- * Overview dashboard: device/user counts, recent activity and a 14-day
- * connections sparkline.
+ * Overview dashboard: device/user counts, failed sign-ins, recent activity, a 14-day
+ * connections sparkline, server health and the operator's announcement.
  */
 class DashboardController extends Controller
 {
     public function __construct(
         private readonly AdminScopeService $scope,
         private readonly SetupGuide $setup,
+        private readonly ServerHealth $health,
+        private readonly SignInFailures $signInFailures,
+        private readonly DashboardAnnouncement $announcement,
     ) {}
 
     public function index(Request $request): View
@@ -51,6 +57,9 @@ class DashboardController extends Controller
             ['label' => 'Online Now', 'value' => number_format($onlineCount), 'icon' => 'ri-base-station-line', 'tone' => 'success', 'trend' => null],
             ['label' => 'Users', 'value' => number_format($userCount), 'icon' => 'ri-user-line', 'tone' => 'warning', 'trend' => null],
             ['label' => 'Sessions (24h)', 'value' => number_format($sessions24h), 'icon' => 'ri-exchange-line', 'tone' => 'danger', 'trend' => $this->trend($sessions24h, $sessionsPrev24h)],
+            // Every console and client sign-in attempt is recorded (App\Services\LoginAttemptRecorder),
+            // so this is the number of rejected attempts in the window, not an estimate.
+            ['label' => 'Failed sign-ins (24h)', 'value' => number_format($this->signInFailures->countSince($since)), 'icon' => 'ri-shield-keyhole-line', 'tone' => 'info', 'trend' => null],
         ];
 
         $recentDevices = $this->scope->scopeDevices(Device::query(), $actor, 'dashboard.view')
@@ -101,13 +110,21 @@ class DashboardController extends Controller
         // once a deployment is fully configured, and little while it is not.
         $setup = $this->setup->summary($actor);
 
+        // Server health (one cheap query per row at worst) and the operator's announcement.
+        $health = $this->health->checks();
+        $healthStatus = $this->health->overallStatus();
+        $announcement = $this->announcement->current();
+
         return view('admin.dashboard', compact(
             'stats',
             'recentDevices',
             'chartSeries',
             'deviceSeries',
             'chartCategories',
-            'setup'
+            'setup',
+            'health',
+            'healthStatus',
+            'announcement'
         ));
     }
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AboutController;
 use App\Http\Controllers\Admin\AddressBookController;
 use App\Http\Controllers\Admin\AdminRoleController;
 use App\Http\Controllers\Admin\AlarmController;
@@ -124,6 +125,7 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     // Before the {device} routes: 'diagnostics' would otherwise be bound as a device id.
     Route::get('/admin/support', [SupportController::class, 'show'])->middleware('permission:settings.view')->name('admin.support');
     Route::get('/admin/support/download', [SupportController::class, 'download'])->middleware('permission:settings.view')->name('admin.support.download');
+    Route::get('/admin/about', [AboutController::class, 'index'])->middleware('permission:settings.view')->name('admin.about');
     Route::get('/admin/web-client/diagnostics', [WebClientController::class, 'diagnostics'])->middleware('permission:settings.view')->name('admin.web-client.diagnostics');
     Route::get('/admin/remote', [WebClientController::class, 'remote'])->middleware('permission:devices.view')->name('admin.remote');
     Route::get('/admin/remote/search', [WebClientController::class, 'searchPeers'])->middleware('permission:devices.view')->name('admin.remote.search');
@@ -207,6 +209,9 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::post('/admin/strategies/{strategy}/default', [StrategyController::class, 'setDefault'])->middleware('permission:strategies.edit')->name('admin.strategies.default');
     Route::get('/admin/strategies/{strategy}/edit', [StrategyController::class, 'edit'])->middleware('permission:strategies.view')->name('admin.strategies.edit');
     Route::put('/admin/strategies/{strategy}', [StrategyController::class, 'update'])->middleware('permission:strategies.edit')->name('admin.strategies.update');
+    // STUN reachability check: only the hosts already stored in this strategy are probed, and
+    // the throttle keeps a stuck button from hammering a third-party STUN server.
+    Route::post('/admin/strategies/{strategy}/ice-probe', [StrategyController::class, 'probeIce'])->middleware(['permission:strategies.edit', 'throttle:6,1'])->name('admin.strategies.ice-probe');
     Route::post('/admin/strategies/{strategy}/assignments', [StrategyController::class, 'storeAssignment'])->middleware('permission:strategies.edit')->name('admin.strategies.assignments.store');
     Route::delete('/admin/strategies/assignments/{assignment}', [StrategyController::class, 'destroyAssignment'])->middleware('permission:strategies.edit')->name('admin.strategies.assignments.destroy');
     Route::delete('/admin/strategies/{strategy}', [StrategyController::class, 'destroy'])->middleware('permission:strategies.edit')->name('admin.strategies.destroy');
@@ -228,6 +233,7 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::get('/admin/settings', [SettingController::class, 'index'])->middleware('permission:settings.view')->name('admin.settings.index');
     Route::put('/admin/settings', [SettingController::class, 'update'])->middleware('permission:settings.edit')->name('admin.settings.update');
     Route::put('/admin/settings/smtp', [SettingController::class, 'updateSmtp'])->middleware('permission:settings.edit')->name('admin.settings.smtp');
+    Route::put('/admin/settings/announcement', [SettingController::class, 'updateAnnouncement'])->middleware('permission:settings.edit')->name('admin.settings.announcement');
 
     // Recordings
     Route::get('/admin/recordings', [RecordingController::class, 'index'])->middleware('permission:recordings.view')->name('admin.recordings.index');

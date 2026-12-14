@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\SystemSetting;
 use App\Services\SystemSettings;
+use App\Support\DashboardAnnouncement;
 use App\Support\EnvironmentSource;
 use App\Support\SettingsCatalog;
 use Illuminate\Http\JsonResponse;
@@ -14,8 +15,9 @@ use Illuminate\View\View;
 
 /**
  * The settings screen: tabs of environment-backed values shown read-only with their source,
- * the SMTP form (stored in `system_settings`, applied where the environment leaves a gap) and,
- * under Advanced, the raw key/value table.
+ * the SMTP form (stored in `system_settings`, applied where the environment leaves a gap), the
+ * dashboard announcement and, under Advanced, the raw key/value table. All of them persist into
+ * `system_settings`; the two sections that own keys are the only writers for those keys.
  */
 class SettingController extends Controller
 {
@@ -30,9 +32,28 @@ class SettingController extends Controller
         'install_share.enabled',
     ];
 
+    /**
+     * Keys reserved for the dashboard announcement section. They are listed here for the same
+     * reason as the SMTP and page-owned keys: the generic editor deletes every row it does not
+     * post, so a section whose keys were not excluded would lose its content on the next
+     * unrelated save.
+     *
+     * @var array<int, string>
+     */
+    private const ANNOUNCEMENT_KEYS = [
+        DashboardAnnouncement::KEY_TEXT,
+        DashboardAnnouncement::KEY_LEVEL,
+    ];
+
     public function index(SettingsCatalog $catalog, SystemSettings $settings, EnvironmentSource $env): View
     {
-        $raw = SystemSetting::whereNotIn('key', array_merge(SystemSettings::smtpKeys(), self::PAGE_OWNED_KEYS))->orderBy('key')->get();
+        // The generic grid shows only keys with no dedicated section or page; the others are
+        // edited where their own labels and help text live.
+        $raw = SystemSetting::whereNotIn('key', array_merge(
+            SystemSettings::smtpKeys(),
+            self::PAGE_OWNED_KEYS,
+            self::ANNOUNCEMENT_KEYS,
+        ))->orderBy('key')->get();
 
         $rawMap = [];
         foreach ($raw as $row) {
@@ -52,12 +73,15 @@ class SettingController extends Controller
             ];
         }
 
+        $announcement = app(DashboardAnnouncement::class)->current();
+
         return view('admin.settings.index', [
             'tabs' => $catalog->tabs(),
             'connection' => $catalog->connection(),
             'rawSettings' => $rawMap,
             'smtp' => $smtp,
             'smtpPasswordSaved' => $settings->hasSecret(SystemSettings::SMTP_PASSWORD),
+            'announcement' => $announcement,
         ]);
     }
 
@@ -73,8 +97,9 @@ class SettingController extends Controller
         $keys = $request->input('setting_keys', []);
         $values = $request->input('setting_values', []);
         // Keys with a dedicated section or page are never stored through the generic grid: the
-        // page that owns them is the only writer, so this save cannot silently switch one off.
-        $reserved = array_merge(SystemSettings::smtpKeys(), self::PAGE_OWNED_KEYS);
+        // section or page that owns them is the only writer, so this save cannot silently switch
+        // a feature off or wipe an announcement.
+        $reserved = array_merge(SystemSettings::smtpKeys(), self::PAGE_OWNED_KEYS, self::ANNOUNCEMENT_KEYS);
 
         $seen = [];
         foreach ($keys as $i => $key) {
@@ -91,6 +116,24 @@ class SettingController extends Controller
 
         // Remove generic settings that were deleted from the editor.
         SystemSetting::whereNotIn('key', array_merge($seen, $reserved))->delete();
+
+        return response()->json([]);
+    }
+
+    /**
+     * The dashboard announcement: Markdown text plus a tone. An empty text removes the notice.
+     */
+    public function updateAnnouncement(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'announcement' => ['nullable', 'string', 'max:'.DashboardAnnouncement::MAX_LENGTH],
+            'level' => ['nullable', Rule::in(DashboardAnnouncement::LEVELS)],
+        ]);
+
+        app(DashboardAnnouncement::class)->save(
+            (string) ($data['announcement'] ?? ''),
+            (string) ($data['level'] ?? 'info'),
+        );
 
         return response()->json([]);
     }

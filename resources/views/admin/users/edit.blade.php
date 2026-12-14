@@ -176,6 +176,91 @@
         @endif
 
         @include('admin.users.partials.security')
+
+        {{-- What the account owns. Counts are exact; the lists are a preview with a link to the
+             full page, so an account with thousands of devices renders as fast as one with none. --}}
+        <div class="rd-card rd-card--quiet rd-form-grid__full">
+            <div class="rd-card__header">
+                <div>
+                    <h2 class="rd-card__title">Owned records</h2>
+                    <p class="rd-help">Devices and address books this account owns. Visibility follows your own permissions.</p>
+                </div>
+            </div>
+            <div class="rd-card__body">
+                <div class="rd-form-grid rd-form-grid--2 rd-align-start">
+                    <section aria-labelledby="owned-devices-title">
+                        <div class="rd-row rd-justify-between rd-actions--wrap">
+                            <h3 class="rd-card__eyebrow" id="owned-devices-title">
+                                Devices
+                                <span class="rd-badge rd-badge--muted">{{ number_format($deviceCount) }}</span>
+                            </h3>
+                            @if (auth()->user()->hasPermission('devices.view'))
+                                <a href="{{ route('admin.devices.index') }}" class="rd-btn rd-btn--ghost">All devices</a>
+                            @endif
+                        </div>
+                        @if ($devices->isEmpty())
+                            <p class="rd-help">
+                                {{ auth()->user()->hasPermission('devices.view')
+                                    ? 'This account owns no devices.'
+                                    : 'You do not have permission to see this account\'s devices.' }}
+                            </p>
+                        @else
+                            <ul class="rd-list-plain">
+                                @foreach ($devices as $device)
+                                    <li>
+                                        <a href="{{ route('admin.devices.edit', $device) }}">
+                                            {{ $device->hostname ?: $device->alias ?: $device->rustdesk_id }}
+                                        </a>
+                                        <span class="rd-muted rd-mono">{{ $device->rustdesk_id }}</span>
+                                        <span class="rd-badge rd-badge--{{ $device->is_online ? 'online' : 'offline' }}">
+                                            <span class="dot" aria-hidden="true"></span>{{ $device->is_online ? 'Online' : 'Offline' }}
+                                        </span>
+                                        <span class="rd-muted">{{ $device->os ?: '—' }}</span>
+                                        @if ($device->last_online_at)
+                                            <span class="rd-muted">· seen {{ $device->last_online_at->diffForHumans() }}</span>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                            @if ($deviceCount > $devices->count())
+                                <p class="rd-help">Showing {{ $devices->count() }} of {{ number_format($deviceCount) }}.</p>
+                            @endif
+                        @endif
+                    </section>
+
+                    <section aria-labelledby="owned-address-books-title">
+                        <div class="rd-row rd-justify-between rd-actions--wrap">
+                            <h3 class="rd-card__eyebrow" id="owned-address-books-title">
+                                Address books
+                                <span class="rd-badge rd-badge--muted">{{ number_format($addressBooks->count()) }}</span>
+                            </h3>
+                            @if (auth()->user()->hasPermission('address_books.view'))
+                                <a href="{{ route('admin.address-books.index') }}" class="rd-btn rd-btn--ghost">All address books</a>
+                            @endif
+                        </div>
+                        @if ($addressBooks->isEmpty())
+                            <p class="rd-help">This account owns no address books.</p>
+                        @else
+                            <ul class="rd-list-plain">
+                                @foreach ($addressBooks as $book)
+                                    <li>
+                                        <a href="{{ route('admin.address-books.show', $book) }}">{{ $book->name }}</a>
+                                        @if ($book->is_personal)
+                                            <span class="rd-badge rd-badge--info">Personal</span>
+                                        @endif
+                                        @if ($book->is_shared)
+                                            <span class="rd-badge rd-badge--warning">Shared</span>
+                                        @endif
+                                        <span class="rd-muted">{{ number_format($book->peers_count) }} {{ Str::plural('peer', $book->peers_count) }}</span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                            <p class="rd-help">{{ number_format($addressBookPeerCount) }} {{ Str::plural('peer', $addressBookPeerCount) }} across the listed books.</p>
+                        @endif
+                    </section>
+                </div>
+            </div>
+        </div>
     </div>
 @endsection
 

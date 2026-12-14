@@ -69,6 +69,11 @@ class DeviceController extends Controller
             ->paginate(20)
             ->appends($request->query());
 
+        // Counts beside the status filter, so an administrator can see the shape of the fleet
+        // before choosing a filter. One grouped query over the same search, not one count per
+        // option.
+        $filterCounts = $this->statusCounts($actor, $filters['q']);
+
         // Targets for the bulk-assign bar. The owner picker is a searchable combobox rather
         // than a select, so no user list is fetched here — it used to be, for every page
         // load, and nothing rendered it.
@@ -103,9 +108,44 @@ class DeviceController extends Controller
             'policyOrigin' => $policyOrigin,
             'deviceGroups' => $deviceGroups,
             'strategies' => $strategies,
+            'filterCounts' => $filterCounts,
             'minClientVersion' => ClientVersion::floor(),
             'outdatedCount' => $outdatedCount,
         ]);
+    }
+
+    /**
+     * Devices per status for the current search, as `all` / `online` / `offline` / `client_old`.
+     *
+     * One grouped query for the online split plus the advisory client-floor count, all over the
+     * same scope and search as the list, so a count cannot drift from what its filter returns.
+     *
+     * @return array{all: int, online: int, offline: int, client_old: int}
+     */
+    private function statusCounts(User $actor, string $q): array
+    {
+        $rows = $this->scope->scopeDevices(Device::query(), $actor, 'devices.view')
+            ->when($q !== '', fn (Builder $query) => $query->where(fn (Builder $w) => $w
+                ->where('rustdesk_id', 'like', "%{$q}%")
+                ->orWhere('hostname', 'like', "%{$q}%")
+                ->orWhere('alias', 'like', "%{$q}%")))
+            ->select('is_online', DB::raw('COUNT(*) as aggregate'))
+            ->groupBy('is_online')
+            ->pluck('aggregate', 'is_online');
+
+        $online = (int) ($rows[1] ?? 0);
+        $offline = (int) ($rows[0] ?? 0);
+
+        $clientOld = $this->scope->scopeDevices(Device::query(), $actor, 'devices.view')
+            ->when($q !== '', fn (Builder $query) => $query->where(fn (Builder $w) => $w
+                ->where('rustdesk_id', 'like', "%{$q}%")
+                ->orWhere('hostname', 'like', "%{$q}%")
+                ->orWhere('alias', 'like', "%{$q}%")))
+            ->whereNotNull('version_sort')
+            ->where('version_sort', '<', ClientVersion::floorKey())
+            ->count();
+
+        return ['all' => $online + $offline, 'online' => $online, 'offline' => $offline, 'client_old' => $clientOld];
     }
 
     /**

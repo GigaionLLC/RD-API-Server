@@ -189,6 +189,17 @@ return [
                         ['key' => 'proxy-password', 'label' => 'Proxy password', 'type' => 'text'],
                     ],
                 ],
+                [
+                    'label' => 'WebRTC / ICE',
+                    'help' => 'STUN and TURN servers the client uses to find a path between two peers. '
+                        .'A comma-separated list; TURN entries need credentials as turn://user:pass@host:port.',
+                    'options' => [
+                        ['key' => 'ice-servers', 'label' => 'ICE servers', 'type' => 'ice',
+                            'strategy_ignored_since' => '1.5.3',
+                            'note' => 'Leave on Default to keep the client\'s built-in public STUN servers. Needs RustDesk 1.4.5 or newer.',
+                            'added_in' => '1.10.0', 'added_on' => '2026-12-13'],
+                    ],
+                ],
             ],
         ],
         [

@@ -7,6 +7,8 @@
     $canFilterByOwner = auth()->user()->hasPermission('users.view');
     $canOpenSetupGuide = auth()->user()->hasPermission('dashboard.view');
     $floor = $minClientVersion ?? \App\Support\ClientVersion::floor();
+    // Per-status counts for the filter (App\Http\Controllers\Admin\DeviceController::statusCounts).
+    $filterCounts = $filterCounts ?? ['all' => 0, 'online' => 0, 'offline' => 0, 'client_old' => 0];
     $activeFilterCount = count(array_filter([
         $filters['q'],
         $filters['status'],
@@ -85,10 +87,10 @@
                     <div class="rd-field rd-field--inline">
                         <label class="rd-label rd-label--inline" for="deviceStatus">Status</label>
                         <select class="rd-select rd-toolbar__control" id="deviceStatus" name="status" onchange="this.form.submit()">
-                            <option value="">Any</option>
-                            <option value="online" @selected($filters['status'] === 'online')>Online</option>
-                            <option value="offline" @selected($filters['status'] === 'offline')>Offline</option>
-                            <option value="client_old" @selected($filters['status'] === 'client_old')>Client older than {{ e($floor) }}</option>
+                            <option value="">All statuses ({{ number_format($filterCounts['all']) }})</option>
+                            <option value="online" @selected($filters['status'] === 'online')>Online ({{ number_format($filterCounts['online']) }})</option>
+                            <option value="offline" @selected($filters['status'] === 'offline')>Offline ({{ number_format($filterCounts['offline']) }})</option>
+                            <option value="client_old" @selected($filters['status'] === 'client_old')>Client older than {{ e($floor) }} ({{ number_format($filterCounts['client_old']) }})</option>
                         </select>
                     </div>
                     <div class="rd-field rd-field--inline">

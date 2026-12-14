@@ -3,18 +3,28 @@
 namespace App\Support;
 
 /**
- * The minimum RustDesk client version this deployment supports, and how a device's reported
- * version compares with it.
+ * Reading a RustDesk client version.
  *
- * The floor exists so the server never has to grow endpoints only pre-1.5 clients call (the
- * `/api/ab` blob transport, for example): a version below it is *reported*, never enforced — an
- * administrator upgrading a fleet must not have devices stop checking in mid-upgrade. Nothing in
- * the client API path reads this class; the console does (device list badge + filter, the Setup
- * guide step, the Install & connect page).
+ * A device stores whatever the client put in its `/api/sysinfo` `version` field. That is usually a
+ * plain `1.5.3`, but a nightly build or a distro package can send a suffix (`1.5.3-37-gabcdef`,
+ * `v1.6.0`), and an old client can send nothing at all. Comparing those strings raw is how
+ * "which devices ignore this policy key?" ends up answering zero for a fleet that is affected, and
+ * how a device list filter silently matches nothing, so every comparison goes through
+ * {@see normalize()}.
  *
- * The default comes from ClientOptionCatalog::SUPPORTED_FLOOR, which is also the oldest client
- * verified in docs/compatibility.md, so one constant decides both the "needs a newer client"
- * badges on the Strategy editor and the supported floor shown to administrators.
+ * Two questions are answered here, and they are deliberately different:
+ *
+ * - {@see atLeast()} — "is this device's client new enough to honour key X?", asked by the strategy
+ *   editor. An unknown version is never "at least": claiming a device runs a client that ignores a
+ *   key, without evidence, would make the impact count lie in the direction that hides a problem.
+ * - {@see isBelowFloor()} / {@see floor()} — "is this client older than the version this server
+ *   supports?", asked by the device list badge and filter, the Setup guide step and the Install &
+ *   connect page. The floor is *reported*, never enforced: an administrator upgrading a fleet must
+ *   not have devices stop checking in mid-upgrade, and nothing in the client API path reads it.
+ *
+ * The default floor comes from ClientOptionCatalog::SUPPORTED_FLOOR, which is also the oldest
+ * client verified in docs/compatibility.md, so one constant decides both the "needs a newer client"
+ * badges on the strategy editor and the supported floor shown to administrators.
  */
 final class ClientVersion
 {
@@ -44,26 +54,52 @@ final class ClientVersion
     }
 
     /**
+     * Reduce a reported version to its numeric `major.minor[.patch[.build]]` core, or null when
+     * the value carries no version at all (`nightly`, an empty column, a commit hash).
+     */
+    public static function normalize(?string $version): ?string
+    {
+        $version = trim((string) $version);
+
+        if ($version === '') {
+            return null;
+        }
+
+        // A leading `v` is common in build strings; `1.5.3-37-gabcdef` is the client's own form.
+        $version = (string) preg_replace('/\A[vV]\s*/', '', $version);
+
+        if (preg_match('/\A(\d+(?:\.\d+){0,3})/', $version, $matches) !== 1) {
+            return null;
+        }
+
+        return $matches[1];
+    }
+
+    /**
      * A version string reduced to a comparable integer: `major * 1000000 + minor * 1000 + patch`.
      *
-     * The RustDesk client reports `crate::VERSION` ("1.5.5"), and the console only ever compares
-     * the three numeric parts. Anything that does not start with `major.minor` is unknown — a
-     * blank field, a pre-release label without digits, a hand-edited value — and returns null so
-     * it is never silently treated as ancient or as current.
+     * The console only ever compares the numeric parts, and a value without at least
+     * `major.minor` is unknown — a blank field, a pre-release label without digits, a hand-edited
+     * value — so it returns null rather than being silently treated as ancient or as current.
      */
     public static function sortKey(?string $version): ?int
     {
-        if ($version === null) {
+        $normalized = self::normalize($version);
+
+        if ($normalized === null) {
             return null;
         }
 
-        if (preg_match('/^(\d{1,4})\.(\d{1,4})(?:\.(\d{1,4}))?/', trim($version), $matches) !== 1) {
+        $parts = explode('.', $normalized);
+
+        // A single number is not a client version: keep it unmeasured instead of guessing.
+        if (count($parts) < 2) {
             return null;
         }
 
-        $major = (int) $matches[1];
-        $minor = (int) $matches[2];
-        $patch = isset($matches[3]) ? (int) $matches[3] : 0;
+        $major = (int) $parts[0];
+        $minor = (int) $parts[1];
+        $patch = (int) ($parts[2] ?? 0);
 
         return $major * 1_000_000 + $minor * 1_000 + $patch;
     }
@@ -85,5 +121,22 @@ final class ClientVersion
         $floorKey = $floor === null ? self::floorKey() : (self::sortKey($floor) ?? 0);
 
         return $key < $floorKey;
+    }
+
+    /**
+     * Whether a reported version is at least $floor — an arbitrary floor, such as the version a
+     * policy key started being ignored since.
+     *
+     * An unknown version is never "at least", for the reason in the class docblock.
+     */
+    public static function atLeast(?string $version, string $floor): bool
+    {
+        $normalized = self::normalize($version);
+
+        if ($normalized === null) {
+            return false;
+        }
+
+        return version_compare($normalized, $floor, '>=');
     }
 }
