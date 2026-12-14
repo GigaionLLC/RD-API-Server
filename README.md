@@ -57,6 +57,10 @@ command, backed by MariaDB.
   or a generic **HMAC‑signed** JSON endpoint, with per‑hook test + delivery status
 - **Install & connect** — produce a server‑config string, mobile **QR**, per‑OS `--config`
   command, and renamed‑installer filename to roll out pre‑configured clients
+- **Install page & public install links** — a `/me/install` page any signed‑in account can open
+  (OS detected, overridable, with the client download link and the exact steps), and **expiring**,
+  **revocable** `/s/<token>` links that show the same steps to people with no account — off by
+  default, rate‑limited, counted and audited
 - **API Keys** — scoped keys for the **admin REST API** (`/api/v1`)
 - **Device groups** (with a designated default for new devices), Users, User groups
 - **Access control** (cumulative user‑group + device‑group grants) and **Admin roles**

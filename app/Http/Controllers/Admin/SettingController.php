@@ -19,9 +19,20 @@ use Illuminate\View\View;
  */
 class SettingController extends Controller
 {
+    /**
+     * Keys a dedicated page owns. The generic editor neither shows nor deletes them: the page's
+     * own switch is the only place they change, so saving Settings cannot silently disable a
+     * feature that has one.
+     *
+     * @var array<int, string>
+     */
+    private const PAGE_OWNED_KEYS = [
+        'install_share.enabled',
+    ];
+
     public function index(SettingsCatalog $catalog, SystemSettings $settings, EnvironmentSource $env): View
     {
-        $raw = SystemSetting::whereNotIn('key', SystemSettings::smtpKeys())->orderBy('key')->get();
+        $raw = SystemSetting::whereNotIn('key', array_merge(SystemSettings::smtpKeys(), self::PAGE_OWNED_KEYS))->orderBy('key')->get();
 
         $rawMap = [];
         foreach ($raw as $row) {
@@ -61,7 +72,9 @@ class SettingController extends Controller
 
         $keys = $request->input('setting_keys', []);
         $values = $request->input('setting_values', []);
-        $reserved = SystemSettings::smtpKeys();
+        // Keys with a dedicated section or page are never stored through the generic grid: the
+        // page that owns them is the only writer, so this save cannot silently switch one off.
+        $reserved = array_merge(SystemSettings::smtpKeys(), self::PAGE_OWNED_KEYS);
 
         $seen = [];
         foreach ($keys as $i => $key) {

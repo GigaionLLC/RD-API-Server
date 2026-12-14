@@ -6,6 +6,7 @@ use App\Models\Alarm;
 use App\Models\AuditConn;
 use App\Models\AuditFile;
 use App\Models\ConsoleAudit;
+use App\Models\InstallShareEvent;
 use App\Models\LoginLog;
 use App\Models\MailLog;
 use App\Models\SsoRoleSyncLog;
@@ -51,7 +52,8 @@ class PruneAudit extends Command
             $total += $this->pruneConnections($cutoff);
             // Role synchronization writes a row per effective change or diagnosable skip, at login
             // rate, so it grows with the same shape as the audit feeds and prunes on the same window.
-            foreach ([AuditFile::class, LoginLog::class, Alarm::class, SsoRoleSyncLog::class] as $model) {
+            // Public install link events do too: one row per created, revoked and viewed link.
+            foreach ([AuditFile::class, LoginLog::class, Alarm::class, SsoRoleSyncLog::class, InstallShareEvent::class] as $model) {
                 $total += $this->pruneOlderThan($model, $cutoff);
             }
         } else {

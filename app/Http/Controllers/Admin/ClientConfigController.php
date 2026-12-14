@@ -7,9 +7,9 @@ use App\Models\Strategy;
 use App\Services\AdminScopeService;
 use App\Services\ClientConfigBuilder;
 use App\Services\ClientConfigService;
-use App\Services\ServerKeyService;
 use App\Support\ClientOptionCatalog;
 use App\Support\RustDeskTomlOptions;
+use App\Support\ServerConnectionDefaults;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -602,28 +602,8 @@ class ClientConfigController extends Controller
      */
     private function serverDefaults(Request $request): array
     {
-        // The config string uses the bare host; the client supplies the standard hbbs ports.
-        $strip = static fn (string $h): string => (string) preg_replace('/:(21116|21117)$/', '', trim($h));
-
-        // Always the public half. This is the path that hands the key to every client, so
-        // it is the one place a private key must never reach — see ServerKeyService.
-        $key = app(ServerKeyService::class)->publicKey();
-
-        $host = $strip((string) config('rustdesk.id_server', ''));
-        $relay = $strip((string) config('rustdesk.relay_server', ''));
-        $api = trim((string) config('rustdesk.api_server', ''));
-
-        // Don't pre-fill the obvious loopback placeholders.
-        if (str_starts_with($host, '127.0.0.1') || str_starts_with($host, 'localhost')) {
-            $host = '';
-        }
-        if (str_starts_with($relay, '127.0.0.1') || str_starts_with($relay, 'localhost')) {
-            $relay = '';
-        }
-        if ($api === '' || str_starts_with($api, 'http://127.0.0.1') || str_starts_with($api, 'http://localhost')) {
-            $api = $request->getSchemeAndHttpHost();
-        }
-
-        return ['host' => $host, 'relay' => $relay, 'api' => $api, 'key' => $key];
+        // Shared with the install page and the public share page, so every surface hands out the
+        // same four values.
+        return ServerConnectionDefaults::for($request);
     }
 }

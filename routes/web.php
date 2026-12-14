@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\DeployTokenController;
 use App\Http\Controllers\Admin\DeviceController;
 use App\Http\Controllers\Admin\DeviceGroupController;
 use App\Http\Controllers\Admin\GroupController;
+use App\Http\Controllers\Admin\InstallShareController;
 use App\Http\Controllers\Admin\LdapController;
 use App\Http\Controllers\Admin\OauthProviderController;
 use App\Http\Controllers\Admin\RecordingController;
@@ -27,11 +28,13 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WebClientController;
 use App\Http\Controllers\Admin\WebhookController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\InstallPageController;
 use App\Http\Controllers\Me\AddressBookController as MeAddressBookController;
 use App\Http\Controllers\Me\DeviceController as MeDeviceController;
 use App\Http\Controllers\Me\ProfileController;
 use App\Http\Controllers\Me\SessionController as MeSessionController;
 use App\Http\Controllers\MetricsController;
+use App\Http\Controllers\PublicInstallShareController;
 use App\Http\Middleware\SecurityHeaders;
 use App\Models\User;
 use App\Support\PostLoginDestination;
@@ -59,6 +62,16 @@ Route::get('/healthz', HealthController::class)
     ->withoutMiddleware('web')
     ->middleware(SecurityHeaders::class)
     ->name('healthz');
+
+/*
+ * Public install link (`/s/<token>`): this server's install instructions for someone who has no
+ * account here. Unauthenticated by design, so three things guard it — the server-wide switch
+ * (default off), a per-IP rate limit, and a 32-byte token whose SHA-256 digest is all that is
+ * stored. Every unusable token answers the same 404, and the response is `no-store`/`noindex`.
+ */
+Route::get('/s/{token}', [PublicInstallShareController::class, 'show'])
+    ->middleware('throttle:install-share')
+    ->name('install-share.show');
 
 /*
  * Admin console (dark dashboard).
@@ -223,6 +236,14 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::get('/admin/client-config/options', [ClientConfigController::class, 'options'])->middleware('permission:deploy.view')->name('admin.client-config.options');
     Route::post('/admin/client-config/options', [ClientConfigController::class, 'build'])->middleware('permission:deploy.view')->name('admin.client-config.build');
 
+    // Public install links — the `/s/<token>` addresses handed to people without an account.
+    // Reading the page is a deploy-view job; minting, revoking and the server-wide switch are
+    // server-wide actions and need `deploy.share` from an unrestricted administrator.
+    Route::get('/admin/install-shares', [InstallShareController::class, 'index'])->middleware('permission:deploy.view')->name('admin.install-shares.index');
+    Route::put('/admin/install-shares/setting', [InstallShareController::class, 'setting'])->middleware('permission:deploy.share')->name('admin.install-shares.setting');
+    Route::post('/admin/install-shares', [InstallShareController::class, 'store'])->middleware('permission:deploy.share')->name('admin.install-shares.store');
+    Route::delete('/admin/install-shares/{installShare}', [InstallShareController::class, 'revoke'])->middleware('permission:deploy.share')->name('admin.install-shares.revoke');
+
     // Outbound webhooks / notifications (Slack / Telegram / generic JSON).
     Route::get('/admin/webhooks', [WebhookController::class, 'index'])->middleware('permission:webhooks.view')->name('admin.webhooks.index');
     Route::post('/admin/webhooks', [WebhookController::class, 'store'])->middleware('permission:webhooks.edit')->name('admin.webhooks.store');
@@ -302,6 +323,10 @@ Route::middleware(['auth', 'me.account'])->prefix('me')->name('me.')->group(func
     Route::put('/address-books/tags/{tag}', [MeAddressBookController::class, 'updateTag'])->name('address-books.tags.update');
     Route::delete('/address-books/tags/{tag}', [MeAddressBookController::class, 'destroyTag'])->name('address-books.tags.destroy');
     Route::get('/address-books/{addressBook}', [MeAddressBookController::class, 'show'])->name('address-books.show');
+
+    // How to install the client on this machine. Any signed-in account may see it: it shows the
+    // same content a public share link does and no console data at all.
+    Route::get('/install', [InstallPageController::class, 'show'])->name('install');
 
     // Sign out is available to every account; the console's own logout route stays admin-only.
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');

@@ -94,6 +94,7 @@ final class AdminMenu
                     self::item('client-options', 'Client settings builder', 'Available options', 'ri-list-check-2', 'admin.client-config.options', 'deploy.view', ['admin.client-config.options']),
                     self::item('strategies', 'Device policies', 'Strategies', 'ri-settings-5-line', 'admin.strategies.index', 'strategies.view', ['admin.strategies.*']),
                     self::item('deploy-tokens', 'Install tokens', 'Deploy tokens', 'ri-key-2-line', 'admin.deploy-tokens.index', 'deploy.view', ['admin.deploy-tokens.*']),
+                    self::item('install-shares', 'Install links', null, 'ri-link-m', 'admin.install-shares.index', 'deploy.view', ['admin.install-shares.*']),
                 ],
             ],
             [

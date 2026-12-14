@@ -25,6 +25,7 @@ not reachable from the menu, and an item whose permission differs from its route
 | **Deploy & configure clients → Client settings builder** | Available options | Client settings the server cannot push, turned into commands and file edits. |
 | **Deploy & configure clients → Device policies** | Strategies | Client options pushed over heartbeat (General / Security / Network), with device/user/group assignment. |
 | **Deploy & configure clients → Install tokens** | Deploy tokens | Enrollment credentials a client presents to register. |
+| **Deploy & configure clients → Install links** | — | Public `/s/<token>` install links for people without an account: label, expiry, view cap, revoke, and the server-wide on/off switch. |
 | **People → Users** | — | User identities, account state, admin access, group membership. |
 | **People → User groups** | — | Groups used for shared access, policy assignment and delegated administration. |
 | **People → Shared address books** | Address books | Personal and shared peer lists with tags and collaborators. |
@@ -72,6 +73,9 @@ themselves.
 
 **Advanced** holds the raw key/value grid that used to be the whole page. A key there has no effect
 unless some code reads it.
+The per-device install page (`/me/install`) is not a console page at all: any signed-in account can
+open it, and it shows exactly what a public install link shows. Both are reached from
+**Install & connect** and **Install links** — see [Install page and public install links](install-links.md).
 
 Routes, URLs, permission strings and database values did not change in this rename. Only what the
 console *calls* a page did.
@@ -126,6 +130,7 @@ cannot leave the sidebar pointing at nothing, and an item whose route is not reg
 | **Sessions & sign-ins** (`/me/sessions`) | The account's browser sessions (database session driver only) and its active RustDesk client tokens — device name, platform, peer ID, last address, last used, expiry — each revocable, plus "sign out other sessions" and "revoke all". Revoking a client token signs that client out on its next request. |
 | **My devices** (`/me/devices`) | Devices the account owns: online state, last seen, OS, version, copyable RustDesk ID, and the alias. Owner, group, policy and approval stay console-only. |
 | **My address books** (`/me/address-books`) | The personal book plus shared books the account collaborates on, with the collaborator rule shown (read only vs read/write). Peers and tags can be added, edited and removed where the rule allows; the rows are the ones the RustDesk client syncs. |
+| **Install the client** (`/me/install`) | The download link for the verified client version, the config string with the client's own menu path, the QR and per-OS `rustdesk --config` commands. Console data never appears on it; see [Install page and public install links](install-links.md). |
 
 Every query on those pages is scoped to the signed-in account, so a client account reaches its own
 records and nothing else; a console permission is never consulted there.

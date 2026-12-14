@@ -217,21 +217,21 @@ class MeAccessTest extends TestCase
     }
 
     /**
-     * Every registered `/me` route is either covered by the cross-account sweep above or listed
-     * here as an account-self route that takes no resource identifier.
+     * The install page ships in this release, so the menu entry it owns is always rendered and it
+     * links to the real route. The item is still data (`MeMenu`), which is what makes the entry
+     * appear without the layout knowing about the page.
      */
-    public function test_the_install_link_appears_only_when_that_page_exists(): void
+    public function test_the_install_link_appears_when_that_page_exists(): void
     {
         $user = $this->user('client');
-        $this->actingAs($user);
 
-        $this->get(route('me.index'))->assertOk()->assertDontSee('Install the client');
+        $this->actingAs($user)
+            ->get(route('me.index'))
+            ->assertOk()
+            ->assertSee('Install the client')
+            ->assertSee(route('me.install'), false);
 
-        // Another component may ship the install page later; the menu picks it up when it does.
-        Route::get('/me/install', static fn (): string => 'install')->name('me.install');
-        Route::getRoutes()->refreshNameLookups();
-
-        $this->get(route('me.index'))->assertOk()->assertSee('Install the client');
+        $this->get(route('me.install'))->assertOk();
     }
 
     /**
@@ -261,6 +261,7 @@ class MeAccessTest extends TestCase
             'me.sessions.client.destroy-all',
             'me.sessions.console.destroy-others',
             'me.address-books.index',
+            'me.install',
             'me.logout',
             'me.two-factor.show',
             'me.two-factor.enable',
