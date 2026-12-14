@@ -74,7 +74,10 @@ class AdminWordingTest extends TestCase
         $this->get(route('admin.login'))
             ->assertOk()
             ->assertSee('Wrong username or password.')
-            ->assertDontSee('disabled')
+            // The page's passkey script legitimately toggles a "disabled" attribute, so the
+            // assertion is on the refusal wording rather than the bare word.
+            ->assertDontSee('Account disabled')
+            ->assertDontSee('This account is disabled.')
             ->assertDontSee('not an administrator');
     }
 

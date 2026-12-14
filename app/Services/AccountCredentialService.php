@@ -78,6 +78,18 @@ final class AccountCredentialService
     }
 
     /**
+     * Whether this account can hold a password this application can verify itself.
+     *
+     * An account linked to an LDAP or SSO identity has no local password by design: its
+     * credential lives at the provider, so a password prompt, a "forgot password" link or an
+     * emailed reset can only ever fail for it.
+     */
+    public function supportsLocalPassword(User $user): bool
+    {
+        return ! $this->hasFederatedIdentity($user);
+    }
+
+    /**
      * @param  list<string|null>  $previousEmails
      * @return list<string>
      */

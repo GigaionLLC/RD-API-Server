@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\ApiKeyController;
 use App\Http\Controllers\Admin\AuditController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\ClientConfigController;
+use App\Http\Controllers\Admin\ConfirmController;
 use App\Http\Controllers\Admin\ConsoleAuditController;
 use App\Http\Controllers\Admin\ControlRoleController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -19,6 +20,8 @@ use App\Http\Controllers\Admin\GroupController;
 use App\Http\Controllers\Admin\InstallShareController;
 use App\Http\Controllers\Admin\LdapController;
 use App\Http\Controllers\Admin\OauthProviderController;
+use App\Http\Controllers\Admin\PasskeyController;
+use App\Http\Controllers\Admin\PasswordResetController;
 use App\Http\Controllers\Admin\RecordingController;
 use App\Http\Controllers\Admin\SessionController;
 use App\Http\Controllers\Admin\SettingController;
@@ -92,6 +95,23 @@ Route::get('/admin/sso/{op}/callback', [AuthController::class, 'ssoCallback'])->
 Route::get('/admin/2fa/challenge', [TwoFactorController::class, 'challenge'])->name('admin.2fa.challenge')->block(30, 10);
 Route::post('/admin/2fa/challenge', [TwoFactorController::class, 'verifyChallenge'])->name('admin.2fa.challenge.verify')->block(30, 10);
 
+// A registered passkey also satisfies that same deferred second factor.
+Route::post('/admin/2fa/challenge/passkey/options', [TwoFactorController::class, 'challengePasskeyOptions'])->name('admin.2fa.challenge.passkey.options')->block(30, 10);
+Route::post('/admin/2fa/challenge/passkey', [TwoFactorController::class, 'challengePasskey'])->name('admin.2fa.challenge.passkey')->block(30, 10);
+
+// Passwordless sign-in with a passkey (WebAuthn), unauthenticated by design: the browser asks
+// for a challenge, the authenticator signs it, and the assertion names the account.
+Route::post('/admin/login/passkey/options', [PasskeyController::class, 'loginOptions'])->name('admin.login.passkey.options')->block(30, 10);
+Route::post('/admin/login/passkey', [PasskeyController::class, 'login'])->name('admin.login.passkey')->block(30, 10);
+
+// Console password recovery by email. Offered only when a real mail transport is configured
+// (App\Support\MailAvailability); the link is a signed, single-use token valid for 30 minutes.
+Route::get('/admin/password/forgot', [PasswordResetController::class, 'showForgot'])->name('admin.password.request')->block(30, 10);
+Route::post('/admin/password/email', [PasswordResetController::class, 'send'])->name('admin.password.email')->block(30, 10);
+Route::get('/admin/password/reset/{account}/{token}', [PasswordResetController::class, 'showForm'])
+    ->whereNumber('account')->name('admin.password.reset')->block(30, 10);
+Route::post('/admin/password/reset', [PasswordResetController::class, 'update'])->name('admin.password.update')->block(30, 10);
+
 Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     // Logout is available to any signed-in console user (no permission gate).
     Route::post('/admin/logout', [AuthController::class, 'logout'])->name('admin.logout');
@@ -104,6 +124,21 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::delete('/admin/2fa/setup', [TwoFactorController::class, 'cancel'])->name('admin.2fa.cancel')->block(30, 10);
     Route::post('/admin/2fa/reauthenticate', [TwoFactorController::class, 'reauthenticate'])->name('admin.2fa.reauthenticate')->block(30, 10);
     Route::delete('/admin/2fa', [TwoFactorController::class, 'disable'])->name('admin.2fa.disable')->block(30, 10);
+
+    // Confirmation step required before a sensitive change (App\Http\Middleware\EnsureSensitiveActionConfirmed).
+    // The account proves one factor again — password, authenticator/recovery code or a passkey —
+    // and the confirmation covers further sensitive actions for a short window.
+    Route::get('/admin/confirm', [ConfirmController::class, 'show'])->name('admin.confirm.show')->block(30, 10);
+    Route::post('/admin/confirm', [ConfirmController::class, 'store'])->name('admin.confirm.store')->block(30, 10);
+    Route::post('/admin/confirm/passkey/options', [ConfirmController::class, 'passkeyOptions'])->name('admin.confirm.passkey.options')->block(30, 10);
+    Route::post('/admin/confirm/passkey', [ConfirmController::class, 'passkey'])->name('admin.confirm.passkey')->block(30, 10);
+
+    // Personal passkeys (WebAuthn): register, rename, remove. Mutations sit inside the same
+    // recent-sign-in window as the authenticator-app controls.
+    Route::post('/admin/2fa/passkeys/options', [PasskeyController::class, 'registrationOptions'])->name('admin.passkeys.options')->block(30, 10);
+    Route::post('/admin/2fa/passkeys', [PasskeyController::class, 'store'])->name('admin.passkeys.store')->block(30, 10);
+    Route::put('/admin/2fa/passkeys/{passkey}', [PasskeyController::class, 'update'])->whereNumber('passkey')->name('admin.passkeys.update')->block(30, 10);
+    Route::delete('/admin/2fa/passkeys/{passkey}', [PasskeyController::class, 'destroy'])->whereNumber('passkey')->name('admin.passkeys.destroy')->block(30, 10);
 
     // Dashboard — real stats from the DashboardController.
     Route::get('/admin', [DashboardController::class, 'index'])->middleware('permission:dashboard.view')->name('admin.dashboard');
@@ -152,8 +187,8 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::post('/admin/users', [UserController::class, 'store'])->middleware('permission:users.edit')->name('admin.users.store');
     Route::get('/admin/users/{user}/edit', [UserController::class, 'edit'])->middleware('permission:users.view')->name('admin.users.edit');
     Route::put('/admin/users/{user}', [UserController::class, 'update'])->middleware('permission:users.edit')->name('admin.users.update');
-    Route::put('/admin/users/{user}/password', [UserController::class, 'resetPassword'])->middleware('permission:users.edit')->name('admin.users.password');
-    Route::delete('/admin/users/{user}', [UserController::class, 'destroy'])->middleware('permission:users.edit')->name('admin.users.destroy');
+    Route::put('/admin/users/{user}/password', [UserController::class, 'resetPassword'])->middleware(['permission:users.edit', 'sensitive.confirm'])->name('admin.users.password');
+    Route::delete('/admin/users/{user}', [UserController::class, 'destroy'])->middleware(['permission:users.edit', 'sensitive.confirm'])->name('admin.users.destroy');
     // Security actions on one account: end a console session, revoke a client token, reset the
     // second factor, unlink a federated identity. They are separate endpoints because each is a
     // distinct recovery decision with its own confirmation, and because a form cannot express them
@@ -163,9 +198,9 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::delete('/admin/users/{user}/sessions', [UserSecurityController::class, 'revokeSessions'])->middleware('permission:users.edit')->name('admin.users.sessions.destroy-all');
     Route::delete('/admin/users/{user}/tokens/{token}', [UserSecurityController::class, 'revokeToken'])->middleware('permission:users.edit')->name('admin.users.tokens.destroy');
     Route::delete('/admin/users/{user}/tokens', [UserSecurityController::class, 'revokeTokens'])->middleware('permission:users.edit')->name('admin.users.tokens.destroy-all');
-    Route::post('/admin/users/{user}/two-factor/reset', [UserSecurityController::class, 'resetTwoFactor'])->middleware('permission:users.edit')->name('admin.users.two-factor.reset');
+    Route::post('/admin/users/{user}/two-factor/reset', [UserSecurityController::class, 'resetTwoFactor'])->middleware(['permission:users.edit', 'sensitive.confirm'])->name('admin.users.two-factor.reset');
     Route::delete('/admin/users/{user}/identities/{kind}/{identity}', [UserSecurityController::class, 'unlinkIdentity'])
-        ->whereIn('kind', ['ldap', 'sso'])->whereNumber('identity')->middleware('permission:users.edit')->name('admin.users.identities.destroy');
+        ->whereIn('kind', ['ldap', 'sso'])->whereNumber('identity')->middleware(['permission:users.edit', 'sensitive.confirm'])->name('admin.users.identities.destroy');
 
     // Groups (user groups)
     Route::get('/admin/groups/search', [GroupController::class, 'search'])->middleware('permission:groups.view')->name('admin.groups.search');
@@ -194,8 +229,8 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::post('/admin/address-books/{addressBook}/import', [AddressBookController::class, 'importPeers'])->middleware('permission:address_books.edit')->name('admin.address-books.import');
     Route::delete('/admin/address-books/{addressBook}', [AddressBookController::class, 'destroy'])->middleware('permission:address_books.edit')->name('admin.address-books.destroy');
     // Team sharing — mark a book shared + manage collaborators (read / read-write / full).
-    Route::put('/admin/address-books/{addressBook}/sharing', [AddressBookController::class, 'updateSharing'])->middleware('permission:address_books.edit')->name('admin.address-books.sharing');
-    Route::post('/admin/address-books/{addressBook}/collaborators', [AddressBookController::class, 'storeCollaborator'])->middleware('permission:address_books.edit')->name('admin.address-books.collaborators.store');
+    Route::put('/admin/address-books/{addressBook}/sharing', [AddressBookController::class, 'updateSharing'])->middleware(['permission:address_books.edit', 'sensitive.confirm'])->name('admin.address-books.sharing');
+    Route::post('/admin/address-books/{addressBook}/collaborators', [AddressBookController::class, 'storeCollaborator'])->middleware(['permission:address_books.edit', 'sensitive.confirm'])->name('admin.address-books.collaborators.store');
     Route::delete('/admin/address-books/collaborators/{collaborator}', [AddressBookController::class, 'destroyCollaborator'])->middleware('permission:address_books.edit')->name('admin.address-books.collaborators.destroy');
     // Peer add/edit/delete (RustDesk-client-style manager).
     Route::post('/admin/address-books/{addressBook}/peers', [AddressBookController::class, 'storePeer'])->middleware('permission:address_books.edit')->name('admin.address-books.peers.store');
@@ -251,10 +286,10 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     // OAuth / OIDC providers (client SSO login configuration)
     Route::get('/admin/oauth-providers', [OauthProviderController::class, 'index'])->middleware('permission:oauth.view')->name('admin.oauth-providers.index');
     Route::get('/admin/oauth-providers/create', [OauthProviderController::class, 'create'])->middleware('permission:oauth.edit')->name('admin.oauth-providers.create');
-    Route::post('/admin/oauth-providers', [OauthProviderController::class, 'store'])->middleware('permission:oauth.edit')->name('admin.oauth-providers.store');
+    Route::post('/admin/oauth-providers', [OauthProviderController::class, 'store'])->middleware(['permission:oauth.edit', 'sensitive.confirm'])->name('admin.oauth-providers.store');
     Route::get('/admin/oauth-providers/{oauthProvider}/edit', [OauthProviderController::class, 'edit'])->middleware('permission:oauth.view')->name('admin.oauth-providers.edit');
-    Route::put('/admin/oauth-providers/{oauthProvider}', [OauthProviderController::class, 'update'])->middleware('permission:oauth.edit')->name('admin.oauth-providers.update');
-    Route::delete('/admin/oauth-providers/{oauthProvider}', [OauthProviderController::class, 'destroy'])->middleware('permission:oauth.edit')->name('admin.oauth-providers.destroy');
+    Route::put('/admin/oauth-providers/{oauthProvider}', [OauthProviderController::class, 'update'])->middleware(['permission:oauth.edit', 'sensitive.confirm'])->name('admin.oauth-providers.update');
+    Route::delete('/admin/oauth-providers/{oauthProvider}', [OauthProviderController::class, 'destroy'])->middleware(['permission:oauth.edit', 'sensitive.confirm'])->name('admin.oauth-providers.destroy');
 
     // LDAP / Active Directory (read-only status + connection test; configured via env)
     Route::get('/admin/ldap', [LdapController::class, 'index'])->middleware('permission:ldap.view')->name('admin.ldap.index');
@@ -289,8 +324,8 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
 
     // Scoped API keys for the admin REST API (/api/v1).
     Route::get('/admin/api-keys', [ApiKeyController::class, 'index'])->middleware('permission:api_keys.view')->name('admin.api-keys.index');
-    Route::post('/admin/api-keys', [ApiKeyController::class, 'store'])->middleware('permission:api_keys.edit')->name('admin.api-keys.store');
-    Route::post('/admin/api-keys/{apiKey}/rotate', [ApiKeyController::class, 'rotate'])->middleware('permission:api_keys.edit')->name('admin.api-keys.rotate');
+    Route::post('/admin/api-keys', [ApiKeyController::class, 'store'])->middleware(['permission:api_keys.edit', 'sensitive.confirm'])->name('admin.api-keys.store');
+    Route::post('/admin/api-keys/{apiKey}/rotate', [ApiKeyController::class, 'rotate'])->middleware(['permission:api_keys.edit', 'sensitive.confirm'])->name('admin.api-keys.rotate');
     Route::delete('/admin/api-keys/{apiKey}', [ApiKeyController::class, 'destroy'])->middleware('permission:api_keys.edit')->name('admin.api-keys.destroy');
     Route::get('/admin/devices/pending', [DeployTokenController::class, 'pending'])->middleware('permission:deploy.view')->name('admin.devices.pending');
     Route::put('/admin/devices/{device}/approve', [DeployTokenController::class, 'approve'])->middleware('permission:deploy.edit')->name('admin.devices.approve');
@@ -299,19 +334,19 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     // Admin Roles (delegated console permissions, Admin Role Layer 3)
     Route::get('/admin/roles', [AdminRoleController::class, 'index'])->middleware('permission:roles.view')->name('admin.roles.index');
     Route::get('/admin/roles/create', [AdminRoleController::class, 'create'])->middleware('permission:roles.edit')->name('admin.roles.create');
-    Route::post('/admin/roles', [AdminRoleController::class, 'store'])->middleware('permission:roles.edit')->name('admin.roles.store');
+    Route::post('/admin/roles', [AdminRoleController::class, 'store'])->middleware(['permission:roles.edit', 'sensitive.confirm'])->name('admin.roles.store');
     Route::get('/admin/roles/{role}/edit', [AdminRoleController::class, 'edit'])->middleware('permission:roles.view')->name('admin.roles.edit');
-    Route::put('/admin/roles/{role}', [AdminRoleController::class, 'update'])->middleware('permission:roles.edit')->name('admin.roles.update');
-    Route::delete('/admin/roles/{role}', [AdminRoleController::class, 'destroy'])->middleware('permission:roles.edit')->name('admin.roles.destroy');
+    Route::put('/admin/roles/{role}', [AdminRoleController::class, 'update'])->middleware(['permission:roles.edit', 'sensitive.confirm'])->name('admin.roles.update');
+    Route::delete('/admin/roles/{role}', [AdminRoleController::class, 'destroy'])->middleware(['permission:roles.edit', 'sensitive.confirm'])->name('admin.roles.destroy');
 
     // SSO role mappings (identity-provider group grants a console role). Viewing is delegable;
     // authoring decides who becomes an administrator and stays full-admin-only in the controller.
     Route::get('/admin/sso-role-mappings', [SsoRoleMappingController::class, 'index'])->middleware('permission:sso_mappings.view')->name('admin.sso-role-mappings.index');
     Route::get('/admin/sso-role-mappings/create', [SsoRoleMappingController::class, 'create'])->middleware('permission:sso_mappings.view')->name('admin.sso-role-mappings.create');
-    Route::post('/admin/sso-role-mappings', [SsoRoleMappingController::class, 'store'])->middleware('permission:sso_mappings.view')->name('admin.sso-role-mappings.store');
+    Route::post('/admin/sso-role-mappings', [SsoRoleMappingController::class, 'store'])->middleware(['permission:sso_mappings.view', 'sensitive.confirm'])->name('admin.sso-role-mappings.store');
     Route::get('/admin/sso-role-mappings/{ssoRoleMapping}/edit', [SsoRoleMappingController::class, 'edit'])->middleware('permission:sso_mappings.view')->name('admin.sso-role-mappings.edit');
-    Route::put('/admin/sso-role-mappings/{ssoRoleMapping}', [SsoRoleMappingController::class, 'update'])->middleware('permission:sso_mappings.view')->name('admin.sso-role-mappings.update');
-    Route::delete('/admin/sso-role-mappings/{ssoRoleMapping}', [SsoRoleMappingController::class, 'destroy'])->middleware('permission:sso_mappings.view')->name('admin.sso-role-mappings.destroy');
+    Route::put('/admin/sso-role-mappings/{ssoRoleMapping}', [SsoRoleMappingController::class, 'update'])->middleware(['permission:sso_mappings.view', 'sensitive.confirm'])->name('admin.sso-role-mappings.update');
+    Route::delete('/admin/sso-role-mappings/{ssoRoleMapping}', [SsoRoleMappingController::class, 'destroy'])->middleware(['permission:sso_mappings.view', 'sensitive.confirm'])->name('admin.sso-role-mappings.destroy');
 
     // Connection rules — the enforced allow/deny list, the default action, and the
     // "can user X reach device Y?" tester that runs the same evaluator enforcement uses.

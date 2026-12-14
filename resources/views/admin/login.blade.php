@@ -106,18 +106,25 @@
                 <button type="submit" class="rd-btn rd-btn--primary rd-btn--block">
                     <i class="ri-login-box-line" aria-hidden="true"></i> Sign in
                 </button>
+                @if (\App\Support\MailAvailability::configured())
+                    <p class="rd-help rd-mb-0"><a href="{{ route('admin.password.request') }}">Forgot your password?</a></p>
+                @endif
             </form>
 
-            @if (!empty($ssoProviders) && count($ssoProviders))
-                <div class="rd-auth__divider">or</div>
-                <div class="rd-auth__providers">
-                    @foreach ($ssoProviders as $p)
-                        <a class="rd-btn rd-btn--ghost rd-btn--block" href="{{ route('admin.sso.redirect', ['op' => $p->op]) }}">
-                            <i class="ri-shield-keyhole-line" aria-hidden="true"></i> Sign in with {{ ucfirst($p->op) }}
-                        </a>
-                    @endforeach
-                </div>
-            @endif
+            @php($hasSso = !empty($ssoProviders) && count($ssoProviders))
+            <div class="rd-auth__divider" data-auth-alternatives-divider @if (! $hasSso) hidden @endif>or</div>
+            <div class="rd-auth__providers">
+                {{-- Revealed by script only in browsers that can use WebAuthn. --}}
+                <button type="button" class="rd-btn rd-btn--ghost rd-btn--block" id="passkeySignIn" data-passkey-login hidden>
+                    <i class="ri-fingerprint-line" aria-hidden="true"></i> Sign in with a passkey
+                </button>
+                <span class="rd-help rd-help--error" id="passkeySignInError" role="alert" hidden></span>
+                @foreach ($ssoProviders as $p)
+                    <a class="rd-btn rd-btn--ghost rd-btn--block" href="{{ route('admin.sso.redirect', ['op' => $p->op]) }}">
+                        <i class="ri-shield-keyhole-line" aria-hidden="true"></i> Sign in with {{ ucfirst($p->op) }}
+                    </a>
+                @endforeach
+            </div>
 
             <footer class="rd-auth__footer">
                 Self-hosted API and admin console for compatible RustDesk clients.<br>
@@ -128,5 +135,40 @@
 </main>
 <script src="{{ asset('assets/vendor/jquery/jquery.min.js') }}"></script>
 <script src="{{ asset('assets/js/app.js') }}"></script>
+<script>
+    $(function () {
+        if (!RD.webauthn.supported()) {
+            return;
+        }
+
+        $('[data-passkey-login]').prop('hidden', false);
+        $('[data-auth-alternatives-divider]').prop('hidden', false);
+
+        var $button = $('#passkeySignIn');
+        var $error = $('#passkeySignInError');
+
+        $button.on('click', function () {
+            $button.prop('disabled', true);
+            $error.prop('hidden', true).text('');
+
+            RD.webauthnCeremony({
+                optionsUrl: '{{ route('admin.login.passkey.options') }}',
+                verifyUrl: '{{ route('admin.login.passkey') }}',
+                create: false
+            }).done(function (response) {
+                if (response && typeof response.redirect === 'string' && response.redirect !== '') {
+                    window.location.assign(response.redirect);
+                    return;
+                }
+
+                window.location.assign('{{ route('admin.dashboard') }}');
+            }).fail(function (message) {
+                $error.prop('hidden', false).text(String(message));
+            }).always(function () {
+                $button.prop('disabled', false);
+            });
+        });
+    });
+</script>
 </body>
 </html>

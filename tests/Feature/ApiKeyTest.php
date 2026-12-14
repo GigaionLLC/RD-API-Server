@@ -114,7 +114,7 @@ class ApiKeyTest extends TestCase
             'is_admin' => true, 'status' => User::STATUS_NORMAL,
         ]);
 
-        $this->actingAs($admin)
+        $this->actingAs($admin)->confirmSensitiveAction()
             ->post(route('admin.api-keys.store'), ['name' => 'CI', 'scopes' => ['devices.read']])
             ->assertSessionHas('new_api_key');
 

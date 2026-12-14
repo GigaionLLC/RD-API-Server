@@ -2,9 +2,12 @@
 
 namespace Tests;
 
+use App\Models\User;
 use App\Services\OauthService;
+use App\Support\SensitiveActionConfirmation;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Auth;
 use RuntimeException;
 
 abstract class TestCase extends BaseTestCase
@@ -50,6 +53,26 @@ abstract class TestCase extends BaseTestCase
             true,
         );
         $this->assertTrue($result['ok'], $result['error']);
+    }
+
+    /**
+     * Satisfy the sensitive-action confirmation gate (App\Http\Middleware\EnsureSensitiveActionConfirmed).
+     *
+     * Most tests exercise the action behind that gate, not the gate itself: they would otherwise
+     * all assert the same redirect to /admin/confirm. The gate has its own coverage in
+     * SensitiveActionConfirmationTest, and a test that needs the refusal simply does not call this.
+     */
+    protected function confirmSensitiveAction(?User $actor = null): static
+    {
+        $actor ??= Auth::user();
+        if (! $actor instanceof User) {
+            throw new RuntimeException('Call actingAs() before confirming a sensitive action.');
+        }
+
+        $this->startSession();
+        app(SensitiveActionConfirmation::class)->mark($this->app['session']->driver(), $actor);
+
+        return $this;
     }
 
     private function assertSafeTestDatabase(Application $app): void

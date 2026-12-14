@@ -53,7 +53,7 @@ class OauthProviderAuthorizationSecurityTest extends TestCase
         [$provider] = $this->linkedProvider();
         $admin = $this->fullAdmin();
 
-        $this->actingAs($admin)->put(route('admin.oauth-providers.update', $provider),
+        $this->actingAs($admin)->confirmSensitiveAction()->put(route('admin.oauth-providers.update', $provider),
             $this->providerPayload('trusted', 'https://attacker.example'))
             ->assertRedirect()
             ->assertSessionHasErrors('op');
@@ -73,7 +73,7 @@ class OauthProviderAuthorizationSecurityTest extends TestCase
         $payload['client_secret'] = '';
         $payload['enabled'] = '0';
 
-        $this->actingAs($admin)->put(route('admin.oauth-providers.update', $provider), $payload)
+        $this->actingAs($admin)->confirmSensitiveAction()->put(route('admin.oauth-providers.update', $provider), $payload)
             ->assertRedirect(route('admin.oauth-providers.index'));
 
         $provider->refresh();
@@ -88,13 +88,13 @@ class OauthProviderAuthorizationSecurityTest extends TestCase
         [$provider] = $this->linkedProvider();
         $admin = $this->fullAdmin();
 
-        $this->actingAs($admin)->delete(route('admin.oauth-providers.destroy', $provider))
+        $this->actingAs($admin)->confirmSensitiveAction()->delete(route('admin.oauth-providers.destroy', $provider))
             ->assertRedirect(route('admin.oauth-providers.index'));
 
         $this->assertDatabaseMissing('oauth_providers', ['id' => $provider->id]);
         $this->assertDatabaseMissing('user_thirds', ['op' => 'trusted']);
 
-        $this->actingAs($admin)->post(route('admin.oauth-providers.store'),
+        $this->actingAs($admin)->confirmSensitiveAction()->post(route('admin.oauth-providers.store'),
             $this->providerPayload('trusted', 'https://replacement.example'))
             ->assertRedirect(route('admin.oauth-providers.index'));
 

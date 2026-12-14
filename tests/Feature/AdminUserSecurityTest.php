@@ -261,6 +261,7 @@ class AdminUserSecurityTest extends TestCase
         $user->forceFill(['two_factor_last_counter' => 42])->save();
 
         $this->actingAs($admin)
+            ->confirmSensitiveAction()
             ->post(route('admin.users.two-factor.reset', $user))
             ->assertRedirect(route('admin.users.edit', $user).'#security')
             ->assertSessionHas('status');
@@ -285,6 +286,7 @@ class AdminUserSecurityTest extends TestCase
         ]);
 
         $this->actingAs($admin)
+            ->confirmSensitiveAction()
             ->post(route('admin.users.two-factor.reset', $user))
             ->assertRedirect();
 
@@ -303,6 +305,7 @@ class AdminUserSecurityTest extends TestCase
         ])->save();
 
         $this->actingAs($admin)
+            ->confirmSensitiveAction()
             ->post(route('admin.users.two-factor.reset', $protected))
             ->assertRedirect(route('admin.users.edit', $protected).'#security')
             ->assertSessionHasErrors('two_factor');
@@ -317,6 +320,7 @@ class AdminUserSecurityTest extends TestCase
         $user = $this->user('plain-user');
 
         $this->actingAs($admin)
+            ->confirmSensitiveAction()
             ->post(route('admin.users.two-factor.reset', $user))
             ->assertRedirect(route('admin.users.edit', $user).'#security')
             ->assertSessionHas('status');
@@ -341,6 +345,7 @@ class AdminUserSecurityTest extends TestCase
         ]);
 
         $this->actingAs($admin)
+            ->confirmSensitiveAction()
             ->delete(route('admin.users.identities.destroy', [
                 'user' => $user, 'kind' => 'ldap', 'identity' => $ldap->id,
             ]))
@@ -362,6 +367,7 @@ class AdminUserSecurityTest extends TestCase
         ]);
 
         $this->actingAs($admin)
+            ->confirmSensitiveAction()
             ->delete(route('admin.users.identities.destroy', [
                 'user' => $user, 'kind' => 'ldap', 'identity' => $ldap->id,
             ]))
@@ -383,6 +389,7 @@ class AdminUserSecurityTest extends TestCase
         ]);
 
         $this->actingAs($admin)
+            ->confirmSensitiveAction()
             ->delete(route('admin.users.identities.destroy', [
                 'user' => $user, 'kind' => 'sso', 'identity' => $sso->id,
             ]))
@@ -410,12 +417,14 @@ class AdminUserSecurityTest extends TestCase
         ]);
 
         $this->actingAs($delegate)
+            ->confirmSensitiveAction()
             ->delete(route('admin.users.identities.destroy', [
                 'user' => $target, 'kind' => 'sso', 'identity' => $sso->id,
             ]))
             ->assertForbidden();
 
         $this->actingAs($delegate)
+            ->confirmSensitiveAction()
             ->post(route('admin.users.two-factor.reset', $target))
             ->assertForbidden();
 
@@ -436,6 +445,7 @@ class AdminUserSecurityTest extends TestCase
         $target = $this->user('outside-user', $outside);
 
         $this->actingAs($delegate)
+            ->confirmSensitiveAction()
             ->post(route('admin.users.two-factor.reset', $target))
             ->assertForbidden();
     }
@@ -447,6 +457,7 @@ class AdminUserSecurityTest extends TestCase
         $token = $this->token($user, 'device-audit', 'token-audit');
 
         $this->actingAs($admin)
+            ->confirmSensitiveAction()
             ->post(route('admin.users.two-factor.reset', $user))
             ->assertRedirect();
         $this->actingAs($admin)

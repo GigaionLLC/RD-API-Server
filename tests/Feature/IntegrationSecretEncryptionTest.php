@@ -99,7 +99,7 @@ class IntegrationSecretEncryptionTest extends TestCase
             ->assertDontSee(self::CLIENT_SECRET)
             ->assertDontSee($raw);
 
-        $this->actingAs($admin)->put(route('admin.oauth-providers.update', $provider), [
+        $this->actingAs($admin)->confirmSensitiveAction()->put(route('admin.oauth-providers.update', $provider), [
             'op' => 'keycloak', 'type' => 'oidc', 'client_id' => 'rustdesk-2', 'client_secret' => '',
             'scopes' => 'openid,profile,email', 'issuer' => 'https://kc.example.com/realms/test',
             'pkce_method' => 'S256', 'enabled' => '1',

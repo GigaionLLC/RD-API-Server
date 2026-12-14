@@ -5,17 +5,21 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\LoginLog;
 use App\Models\User;
+use App\Models\WebAuthnCredential;
 use App\Services\LoginAttemptRecorder;
+use App\Services\PasskeyService;
 use App\Services\TwoFactorService;
-use App\Support\LoginThrottle;
+use App\Support\ConsoleSignIn;
 use App\Support\PostLoginDestination;
 use App\Support\RecentAdminAuthentication;
 use App\Support\SecondFactorBudget;
 use App\Support\TotpSecretFormat;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +31,7 @@ use Illuminate\Support\Str;
 use Illuminate\View\View;
 use JsonException;
 use Throwable;
+use Webauthn\Exception\WebauthnException;
 
 /**
  * TOTP two-factor authentication for every signed-in account. Reuses the same
@@ -77,6 +82,8 @@ class TwoFactorController extends Controller
         private readonly TwoFactorService $twoFactor,
         private readonly RecentAdminAuthentication $recentAuthentication,
         private readonly LoginAttemptRecorder $attempts,
+        private readonly PasskeyService $passkeys,
+        private readonly ConsoleSignIn $signIn,
     ) {}
 
     // --- Self-service management (authenticated) ----------------------------------------
@@ -113,7 +120,7 @@ class TwoFactorController extends Controller
             'factorRecentlyVerified' => $factorRecentlyVerified,
             'recentAuthenticationWindow' => $this->recentAuthenticationWindow(),
             'routePrefix' => $this->screenRoutePrefix($request),
-        ])->withHeaders(self::sensitiveResponseHeaders());
+        ] + $this->passkeyViewData($user))->withHeaders(self::sensitiveResponseHeaders());
     }
 
     public function enable(Request $request): RedirectResponse
@@ -240,7 +247,7 @@ class TwoFactorController extends Controller
             'factorRecentlyVerified' => false,
             'recentAuthenticationWindow' => $this->recentAuthenticationWindow(),
             'routePrefix' => $this->screenRoutePrefix($request),
-        ])->withHeaders(self::sensitiveResponseHeaders());
+        ] + $this->passkeyViewData($this->actor($request)))->withHeaders(self::sensitiveResponseHeaders());
     }
 
     public function disable(Request $request): RedirectResponse
@@ -341,13 +348,116 @@ class TwoFactorController extends Controller
 
     public function challenge(Request $request): View|RedirectResponse
     {
-        if (! $this->pendingUser($request)) {
+        $user = $this->pendingUser($request);
+        if (! $user) {
             return redirect()->route('admin.login');
         }
 
+        $method = $request->session()->get(self::PENDING_METHOD, self::METHOD_TOTP);
+
         return view('admin.two_factor.challenge', [
-            'method' => $request->session()->get(self::PENDING_METHOD, self::METHOD_TOTP),
+            'method' => $method,
+            // A registered passkey is an alternative second factor to the code. It is not
+            // offered for the email-verification method: that account asked for its address to
+            // be the factor. The sign-in still needs the password that was already accepted.
+            'passkeyCount' => $method === self::METHOD_TOTP ? $user->passkeys()->count() : 0,
         ]);
+    }
+
+    /**
+     * Issue the assertion challenge for the pending sign-in's passkey second factor.
+     */
+    public function challengePasskeyOptions(Request $request): JsonResponse
+    {
+        $user = $this->pendingUser($request);
+        if (! $user instanceof User || ! $this->passkeySecondFactorAvailable($request, $user)) {
+            return response()->json(['error' => 'Your sign-in expired. Sign in again to use a passkey.'], 401);
+        }
+
+        return response()->json(['options' => $this->passkeys->startAuthentication($request->session(), $user)]);
+    }
+
+    /**
+     * Verify the assertion and finish the deferred sign-in.
+     */
+    public function challengePasskey(Request $request): JsonResponse
+    {
+        $user = $this->pendingUser($request);
+        if (! $user instanceof User || ! $this->passkeySecondFactorAvailable($request, $user)) {
+            return response()->json(['error' => 'Your sign-in expired. Sign in again to use a passkey.'], 401);
+        }
+
+        $payload = $request->input('credential');
+        if (! is_array($payload) || ! isset($payload['response']) || ! is_array($payload['response'])) {
+            return response()->json(['error' => 'Send the passkey response from your browser.'], 422);
+        }
+
+        $throttleKey = '2fa-challenge:'.$user->id.'|'.$request->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            self::clearPendingChallenge($request);
+            $this->attempts->failureOnce($throttleKey, $seconds, $request, LoginLog::METHOD_PASSKEY, 'throttled', (int) $user->id, $user->username);
+
+            return response()->json([
+                'error' => "Too many two-factor attempts. Try again in {$seconds} seconds.",
+            ], 429);
+        }
+
+        // The per-user second-factor budget is shared with the client API and with the code
+        // paths above: a passkey assertion is one more guess against the same factor.
+        if (! SecondFactorBudget::consume($user)) {
+            self::clearPendingChallenge($request);
+            $seconds = SecondFactorBudget::availableIn($user);
+            $this->attempts->failure($request, LoginLog::METHOD_PASSKEY, 'budget_exhausted', (int) $user->id, $user->username);
+
+            return response()->json([
+                'error' => "Too many two-factor attempts. Try again in {$seconds} seconds.",
+            ], 429);
+        }
+
+        // The account the assertion resolved to must be the account this sign-in is waiting
+        // for: a passkey on any other account says nothing about this pending sign-in.
+        $resolved = $this->passkeys->resolveCredential($payload);
+        $credential = $resolved === null
+            ? null
+            : $user->passkeys()->whereKey($resolved->getKey())->first();
+
+        if (! $credential instanceof WebAuthnCredential) {
+            RateLimiter::hit($throttleKey);
+            $this->attempts->failure($request, LoginLog::METHOD_PASSKEY, 'invalid_credentials', (int) $user->id, $user->username);
+
+            return response()->json(['error' => 'That passkey is not registered for this account.'], 422);
+        }
+
+        try {
+            $this->passkeys->completeAuthentication($request->session(), $credential, $payload);
+        } catch (WebauthnException) {
+            RateLimiter::hit($throttleKey);
+            self::clearPendingChallenge($request);
+            $this->attempts->failure($request, LoginLog::METHOD_PASSKEY, 'invalid_credentials', (int) $user->id, $user->username);
+
+            return response()->json([
+                'error' => 'The passkey could not be verified. Sign in again to retry.',
+            ], 422);
+        } catch (Throwable $exception) {
+            Log::warning('Console passkey second factor failed', ['error' => $exception->getMessage()]);
+            RateLimiter::hit($throttleKey);
+            self::clearPendingChallenge($request);
+            $this->attempts->failure($request, LoginLog::METHOD_PASSKEY, 'invalid_credentials', (int) $user->id, $user->username);
+
+            return response()->json([
+                'error' => 'The passkey could not be verified. Sign in again to retry.',
+            ], 422);
+        }
+
+        RateLimiter::clear($throttleKey);
+        $remember = (bool) $request->session()->get(self::PENDING_REMEMBER, false);
+        self::clearPendingChallenge($request);
+
+        // The passkey is the second factor here, so the attempt row says so.
+        $redirect = $this->signIn->complete($request, $user, $remember, ConsoleSignIn::METHOD_PASSKEY);
+
+        return response()->json(['redirect' => $redirect->getTargetUrl()]);
     }
 
     public function verifyChallenge(Request $request): RedirectResponse
@@ -422,21 +532,18 @@ class TwoFactorController extends Controller
         }
 
         RateLimiter::clear($throttleKey);
-        SecondFactorBudget::clear($user);
-        LoginThrottle::rememberSuccessfulSignIn($user, $request->ip());
 
         $remember = (bool) $request->session()->get(self::PENDING_REMEMBER, false);
         self::clearPendingChallenge($request);
 
-        Auth::login($user, $remember);
-        $request->session()->regenerate();
-        $this->recentAuthentication->noteFactorVerification($request->session(), $user);
+        // One funnel completes every console sign-in, so the login-log row (method included), the
+        // trusted-network exemption, the second-factor budget reset and the credential marker
+        // cannot drift between the password, code and passkey paths.
+        $this->signIn->complete($request, $user, $remember, $method);
 
-        $user->forceFill([
-            'last_login_at' => now(),
-            'last_login_ip' => $request->ip(),
-        ])->save();
-        $this->attempts->success($request, $method, $user);
+        // The exact TOTP enrollment that was just proved is carried into the session, so the
+        // security page can skip a second code prompt when it is disabled in the same sign-in.
+        $this->recentAuthentication->noteFactorVerification($request->session(), $user);
 
         return PostLoginDestination::redirect($request, $user);
     }
@@ -512,6 +619,17 @@ class TwoFactorController extends Controller
         ]);
 
         return redirect()->route('admin.2fa.challenge');
+    }
+
+    /**
+     * Whether the pending sign-in may be completed with a passkey instead of a code: the
+     * deferred factor must be the authenticator-app method and the account must have at least
+     * one passkey to offer.
+     */
+    private function passkeySecondFactorAvailable(Request $request, User $user): bool
+    {
+        return $request->session()->get(self::PENDING_METHOD, self::METHOD_TOTP) === self::METHOD_TOTP
+            && $user->passkeys()->exists();
     }
 
     /**
@@ -621,6 +739,30 @@ class TwoFactorController extends Controller
         }
 
         return $decoded['secret'];
+    }
+
+    /**
+     * The passkey section's data, shared by every render of the security page.
+     *
+     * @return array{passkeys: Collection<int, WebAuthnCredential>, passkeyLimit: int, canRegisterPasskeys: bool}
+     */
+    private function passkeyViewData(User $user): array
+    {
+        return [
+            'passkeys' => $user->passkeys()->orderBy('created_at')->orderBy('id')->get(),
+            'passkeyLimit' => PasskeyController::MAX_PASSKEYS,
+            // A forced-SSO account cannot sign in with a passkey, so registering one would be a
+            // trap; the section is hidden for it.
+            'canRegisterPasskeys' => ! $user->force_sso,
+        ];
+    }
+
+    private function actor(Request $request): User
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $user;
     }
 
     private function managementThrottleKey(string $action, User $user, Request $request): string

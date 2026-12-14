@@ -53,7 +53,7 @@ class ComboboxPickerTest extends TestCase
         $a = Group::create(['name' => 'Alpha', 'type' => Group::TYPE_DEFAULT]);
         $b = Group::create(['name' => 'Beta', 'type' => Group::TYPE_DEFAULT]);
 
-        $this->actingAs($admin)->post(route('admin.roles.store'), [
+        $this->actingAs($admin)->confirmSensitiveAction()->post(route('admin.roles.store'), [
             'name' => 'Scoped role',
             'type' => AdminRole::TYPE_GROUP,
             'scope' => [$a->id, $b->id],

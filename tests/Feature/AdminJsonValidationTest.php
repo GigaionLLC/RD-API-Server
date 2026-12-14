@@ -24,7 +24,7 @@ class AdminJsonValidationTest extends TestCase
             'status' => User::STATUS_NORMAL,
         ]);
 
-        $this->actingAs($admin)
+        $this->actingAs($admin)->confirmSensitiveAction()
             ->withHeader('Accept', 'application/json')
             ->put(route('admin.users.password', $target), ['password' => 'short'])
             ->assertUnprocessable()

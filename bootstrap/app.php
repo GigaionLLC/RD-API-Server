@@ -5,6 +5,7 @@ use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureCredentialVersion;
+use App\Http\Middleware\EnsureSensitiveActionConfirmed;
 use App\Http\Middleware\LogConsoleOperation;
 use App\Http\Middleware\RustAuth;
 use App\Http\Middleware\SecurityHeaders;
@@ -28,6 +29,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => CheckPermission::class,
             'rustauth' => RustAuth::class,
             'console.audit' => LogConsoleOperation::class,
+            // Re-confirm one factor before a change that hands out credentials, decides who may
+            // administer the server, or takes an account away.
+            'sensitive.confirm' => EnsureSensitiveActionConfirmed::class,
             'apikey' => ApiKeyAuth::class,
         ]);
         $middleware->authenticateSessions();

@@ -48,7 +48,7 @@ class PasswordCredentialRevocationTest extends TestCase
         $this->insertSession('target-session', (int) $target->id);
         $this->insertSession('control-session', (int) $control->id);
 
-        $this->actingAs($admin)
+        $this->actingAs($admin)->confirmSensitiveAction()
             ->putJson(route('admin.users.password', $target), ['password' => 'replacement-password'])
             ->assertOk()
             ->assertExactJson([]);
@@ -166,6 +166,7 @@ class PasswordCredentialRevocationTest extends TestCase
 
         $response = $this->actingAs($admin)
             ->withSession(['auth.credential_version' => 1])
+            ->confirmSensitiveAction()
             ->putJson(route('admin.users.password', $admin), ['password' => 'self-replacement-password']);
 
         $response->assertOk()->assertJsonPath('redirect', route('admin.login'));
@@ -188,7 +189,7 @@ class PasswordCredentialRevocationTest extends TestCase
         $deploy = $this->deployToken($target, 'validation-deploy');
 
         $editUrl = route('admin.users.edit', $target);
-        $this->actingAs($admin)
+        $this->actingAs($admin)->confirmSensitiveAction()
             ->from($editUrl)
             ->put(route('admin.users.password', $target), ['password' => 'short'])
             ->assertRedirect($editUrl)
@@ -224,7 +225,7 @@ class PasswordCredentialRevocationTest extends TestCase
         $ldapToken = $this->authToken($ldapUser, 'linked-ldap-auth');
 
         $ldapEdit = route('admin.users.edit', $ldapUser);
-        $this->actingAs($admin)
+        $this->actingAs($admin)->confirmSensitiveAction()
             ->from($ldapEdit)
             ->put(route('admin.users.password', $ldapUser), ['password' => 'known-local-password'])
             ->assertRedirect($ldapEdit)
@@ -246,7 +247,7 @@ class PasswordCredentialRevocationTest extends TestCase
 
         $oidcEdit = route('admin.users.edit', $oidcUser);
         $this->flushSession();
-        $this->actingAs($delegate)
+        $this->actingAs($delegate)->confirmSensitiveAction()
             ->from($oidcEdit)
             ->put(route('admin.users.password', $oidcUser), ['password' => 'delegate-known-password'])
             ->assertRedirect($oidcEdit)

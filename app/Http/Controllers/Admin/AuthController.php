@@ -12,6 +12,7 @@ use App\Services\LoginAttemptRecorder;
 use App\Services\OauthService;
 use App\Services\SsoRoleSyncService;
 use App\Support\AccountPasswordPolicy;
+use App\Support\ConsoleSignIn;
 use App\Support\InitialAdminPassword;
 use App\Support\LoginThrottle;
 use App\Support\PostLoginDestination;
@@ -45,6 +46,7 @@ class AuthController extends Controller
         private readonly LocalPasswordHashService $passwordHashes,
         private readonly SsoRoleSyncService $ssoRoleSync,
         private readonly LoginAttemptRecorder $attempts,
+        private readonly ConsoleSignIn $signIn,
     ) {}
 
     public function showLogin(): View|RedirectResponse
@@ -313,17 +315,11 @@ class AuthController extends Controller
             return TwoFactorController::startEmailChallenge($request, $user, $request->boolean('remember'));
         }
 
-        $request->session()->regenerate();
-        LoginThrottle::rememberSuccessfulSignIn($user, $request->ip(), $credentials['username']);
-
-        $user->forceFill([
-            'last_login_at' => now(),
-            'last_login_ip' => $request->ip(),
-        ])->save();
-        $this->attempts->success($request, $method, $user, $credentials['username']);
-        $this->retireInitialPasswordFile($user);
-
-        return PostLoginDestination::redirect($request, $user);
+        // Local credentials (or LDAP) are the proving factor from here on, so the shared sign-in
+        // funnel records the session, the login-log row (attempted name included), the trusted
+        // network and the credential marker, then routes the account to the console or the
+        // self-service area.
+        return $this->signIn->complete($request, $user, $request->boolean('remember'), $method, $credentials['username']);
     }
 
     /**

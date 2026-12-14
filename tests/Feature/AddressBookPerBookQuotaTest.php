@@ -66,14 +66,14 @@ class AddressBookPerBookQuotaTest extends TestCase
         ]);
         $book = AddressBook::create(['user_id' => $admin->id, 'name' => 'Book']);
 
-        $this->actingAs($admin)->put(route('admin.address-books.sharing', $book), [
+        $this->actingAs($admin)->confirmSensitiveAction()->put(route('admin.address-books.sharing', $book), [
             'max_peers' => 25,
         ])->assertRedirect();
 
         $this->assertSame(25, $book->refresh()->max_peers);
 
         // Blanking it clears back to the default.
-        $this->actingAs($admin)->put(route('admin.address-books.sharing', $book), [])->assertRedirect();
+        $this->actingAs($admin)->confirmSensitiveAction()->put(route('admin.address-books.sharing', $book), [])->assertRedirect();
         $this->assertNull($book->refresh()->max_peers);
     }
 }

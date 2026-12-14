@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -83,6 +84,24 @@ class User extends Authenticatable
 
         return is_string($secret)
             && TotpSecretFormat::isValid($secret);
+    }
+
+    /**
+     * Passkeys (WebAuthn credentials) registered for this account.
+     *
+     * @return HasMany<WebAuthnCredential, $this>
+     */
+    public function passkeys(): HasMany
+    {
+        return $this->hasMany(WebAuthnCredential::class);
+    }
+
+    /**
+     * Whether this account has at least one passkey registered.
+     */
+    public function hasPasskeys(): bool
+    {
+        return $this->passkeys()->exists();
     }
 
     /**
