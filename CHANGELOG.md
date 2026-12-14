@@ -6,6 +6,46 @@ notes.
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-14
+
+Stable release. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0` (also `1.10` and `latest`).
+Everything below shipped and was tested in pre-releases 1.10.0-beta.1 – beta.8; their sections follow with
+the detail.
+
+**Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16
+
+**Upgrade notes (from 1.9.x) — read before deploying:**
+- **Back up the database and `APP_KEY` together.** OAuth client secrets, webhook secrets, the SMTP password
+  and device-policy options are now encrypted with `APP_KEY` (idempotent, reversible migrations). A database
+  restored without its key cannot read them. Rolling back below 1.10.0 needs `php artisan migrate:rollback`
+  of the encryption migrations first, with the same key.
+- **Audit retention now defaults to 180 days** (was: keep forever); admin actions 365, mail log 90. Set
+  `RUSTDESK_AUDIT_RETENTION_DAYS=0` to keep everything.
+- **Webhooks** sign `"<timestamp>.<body>"` (`X-RD-Timestamp`, `X-RD-Signature`); the old body-only header is
+  still sent and deprecated (`docs/webhooks.md`).
+- **Minimum client version** `RUSTDESK_MIN_CLIENT_VERSION` (default 1.4.9): older clients keep working and are
+  flagged; legacy endpoints for older clients are not implemented.
+- Non-administrator accounts can sign in to the web console and land in their own **My account** area.
+- Sensitive console actions ask you to confirm with your password, authenticator code or passkey.
+- Optional features that talk to the RustDesk server (hbbs online status, relay probe) and public install
+  links are **off by default**.
+
+### Highlights
+
+- **Client configuration builder**: pick client options and get per-OS commands and safe settings-file edits,
+  compare against a device's current config; every option shows the RustDesk version it needs.
+- **Guided setup** after login, a **reorganised task-based menu** with search, and plain wording throughout.
+- **Device policy editor**: settings a server cannot push sit in their own *Custom-built client* (with export)
+  and *Set on the device* (with builder hand-off) tabs; policy pushes clear settings a policy stops managing.
+- **Security**: sign-in history recorded for every path, secrets encrypted at rest, lockout-abuse and
+  second-factor race protections, replay-safe webhooks, device endpoint flood ceilings, security headers,
+  `/healthz` and a container health check, dependency audits in CI.
+- **My account** for every user (profile, 2FA, sessions, devices, address books), **install page and install
+  links**, **passkeys** and console password reset, **connection rules** with an access tester, device and
+  session controls, **monitoring** (metrics, Prometheus alerts, Grafana dashboard), live updates, server log
+  viewer, Discord/ntfy webhooks, backup & restore runbook.
+- The encrypted notes vault was removed from the public repository.
+
 ## [1.10.0-beta.8] - 2026-12-14
 
 Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.8`
@@ -1169,7 +1209,8 @@ First stable release of the independent RD-API-Server application.
 See the [complete v1.0.0 release notes](docs/releases/v1.0.0.md) for installation, upgrade,
 security, and verification details.
 
-[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.8...HEAD
+[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.9.0...v1.10.0
 [1.10.0-beta.8]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.7...v1.10.0-beta.8
 [1.10.0-beta.7]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.6...v1.10.0-beta.7
 [1.10.0-beta.6]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.5...v1.10.0-beta.6

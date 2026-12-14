@@ -70,6 +70,6 @@ for clients below the floor.
 
 | RD-API-Server | RustDesk client | rustdesk-server |
 |---|---|---|
-| main (unreleased; 1.9.0 is wire-identical) | 1.4.9 – 1.5.5 | 1.1.16 |
+| 1.10.0 | 1.4.9 – 1.5.5 | 1.1.16 |
 | 1.9.0 | 1.4.9 – 1.5.4 | 1.1.16 |
 | 1.8.0 – 1.8.3 | 1.4.9 – 1.5.3 (and master `a0c0963c`) | 1.1.16 |
