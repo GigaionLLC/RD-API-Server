@@ -239,7 +239,33 @@ defence in depth.
 
 ---
 
-## 10. Troubleshooting
+## 10. Who was that? Browser sessions in the audit log
+
+The viewer is a RustDesk client in a browser: it connects to `hbbs` itself and logs in to the
+controlled device with its own peer id and name. The controlled device then reports that pair in its
+own connection audit (`{"peer": [my_id, my_name]}`), which is the only place this server ever learns
+who connected.
+
+Every served viewer document therefore gets its **own** viewer id — `wc-` plus 12 random characters
+— recorded in `web_client_sessions` with the panel user, target peer and source address. When an
+audit row arrives whose controller is one of those ids, the row is attributed to that user, and both
+Audit logs → Connections and the Live sessions page show a `Browser · <username>` badge.
+
+| | |
+|---|---|
+| Id shape | `wc-<12 lowercase alphanumerics>`, minted per served viewer document |
+| Where it is used | `my_id` in the viewer's login request (the browser sends it to `hbbs`, not to this server) |
+| Attribution window | 24 hours from session start; an older id attributes nothing |
+| Unknown ids | A `wc-…` id no session minted attributes nothing — a client cannot borrow a name |
+| Operator name | `my_name` is the panel username, so it also appears on the device's own connection list |
+
+Nothing about this grants access: the id is a label, the controlled device decides whether to accept
+the connection, and the panel user's device scope was already enforced before the viewer document
+was served.
+
+---
+
+## 11. Troubleshooting
 
 | Symptom | Cause |
 |---|---|

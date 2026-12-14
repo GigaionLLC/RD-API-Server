@@ -157,6 +157,21 @@ test('devices list reveals the bulk assignment workflow after selection', async 
     await expect(page.getByRole('dialog', { name: 'Apply bulk device change' })).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(apply).toBeFocused();
+
+    // Bulk delete is the one irreversible action, so it asks for the word to be typed instead of
+    // a yes/no dialog. The button stays disabled until it matches exactly.
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    const deleteDialog = page.getByRole('dialog', { name: 'Delete devices' });
+    await expect(deleteDialog).toBeVisible();
+    const runDelete = deleteDialog.getByRole('button', { name: 'Delete devices' });
+    await expect(runDelete).toBeDisabled();
+    await deleteDialog.locator('#bulkDeleteConfirm').fill('delete');
+    await expect(runDelete).toBeDisabled();
+    await deleteDialog.locator('#bulkDeleteConfirm').fill('DELETE');
+    await expect(runDelete).toBeEnabled();
+    await deleteDialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.locator('#bulkForm')).toBeVisible();
+
     await expectNoPageOverflow(page);
 });
 

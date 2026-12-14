@@ -7,26 +7,33 @@ use App\Models\AuditConn;
 use App\Models\Device;
 use App\Models\User;
 use App\Services\AdminScopeService;
+use App\Services\ForceDisconnect;
+use App\Support\DeviceFilter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
  * Live sessions = currently-open connections, derived from the audit stream (a "new" event
- * with no later matching "close"). Admins can force-disconnect a session: the connection id is
- * queued in the cache and delivered to the controlled device on its next heartbeat
- * (SystemController returns `disconnect: [...]`, which the RustDesk client honors).
+ * with no later matching "close"). Admins can force-disconnect a session, a device, or a whole
+ * selection: the connection ids are queued in the cache and delivered to the controlled device on
+ * its next heartbeat (SystemController returns `disconnect: [...]`, which the RustDesk client
+ * honors). See App\Services\ForceDisconnect.
  */
 class SessionController extends Controller
 {
-    public function __construct(private readonly AdminScopeService $scope) {}
+    public function __construct(
+        private readonly AdminScopeService $scope,
+        private readonly ForceDisconnect $disconnects,
+    ) {}
 
     public function index(Request $request): View
     {
         $sessions = $this->activeSessionsQuery($request->user(), 'sessions.view')
+            ->with('webClientSession.user:id,username')
             ->orderByDesc('id')
             ->paginate(20);
 
@@ -49,12 +56,80 @@ class SessionController extends Controller
             ->where('conn_id', $data['conn_id'])
             ->exists(), 403, 'This session is outside your administrative scope or is no longer active.');
 
-        $key = 'rd:disconnect:'.$data['peer_id'];
-        $queued = (array) Cache::get($key, []);
-        $queued[] = (int) $data['conn_id'];
-        Cache::put($key, array_values(array_unique($queued)), now()->addMinutes(5));
+        $this->disconnects->queue((string) $data['peer_id'], [(int) $data['conn_id']]);
 
         return back()->with('status', 'Disconnect requested — it will apply on the device\'s next heartbeat.');
+    }
+
+    /**
+     * POST /admin/devices/{device}/disconnect — every connection this device has open.
+     *
+     * The device list is where an operator notices a session that should not be running, so the
+     * action lives there. It is still a session control: it needs `sessions.edit`, and the device
+     * has to be inside that permission's scope.
+     */
+    public function disconnectDevice(Request $request, Device $device): RedirectResponse
+    {
+        $this->scope->authorizeDevice($request->user(), $device, 'sessions.edit');
+
+        $queued = $this->disconnects->disconnectDevice($device);
+
+        return back()->with('status', $queued === 0
+            ? 'No open connection is on record for '.$device->rustdesk_id.'.'
+            : 'Disconnect requested for '.$queued.' '.Str::plural('connection', $queued)
+                .' on '.$device->rustdesk_id.'. It applies on the device\'s next heartbeat.');
+    }
+
+    /**
+     * POST /admin/devices/disconnect — the bulk half of the same action.
+     *
+     * `ids` are device primary keys; `all` with the current filter selects every device the operator
+     * can see under `sessions.edit`, matching the bulk-assign bar on the same page.
+     */
+    public function disconnectMany(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['array'],
+            'ids.*' => ['integer'],
+            'all' => ['nullable', 'boolean'],
+            'q' => ['nullable', 'string'],
+            'status' => ['nullable', 'string'],
+            'owner' => ['nullable', 'string', 'max:20'],
+            'group' => ['nullable', 'string', 'max:20'],
+            'os' => ['nullable', 'string', 'max:60'],
+            'version' => ['nullable', 'string', 'max:60'],
+            'seen' => ['nullable', 'string', 'max:16'],
+        ]);
+
+        $actor = $request->user();
+
+        if ($request->boolean('all')) {
+            // Same toolbar filters as the list the operator selected from, so "all matching this
+            // filter" never reaches a device that was not on screen.
+            $devices = DeviceFilter::apply(
+                $this->scope->scopeDevices(Device::query(), $actor, 'sessions.edit'),
+                DeviceFilter::fromRequest($request),
+            )->get();
+        } else {
+            $ids = array_values(array_map('intval', $data['ids'] ?? []));
+            if ($ids === []) {
+                return back()->withErrors(['ids' => 'Select at least one device.']);
+            }
+
+            $this->scope->authorizeDeviceIds($actor, $ids, 'sessions.edit');
+            $devices = Device::query()->whereIn('id', $ids)->get();
+        }
+
+        $connections = 0;
+        foreach ($devices as $device) {
+            $connections += $this->disconnects->disconnectDevice($device);
+        }
+
+        return back()->with('status', $connections === 0
+            ? 'No open connection is on record for the selected '.Str::plural('device', $devices->count()).'.'
+            : 'Disconnect requested for '.$connections.' '.Str::plural('connection', $connections)
+                .' across '.$devices->count().' '.Str::plural('device', $devices->count())
+                .'. It applies on each device\'s next heartbeat.');
     }
 
     /** @return Builder<AuditConn> */

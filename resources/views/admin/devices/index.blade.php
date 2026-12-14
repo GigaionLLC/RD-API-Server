@@ -6,6 +6,7 @@
     $canEdit = auth()->user()->hasPermission('devices.edit');
     $canFilterByOwner = auth()->user()->hasPermission('users.view');
     $canOpenSetupGuide = auth()->user()->hasPermission('dashboard.view');
+    $floor = $minClientVersion ?? \App\Support\ClientVersion::floor();
     $activeFilterCount = count(array_filter([
         $filters['q'],
         $filters['status'],
@@ -54,6 +55,15 @@
                     <p class="rd-summary__label">{{ $activeFilterCount === 1 ? 'Filter applied' : 'Filters applied' }}</p>
                 </div>
             </div>
+            <div class="rd-summary__item rd-summary__item--{{ ($outdatedCount ?? 0) > 0 ? 'danger' : 'success' }}">
+                <span class="rd-summary__icon" aria-hidden="true"><i class="ri-{{ ($outdatedCount ?? 0) > 0 ? 'error-warning' : 'shield-check' }}-line"></i></span>
+                <div>
+                    <p class="rd-summary__value">
+                        <a href="{{ route('admin.devices.index', array_merge(request()->except('page'), ['status' => 'client_old'])) }}">{{ number_format($outdatedCount ?? 0) }}</a>
+                    </p>
+                    <p class="rd-summary__label">Client older than {{ e($floor) }}</p>
+                </div>
+            </div>
         </section>
 
         <section class="rd-card rd-card--flush" aria-labelledby="device-results-title">
@@ -78,6 +88,7 @@
                             <option value="">Any</option>
                             <option value="online" @selected($filters['status'] === 'online')>Online</option>
                             <option value="offline" @selected($filters['status'] === 'offline')>Offline</option>
+                            <option value="client_old" @selected($filters['status'] === 'client_old')>Client older than {{ e($floor) }}</option>
                         </select>
                     </div>
                     <div class="rd-field rd-field--inline">
@@ -172,7 +183,11 @@
                         <option value="">— None —</option>
                         @foreach ($strategies as $s)<option value="{{ $s->id }}">{{ $s->name }}</option>@endforeach
                     </select>
-                    <button type="submit" class="rd-btn rd-btn--primary"><i class="ri-check-line" aria-hidden="true"></i> Apply</button>
+                    <button type="submit" class="rd-btn rd-btn--primary" id="bulkApply"><i class="ri-check-line" aria-hidden="true"></i> Apply</button>
+                    @if (auth()->user()->hasPermission('sessions.edit'))
+                        <button type="button" class="rd-btn rd-btn--ghost" id="bulkDisconnect"><i class="ri-link-unlink" aria-hidden="true"></i> Disconnect</button>
+                    @endif
+                    <button type="button" class="rd-btn rd-btn--danger" id="bulkDelete"><i class="ri-delete-bin-line" aria-hidden="true"></i> Delete</button>
                     <button type="button" class="rd-btn rd-btn--ghost" id="bulkClear">Clear selection</button>
                     <span id="bulkIds"></span>
                 </div>
@@ -204,6 +219,12 @@
                             <td>
                                 <span class="rd-table__primary">{{ $device->hostname ?: $device->alias ?: $device->rustdesk_id }}</span>
                                 <span class="rd-table__meta">@include('admin.partials.peer-id', ['peerId' => $device->rustdesk_id, 'label' => 'RustDesk ID of '.($device->hostname ?: $device->alias ?: $device->rustdesk_id)])</span>
+                                @if ($device->clientVersionBelowFloor())
+                                    {{-- Advisory only: the device keeps working. See ClientVersion. --}}
+                                    <span class="rd-badge rd-badge--warning" title="This device reports RustDesk {{ $device->version }}. Version {{ $floor }} or newer is supported; upgrade it when convenient.">
+                                        <i class="ri-error-warning-line" aria-hidden="true"></i> Client too old · {{ $device->version }}
+                                    </span>
+                                @endif
                             </td>
                             <td class="rd-muted">{{ $device->os ?: '—' }}</td>
                             <td class="rd-muted">{{ $device->user->username ?? '—' }}</td>
@@ -233,6 +254,12 @@
                                 <div class="rd-table__actions">
                                     <a href="{{ route('admin.remote', ['peer' => $device->rustdesk_id]) }}" class="rd-btn rd-btn--ghost" title="Open the remote control screen with this ID filled in. Nothing connects until you press Connect there."><i class="ri-remote-control-line" aria-hidden="true"></i> Connect</a>
                                     <a href="{{ route('admin.devices.edit', $device) }}" class="rd-btn rd-btn--ghost"><i class="{{ $canEdit ? 'ri-pencil-line' : 'ri-eye-line' }}" aria-hidden="true"></i> {{ $canEdit ? 'Edit' : 'View' }}</a>
+                                    @if (auth()->user()->hasPermission('sessions.edit'))
+                                    <form method="POST" action="{{ route('admin.devices.disconnect', $device) }}" class="m-0">
+                                        @csrf
+                                        <button type="submit" class="rd-icon-btn" aria-label="Disconnect open sessions on {{ $device->hostname ?: $device->alias ?: $device->rustdesk_id }}" title="Disconnect every open session on this device" data-confirm="Disconnect every open session on this device? The device closes them on its next heartbeat (within a few seconds)." data-confirm-title="Disconnect sessions" data-confirm-action="Disconnect" data-confirm-tone="primary"><i class="ri-link-unlink" aria-hidden="true"></i></button>
+                                    </form>
+                                    @endif
                                     @if ($canEdit)
                                     <form method="POST" action="{{ route('admin.devices.destroy', $device) }}" class="m-0">
                                         @csrf
@@ -284,6 +311,33 @@
             @include('admin.partials.pagination', ['paginator' => $devices])
         </section>
     </div>
+
+    @if ($canEdit)
+    {{-- Type-to-confirm for the one bulk action that cannot be undone from the console. --}}
+    <div class="modal fade" id="bulkDeleteDialog" tabindex="-1" aria-labelledby="bulkDeleteTitle" aria-describedby="bulkDeleteHelp" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-6" id="bulkDeleteTitle">Delete devices</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="rd-muted" id="bulkDeleteSummary"></p>
+                    <label class="rd-label" for="bulkDeleteConfirm">Type <span class="rd-mono">DELETE</span> to confirm</label>
+                    <input class="rd-input rd-input--mono" id="bulkDeleteConfirm" autocomplete="off" spellcheck="false" aria-describedby="bulkDeleteHelp">
+                    <span class="rd-help" id="bulkDeleteHelp">
+                        The device records are removed and those clients are refused until they re-enroll.
+                        Their audit history stays.
+                    </span>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="rd-btn rd-btn--ghost" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="rd-btn rd-btn--danger" id="bulkDeleteRun" disabled>Delete devices</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    @endif
 @endsection
 
 @if ($canEdit)
@@ -369,42 +423,142 @@
         $('#bulkField').on('change', syncBulkField);
         syncBulkField();
 
-        // Submit the checked IDs, or the all-matching flag and current filter.
+        // One form, three destinations: assign (the default), disconnect, delete. The clicked
+        // control picks the target; the submit handler fills the selection and, unless the action
+        // already asked for confirmation (the type-to-confirm dialog), asks once via RD.confirm.
+        var pending = null;
+
+        function fillSelection() {
+            var $box = $('#bulkIds').empty();
+            var ids = selectedIds();
+            if (applyAll) {
+                $('<input type="hidden" name="all" value="1">').appendTo($box);
+                // The same filters the list was built with, so "all matching" is the set the
+                // operator is looking at and not the whole fleet.
+                $.each(@json($filters), function (name, value) {
+                    if (value !== null && value !== '') {
+                        $('<input type="hidden">').attr('name', name).val(value).appendTo($box);
+                    }
+                });
+            } else {
+                ids.forEach(function (id) {
+                    $('<input type="hidden" name="ids[]">').val(id).appendTo($box);
+                });
+            }
+            return ids;
+        }
+
+        function countLabel(n) {
+            return applyAll ? 'all ' + total + ' devices matching the current filter'
+                : n + ' selected device(s)';
+        }
+
+        function submitBulk(target) {
+            pending = target;
+            $('#bulkForm').trigger('submit');
+        }
+
+        $('#bulkApply').on('click', function () {
+            pending = null;
+        });
+
         $('#bulkForm').on('submit', function (e) {
             e.preventDefault();
             var form = this;
-            var ids = selectedIds();
-            if (!applyAll && !ids.length) {
-                return;
-            }
-            var message = applyAll
-                ? 'Apply this change to all ' + total + ' devices matching the current filter?'
-                : 'Apply this change to ' + ids.length + ' selected device(s)?';
-
-            RD.confirm(message, {
+            var target = pending || {
+                url: form.action,
+                method: 'POST',
+                message: 'Apply this change to ' + (applyAll ? 'all ' + total + ' devices matching the current filter?' : selectedIds().length + ' selected device(s)?'),
                 title: 'Apply bulk device change',
                 action: 'Apply change',
                 danger: false
-            }).done(function (confirmed) {
-                if (!confirmed) { return; }
-                var $box = $('#bulkIds').empty();
-                if (applyAll) {
-                    $('<input type="hidden" name="all" value="1">').appendTo($box);
-                    // The same filters the list was built with, so "all matching" is the set
-                    // the operator is looking at and not the whole fleet.
-                    $.each(@json($filters), function (name, value) {
-                        if (value !== null && value !== '') {
-                            $('<input type="hidden">').attr('name', name).val(value).appendTo($box);
-                        }
-                    });
-                } else {
-                    ids.forEach(function (id) {
-                        $('<input type="hidden" name="ids[]">').val(id).appendTo($box);
-                    });
-                }
+            var ids = fillSelection();
+            if (!applyAll && !ids.length) {
+                return;
+            }
+
+            // The spoofed method and the typed confirmation belong to this submission only, so a
+            // later assign or disconnect from the same form cannot inherit either of them.
+            $('#bulkForm input[name="confirm"]').remove();
+            if (target.confirm) {
+                $('<input type="hidden" name="confirm">').val(target.confirm).appendTo(form);
+            }
+
+            var $method = $('#bulkMethod');
+            if (!$method.length) {
+                $method = $('<input type="hidden" name="_method" id="bulkMethod">').appendTo(form);
+            }
+            $method.val(target.method);
+            form.action = target.url;
+
+            function go() {
                 window.HTMLFormElement.prototype.submit.call(form);
+            }
+                window.HTMLFormElement.prototype.submit.call(form);
+            }
+
+            if (target.skipConfirm) {
+                go();
+                return;
+            }
+
+            RD.confirm(target.message, {
+                title: target.title,
+                action: target.action,
+                danger: target.danger !== false
+            }).done(function (confirmed) {
+                if (confirmed) { go(); }
             });
         });
+
+        var $disconnectButton = $('#bulkDisconnect');
+        if ($disconnectButton.length) {
+            $disconnectButton.on('click', function () {
+                var ids = selectedIds();
+                if (!applyAll && !ids.length) { return; }
+                submitBulk({
+                    url: @json(route('admin.devices.disconnect-many')),
+                    method: 'POST',
+                    message: 'Disconnect every open session on ' + countLabel(applyAll ? total : ids.length)
+                        + '? Each device closes them on its next heartbeat.',
+                    title: 'Disconnect sessions',
+                    action: 'Disconnect',
+                    danger: false
+                });
+            });
+        }
+
+        var $deleteButton = $('#bulkDelete');
+        if ($deleteButton.length) {
+            var deleteDialog = document.getElementById('bulkDeleteDialog');
+            var deleteModal = new bootstrap.Modal(deleteDialog);
+            var $confirmInput = $('#bulkDeleteConfirm');
+            var $run = $('#bulkDeleteRun');
+
+            $deleteButton.on('click', function () {
+                var ids = selectedIds();
+                if (!applyAll && !ids.length) { return; }
+                $('#bulkDeleteSummary').text('This deletes ' + countLabel(applyAll ? total : ids.length) + '.');
+                $confirmInput.val('');
+                $run.prop('disabled', true);
+                deleteModal.show();
+            });
+
+            $confirmInput.on('input', function () {
+                $run.prop('disabled', this.value !== 'DELETE');
+            });
+
+            $run.on('click', function () {
+                if ($confirmInput.val() !== 'DELETE') { return; }
+                deleteModal.hide();
+                submitBulk({
+                    url: @json(route('admin.devices.bulk-delete')),
+                    method: 'DELETE',
+                    confirm: 'DELETE',
+                    skipConfirm: true
+                });
+            });
+        }
     });
 </script>
 @endpush

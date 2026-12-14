@@ -15,6 +15,7 @@ use App\Models\UserThird;
 use App\Models\VerifyCode;
 use App\Services\AccountCredentialService;
 use App\Services\AdminScopeService;
+use App\Services\UserSecurity;
 use App\Support\AccountPasswordPolicy;
 use App\Support\ProtectedAdministrator;
 use Illuminate\Http\JsonResponse;
@@ -34,6 +35,7 @@ class UserController extends Controller
     public function __construct(
         private readonly AdminScopeService $scope,
         private readonly AccountCredentialService $credentials,
+        private readonly UserSecurity $security,
     ) {}
 
     /**
@@ -237,6 +239,20 @@ class UserController extends Controller
             || UserThird::query()->where('user_id', $user->id)->exists();
         $hasActiveTotp = $user->hasActiveTotp();
 
+        // Everything "how does this account get in" in one place, for the security card. The
+        // actions behind it live in UserSecurityController and need users.edit, so a view-only
+        // visitor still sees the lists but no buttons.
+        $security = [
+            'canManage' => $canEdit,
+            'sessionsInDatabase' => $this->security->sessionsAreStoredInDatabase(),
+            'currentSessionId' => (string) $request->session()->getId(),
+            'sessions' => $this->security->sessions($user),
+            'tokens' => $this->security->tokens($user),
+            'ldapIdentities' => $this->security->ldapIdentities($user),
+            'ssoIdentities' => $this->security->ssoIdentities($user),
+            'isProtected' => ProtectedAdministrator::isProtected($user),
+        ];
+
         return view('admin.users.edit', compact(
             'user',
             'adminRoles',
@@ -246,6 +262,7 @@ class UserController extends Controller
             'canManageAdminAccess',
             'isFederated',
             'hasActiveTotp',
+            'security'
         ));
     }
 
@@ -521,14 +538,10 @@ class UserController extends Controller
 
     /**
      * There is no delegated-role hierarchy that can safely compare two administrators.
-     * Until one exists, only a full administrator may modify another account that has
-     * full or delegated console authority. Delegated user managers may still manage every
-     * ordinary account.
+     * See AdminScopeService::authorizePrivilegedAccount().
      */
     private function authorizePrivilegedAccountManagement(Request $request, User $user): void
     {
-        if (! $request->user()->is_admin && ($user->is_admin || $user->adminRoles()->exists())) {
-            abort(403, 'Only a full administrator may manage privileged accounts.');
-        }
+        $this->scope->authorizePrivilegedAccount($request->user(), $user);
     }
 }

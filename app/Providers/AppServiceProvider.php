@@ -105,6 +105,16 @@ class AppServiceProvider extends ServiceProvider
         // nothing about the token it tried.
         RateLimiter::for('install-share', fn (Request $request): Limit => Limit::perMinute(30)
             ->by('rd-install-share:'.LoginThrottle::ipBucket($request->ip())));
+
+        // A switch-grant is sent once or twice per user switch and is fire-and-forget, so a source
+        // that sends more is either broken or probing. Each accepted request writes an audit row,
+        // which is exactly what a limiter has to bound.
+        RateLimiter::for('switch-grant', fn (Request $request): Limit => Limit::perMinute(60)
+            ->by('rd-switch-grant:'.LoginThrottle::ipBucket($request->ip()))
+            ->response(fn (): JsonResponse => response()->json(
+                ['accepted' => false, 'server_time' => now()->getTimestamp()],
+                429,
+            )));
     }
 
     /**

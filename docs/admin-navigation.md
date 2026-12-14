@@ -16,7 +16,7 @@ not reachable from the menu, and an item whose permission differs from its route
 |---|---|---|
 | **Home → Dashboard** | Overview | Counts, a 24-hour session trend, a 14-day connection chart, recent devices, and the setup-progress card. |
 | **Home → Setup guide** | — | The order a deployment is configured in; each step links to the page where it is done and reads its state from the server. |
-| **Devices → All devices** | Devices | Searchable inventory with owner, group, policy, OS, version and online state; bulk assignment. |
+| **Devices → All devices** | Devices | Searchable inventory with owner, group, policy, OS, version and online state; bulk assignment, bulk disconnect, and bulk delete (typed confirmation). |
 | **Devices → Waiting for approval** | Pending devices | Devices that registered through the deployment workflow and need approve/reject. |
 | **Devices → Device groups** | — | The groups policies target, and the default group new devices land in. |
 | **Devices → Active sessions** | Live sessions | Currently connected devices, with force-disconnect. |
@@ -27,6 +27,7 @@ not reachable from the menu, and an item whose permission differs from its route
 | **Deploy & configure clients → Install tokens** | Deploy tokens | Enrollment credentials a client presents to register. |
 | **Deploy & configure clients → Install links** | — | Public `/s/<token>` install links for people without an account: label, expiry, view cap, revoke, and the server-wide on/off switch. |
 | **People → Users** | — | User identities, account state, admin access, group membership. |
+| **People → Users** | — | User identities, account state, admin access, group membership — and, on one account, its console sessions, client tokens, second factor and linked identities. |
 | **People → User groups** | — | Groups used for shared access, policy assignment and delegated administration. |
 | **People → Shared address books** | Address books | Personal and shared peer lists with tags and collaborators. |
 | **People → Admin roles** | — | Global, individual and group-scoped console permissions. |

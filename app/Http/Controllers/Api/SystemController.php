@@ -9,7 +9,9 @@ use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\Strategy;
 use App\Services\DeviceAutoRegistrationGuard;
+use App\Services\DeviceIdentity;
 use App\Services\DeviceOnlineStatus;
+use App\Services\InstanceIdentity;
 use App\Services\StrategyService;
 use App\Services\WebhookService;
 use Illuminate\Http\JsonResponse;
@@ -30,6 +32,7 @@ class SystemController extends Controller
         private readonly StrategyService $strategies,
         private readonly WebhookService $webhooks,
         private readonly DeviceAutoRegistrationGuard $autoRegistration,
+        private readonly DeviceIdentity $identity,
     ) {}
 
     /**
@@ -49,7 +52,23 @@ class SystemController extends Controller
         $wasAutoRegistered = false;
 
         if ($device) {
-            if (! $this->identityMatches($device, $uuid) || ! $device->approved) {
+            if (! $this->identityMatches($device, $uuid)) {
+                // A request with no uuid at all is malformed, not an identity claim: it stays the
+                // silent `{}` this endpoint has always answered, so an unauthenticated caller
+                // learns nothing and nothing is written.
+                if (! $this->validIdentityPart($uuid)) {
+                    return response()->json((object) []);
+                }
+
+                // A known id with a new uuid: an OS reinstall, or an attempt to take the device
+                // over. Refused with 403 and an alarm rather than the silent `{}` used for an
+                // unknown id, because this is an event an administrator has to see.
+                if (! $this->identity->rebindIfAllowed($device, $uuid, 'heartbeat', $request)) {
+                    return response()->json((object) [], 403);
+                }
+            }
+
+            if (! $device->approved) {
                 return response()->json((object) []);
             }
         } else {
@@ -122,7 +141,20 @@ class SystemController extends Controller
         $device = Device::where('rustdesk_id', $rustdeskId)->first();
 
         if ($device) {
-            if (! $this->identityMatches($device, $uuid) || ! $device->approved) {
+            if (! $this->identityMatches($device, $uuid)) {
+                if (! $this->validIdentityPart($uuid)) {
+                    return response('ID_NOT_FOUND')->header('Content-Type', 'text/plain');
+                }
+
+                // Same rule as the heartbeat: a rebind is accepted only when it is provably
+                // allowed, otherwise this is a 403 (the body stays the client's ID_NOT_FOUND so
+                // its upload logic keeps its meaning) and the refusal is alarmed.
+                if (! $this->identity->rebindIfAllowed($device, $uuid, 'sysinfo', $request)) {
+                    return response('ID_NOT_FOUND', 403)->header('Content-Type', 'text/plain');
+                }
+            }
+
+            if (! $device->approved) {
                 return response('ID_NOT_FOUND')->header('Content-Type', 'text/plain');
             }
         } else {
@@ -171,10 +203,14 @@ class SystemController extends Controller
 
     /**
      * POST /api/sysinfo_ver — opaque version string the client uses to skip re-uploads.
+     *
+     * The client compares it with `==` and never parses it, so the server version alone is not
+     * enough: after a restart or a restored database the fleet's cached copy is stale and every
+     * device has to upload again. See App\Services\InstanceIdentity for how the nonce rotates.
      */
-    public function sysinfoVer(): Response
+    public function sysinfoVer(InstanceIdentity $instance): Response
     {
-        return response((string) config('app.version'))->header('Content-Type', 'text/plain');
+        return response($instance->sysinfoVersion())->header('Content-Type', 'text/plain');
     }
 
     /**

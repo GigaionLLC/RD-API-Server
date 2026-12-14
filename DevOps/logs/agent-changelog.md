@@ -108,6 +108,61 @@ Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 - `docs/install-links.md` (new), `docs/admin-navigation.md`, `README.md`, `QUICKSTART.md`
 **Database/API Changes:** Two new tables (`install_share_links`, `install_share_events`) and one `system_settings` key (`install_share.enabled`, default off). New web routes only — no client-API (`/api/*`) change, no wire change.
 **Summary:** Any signed-in account can now open `/me/install` for this server's download link, config string, QR and per-OS command, and an administrator can publish the same content as an expiring, view-capped, revocable `/s/<token>` link (off by default) that never carries console data.
+## [2026-12-13 22:06] - Admin controls for devices' sessions and one account's ways in
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `app/Services/ForceDisconnect.php` (new: the force-disconnect queue in one place — queue per controlled device, its `rd:disconnect:<id>` cache key, 5-minute TTL, 200-id cap, and the live connection ids derived from the audit stream)
+- `app/Services/UserSecurity.php` (new: one account's console sessions/tokens/LDAP+SSO identities, revoke one/all sessions and tokens, and the "why this unlink is refused" rule), `app/Support/DeviceFilter.php` (new: the device list's search + status filter, shared by the list, the CSV export and the bulk actions so "select all matching this filter" means the same set)
+- `app/Http/Controllers/Admin/UserSecurityController.php` (new: `revokeSession`, `revokeSessions`, `revokeToken`, `revokeTokens`, `resetTwoFactor`, `unlinkIdentity`), `app/Http/Controllers/Admin/SessionController.php` (per-device + bulk disconnect), `app/Http/Controllers/Admin/DeviceController.php` (bulk delete behind a typed `DELETE`), `app/Http/Controllers/Admin/UserController.php` (security data for the edit page), `app/Services/AdminScopeService.php` (`authorizePrivilegedAccount` — one rule for "only a full administrator may manage a privileged account", now shared with the user editor)
+- `routes/web.php` (3 device routes, 6 account-security routes), `resources/views/admin/devices/index.blade.php` (row Disconnect, bulk Disconnect, bulk Delete with a type-to-confirm dialog), `resources/views/admin/users/edit.blade.php` + `resources/views/admin/users/partials/security.blade.php` (new security card), `e2e/gui.spec.ts`
+- `tests/Feature/AdminDeviceSessionControlsTest.php`, `tests/Feature/AdminUserSecurityTest.php` (new), `docs/admin-navigation.md`, `docs/modernization/12-access-control-design.md`
+**Database/API Changes:** None. New admin-only routes; no client-API, wire or schema change. Disconnect still rides the existing `disconnect: [ids]` heartbeat field.
+**Summary:** An operator can now end every open connection of one device (or a whole filtered selection) without leaving the device list, delete a filtered selection only after typing `DELETE`, and on one account end a console session or all of them, revoke one or all client tokens, reset a lost authenticator (the break-glass account excepted, it keeps its factor and points at the shell command), and unlink an LDAP/SSO identity — with the last unlink of an SSO-only account refused and the last unlink of any other account warning that a local password has to follow. Every action re-checks `users.edit`/`sessions.edit`, the actor's scope, and the full-administrator rule for privileged accounts, and lands in the console audit log.
+
+## [2026-12-13 22:04] - Attribute browser-viewer connections to the panel user who started them
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `app/Services/WebClientSessions.php` (new: mint a `wc-` id per served viewer document, remember the panel user + target peer + source for 24 h), `app/Models/WebClientSession.php` (new)
+- `app/Http/Controllers/Admin/WebClientController.php` (per-document id instead of the hard-coded `web-client`), `app/Http/Controllers/Api/AuditController.php` (resolve the reported controller id back onto the row), `app/Models/AuditConn.php` (`webClientSession` relation + `browserOperator()`), `app/Http/Controllers/Admin/{Audit,Session}Controller.php` (eager load)
+- `resources/views/admin/audit/connections.blade.php`, `resources/views/admin/sessions/index.blade.php` (`Browser · <username>` badge), migrations `2026_12_13_100005_create_web_client_sessions_table.php` + `2026_12_13_100006_add_web_client_session_id_to_audit_conns_table.php`
+- `tests/Feature/WebClientSessionAttributionTest.php` (new), `tests/Feature/WebClientTest.php`, `docs/web-client-deployment.md` (§10)
+**Database/API Changes:** Two additive tables/columns. No route or wire change: the viewer id the browser already sends is now unique per served document.
+**Summary:** A connection started from the browser viewer used to be indistinguishable from any other browser session because every viewer sent the same controller id. Each document now gets its own id tied to the signed-in panel user, so the connection audit and the Live sessions page answer "who was driving" — and an id no session minted attributes nobody.
+
+## [2026-12-13 22:02] - Implement /api/switch-grant as a verified, audited acknowledgement
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `app/Services/SwitchGrantVerifier.php` (new: ed25519 detached-signature check over `"switch-grant\0" + id + "\0" + verifier + "\0" + timestamp` against the key the device sent to `/api/devices/deploy`, ±5-minute clock tolerance), `app/Models/SwitchGrant.php` (new), `app/Http/Controllers/Api/SwitchGrantController.php` (new)
+- `routes/api.php` (`POST /api/switch-grant`, `throttle:switch-grant` 60/min), `app/Providers/AppServiceProvider.php`, `app/Services/DeploymentService.php` (store the validated device public key at deploy), `app/Models/Device.php`, `app/Console/Commands/PruneAudit.php`, migration `2026_12_13_100003_create_switch_grants_table.php`
+- `tests/Feature/SwitchGrantTest.php` (new), `docs/modernization/02-client-api-contract.md` (§9.1 + endpoint summary)
+**Database/API Changes:** New client endpoint + two columns/one table. Answers `{accepted:true}` when the signature verifies, `{accepted:false, server_time}` when it is stale or unverifiable, so a client retries with the server clock exactly as `sync.rs` expects.
+**Summary:** RustDesk 1.5.0+ asks the server to confirm a "switch" grant with a device-signed payload. The endpoint verifies that signature whenever the deploy record holds the device key (and audits every outcome either way), because a switch controls a connection; it never grants anything itself — it acknowledges what the client already decided.
+
+## [2026-12-13 22:00] - Let a reinstalled device re-bind its identity instead of vanishing
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `app/Services/DeviceIdentity.php` (new: rebind only when the device has no owner, the request carries the owner's valid token, or an administrator reset it within 60 minutes; every refusal raises a throttled alarm), `app/Models/DeviceIdentityChange.php` (new), migration `2026_12_13_100002_create_device_identity_changes_table.php`
+- `app/Http/Controllers/Api/SystemController.php` (heartbeat/sysinfo apply the rule: 403, `ID_NOT_FOUND` for sysinfo, silence for a blank uuid), `app/Http/Controllers/Admin/DeviceController.php` + `routes/web.php` (admin "Reset device identity"), `resources/views/admin/devices/edit.blade.php` (identity card)
+- `app/Models/Webhook.php` + `app/Services/WebhookService.php` (`device.rebound` event), `tests/Feature/DeviceIdentityRebindTest.php` (new), `tests/Feature/Device{Telemetry,AutoRegistration}SecurityTest.php`, `docs/modernization/02-client-api-contract.md` (§1/§2)
+**Database/API Changes:** One additive log table. A heartbeat/sysinfo whose uuid differs from the known one is now accepted under the conditions above and refused with 403 otherwise; a blank uuid still writes nothing.
+**Summary:** A reinstall keeps the RustDesk id but changes the uuid, and the old behaviour dropped every such heartbeat on the floor — the device looked dead forever. Re-binding is now an explicit, logged decision: free for an unowned device, token-proved for an owned one, administrator-approved after a reset, and an alarm otherwise.
+
+## [2026-12-13 21:58] - Show and enforce-by-warning a minimum supported client version
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `config/rustdesk.php` (`min_client_version`, defaulting to `ClientOptionCatalog::SUPPORTED_FLOOR` so the floor has one source of truth), `app/Support/ClientVersion.php` (new: parse/compare + floor), `app/Models/Device.php` (`clientVersionBelowFloor()`, `version_sort` kept on save), migration `2026_12_13_100001_add_client_identity_columns_to_devices_table.php` (version_sort + backfill)
+- `app/Http/Controllers/Admin/DeviceController.php` (filter `client_old`, CSV column, outdated count), `resources/views/admin/devices/index.blade.php` ("Client too old" badge + filter + summary), `app/Http/Controllers/Admin/ClientConfigController.php` + `resources/views/admin/client_config/index.blade.php`, `app/Services/SetupGuide.php` (step "Clients are 1.4.9 or newer")
+- `README.md`, `QUICKSTART.md`, `.env.example`, `docs/compatibility.md`, `tests/Feature/MinimumClientVersionTest.php` (new), `tests/Feature/SetupGuideTest.php`
+**Database/API Changes:** One column. Nothing is refused: heartbeats, sysinfo and logins from older clients keep working, the server only reports them.
+**Summary:** A floor of 1.4.9 is stated in the docs, required by a setup-guide step, and visible as a badge, filter and count on the device list. The point is to stop implementing legacy endpoints without locking out a fleet mid-upgrade, so the older client is warned about, never blocked — and endpoint surface below the floor (e.g. `GET /api/ab`) is documented as unsupported.
+
+## [2026-12-13 21:56] - Rotate the sysinfo version when the server restarts or a database is restored
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `app/Services/InstanceIdentity.php` (new: `sysinfo_ver` = app version + instance nonce, rotated on boot and on restore), `app/Models/InstanceState.php` (new), `app/Console/Commands/RotateInstanceNonce.php` (new), `docker/entrypoint.sh` (writes a boot marker on each start), migration `2026_12_13_100004_create_instance_states_table.php`
+- `app/Http/Controllers/Api/SystemController.php` (`sysinfoVer` reads the service), `tests/Feature/SysinfoVersionTest.php` (new), `docs/modernization/02-client-api-contract.md` (§2), `docs/modernization/16-response-contract.md`
+**Database/API Changes:** One key/value table. `/api/sysinfo_ver` still answers a single opaque string — the client only compares it for equality — but that string now changes when the process identity or the database behind it does.
+**Summary:** A restored backup used to leave clients believing the server already had their sysinfo, so they never re-sent it. The value now carries a boot/instance nonce: a restart or a restore makes it different, and the client's `==` comparison does the rest.
 
 ## [2026-12-13 11:46] - Setup guide: a guided order for configuring a new server
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)

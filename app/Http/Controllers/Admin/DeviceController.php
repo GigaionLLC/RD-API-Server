@@ -10,14 +10,15 @@ use App\Models\Strategy;
 use App\Models\StrategyAssignment;
 use App\Models\User;
 use App\Services\AdminScopeService;
-use App\Services\DeviceOnlineStatus;
+use App\Services\DeviceIdentity;
+use App\Support\ClientVersion;
+use App\Support\DeviceFilter;
 use App\Support\DevicePolicyOrigin;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -43,9 +44,6 @@ class DeviceController extends Controller
         'older' => '30 days or more ago',
     ];
 
-    /** Hours back from now for each bucket; `older` is the opposite comparison. */
-    private const SEEN_HOURS = ['1h' => 1, '24h' => 24, '7d' => 168, '30d' => 720];
-
     public function __construct(private readonly AdminScopeService $scope) {}
 
     public function index(Request $request): View
@@ -61,7 +59,7 @@ class DeviceController extends Controller
         $versionOptions = $this->distinctValues($actor, 'version');
 
         $filters = $this->whitelistValues(
-            $this->filters($request),
+            DeviceFilter::fromRequest($request),
             $osOptions,
             $versionOptions,
         );
@@ -85,12 +83,19 @@ class DeviceController extends Controller
             ? User::whereKey($filters['owner'])->value('username')
             : null;
 
+        // Devices whose reported client is below the supported floor, so the toolbar can say how
+        // many there are without the administrator switching the filter on to find out.
+        $outdatedCount = $this->scope->scopeDevices(Device::query(), $actor, 'devices.view')
+            ->whereNotNull('version_sort')
+            ->where('version_sort', '<', ClientVersion::floorKey())
+            ->count();
+
         return view('admin.devices.index', [
             'devices' => $devices,
             'filters' => $filters,
             'q' => $filters['q'],
             'status' => $filters['status'],
-            'filtered' => $this->hasFilters($filters),
+            'filtered' => DeviceFilter::isFiltered($filters),
             'seenOptions' => self::SEEN_OPTIONS,
             'osOptions' => $osOptions,
             'versionOptions' => $versionOptions,
@@ -98,6 +103,8 @@ class DeviceController extends Controller
             'policyOrigin' => $policyOrigin,
             'deviceGroups' => $deviceGroups,
             'strategies' => $strategies,
+            'minClientVersion' => ClientVersion::floor(),
+            'outdatedCount' => $outdatedCount,
         ]);
     }
 
@@ -106,43 +113,22 @@ class DeviceController extends Controller
      */
     public function export(Request $request): StreamedResponse
     {
-        $query = $this->devicesQuery($request->user(), 'devices.view', $this->filters($request))
+        $query = $this->devicesQuery($request->user(), 'devices.view', DeviceFilter::fromRequest($request))
             ->with('user:id,username');
 
         return $this->streamCsv('devices', [
             'id', 'alias', 'hostname', 'os', 'version', 'owner', 'online', 'last_online_at', 'last_online_ip',
+            'client_version_state',
         ], $query, fn (Device $d): array => [
             $d->rustdesk_id, $d->alias, $d->hostname, $d->os, $d->version,
             $d->user->username ?? '', $d->is_online ? 'yes' : 'no',
             (string) $d->last_online_at, $d->last_online_ip,
+            // A spreadsheet is where an upgrade plan gets sorted, so the advisory state travels
+            // with the row instead of only living in the console badge.
+            $d->version === null || $d->version === ''
+                ? 'unknown'
+                : ($d->clientVersionBelowFloor() ? 'below '.ClientVersion::floor() : 'supported'),
         ]);
-    }
-
-    /**
-     * The filters a list request carries, each one whitelisted.
-     *
-     * Everything here arrives from the URL, so nothing is trusted: an unknown `seen` bucket,
-     * a non-numeric id or an oversized string is dropped rather than passed to the query.
-     * A dropped value means the list is broader than the URL claims, never narrower.
-     *
-     * @return array{q: string, status: string, owner: int|null, group: int|null, os: string, version: string, seen: string}
-     */
-    private function filters(Request $request): array
-    {
-        // `input()` rather than `query()`: the list reads them from the URL, and the bulk
-        // "all matching" POST carries the same names in the body.
-        $status = $request->input('status');
-        $seen = $request->input('seen');
-
-        return [
-            'q' => Str::limit(trim((string) $request->input('q', '')), 100, ''),
-            'status' => is_string($status) && in_array($status, ['online', 'offline'], true) ? $status : '',
-            'owner' => $this->positiveInt($request->input('owner')),
-            'group' => $this->positiveInt($request->input('group')),
-            'os' => $this->filterText($request->input('os')),
-            'version' => $this->filterText($request->input('version')),
-            'seen' => is_string($seen) && array_key_exists($seen, self::SEEN_OPTIONS) ? $seen : '',
-        ];
     }
 
     /**
@@ -170,49 +156,6 @@ class DeviceController extends Controller
     }
 
     /**
-     * @param  array{q: string, status: string, owner: int|null, group: int|null, os: string, version: string, seen: string}  $filters
-     */
-    private function hasFilters(array $filters): bool
-    {
-        return $filters['q'] !== ''
-            || $filters['status'] !== ''
-            || $filters['owner'] !== null
-            || $filters['group'] !== null
-            || $filters['os'] !== ''
-            || $filters['version'] !== ''
-            || $filters['seen'] !== '';
-    }
-
-    private function positiveInt(mixed $value): ?int
-    {
-        if (! is_string($value) && ! is_int($value)) {
-            return null;
-        }
-
-        $value = (string) $value;
-        if ($value === '' || ! ctype_digit($value)) {
-            return null;
-        }
-
-        $id = (int) $value;
-
-        return $id > 0 ? $id : null;
-    }
-
-    private function filterText(mixed $value): string
-    {
-        if (! is_string($value)) {
-            return '';
-        }
-
-        // A filter value is echoed back into the form, so control characters and an
-        // unbounded length are cut here rather than trusted to the view.
-        $value = (string) preg_replace('/[\x00-\x1F\x7F]/u', '', $value);
-
-        return Str::limit(trim($value), 60, '');
-    }
-
-    /**
      * Distinct values of one column, from the devices this user may see.
      *
      * @return list<string>
@@ -237,26 +180,7 @@ class DeviceController extends Controller
      */
     private function devicesQuery(User $actor, string $permission, array $filters): Builder
     {
-        DeviceOnlineStatus::sweep();
-
-        $seen = $filters['seen'];
-
-        return $this->scope->scopeDevices(Device::query(), $actor, $permission)
-            ->when($filters['q'] !== '', fn (Builder $query) => $query->where(fn (Builder $w) => $w
-                ->where('rustdesk_id', 'like', "%{$filters['q']}%")
-                ->orWhere('hostname', 'like', "%{$filters['q']}%")
-                ->orWhere('alias', 'like', "%{$filters['q']}%")))
-            ->when($filters['status'] === 'online', fn (Builder $query) => $query->where('is_online', true))
-            ->when($filters['status'] === 'offline', fn (Builder $query) => $query->where('is_online', false))
-            ->when($filters['owner'] !== null, fn (Builder $query) => $query->where('user_id', $filters['owner']))
-            ->when($filters['group'] !== null, fn (Builder $query) => $query->where('device_group_id', $filters['group']))
-            ->when($filters['os'] !== '', fn (Builder $query) => $query->where('os', $filters['os']))
-            ->when($filters['version'] !== '', fn (Builder $query) => $query->where('version', $filters['version']))
-            ->when($seen !== '' && $seen !== 'older', fn (Builder $query) => $query
-                ->where('last_online_at', '>=', now()->subHours(self::SEEN_HOURS[$seen])))
-            ->when($seen === 'older', fn (Builder $query) => $query->where(fn (Builder $w) => $w
-                ->whereNull('last_online_at')
-                ->orWhere('last_online_at', '<', now()->subDays(30))))
+        return DeviceFilter::apply($this->scope->scopeDevices(Device::query(), $actor, $permission), $filters)
             ->orderByDesc('last_online_at');
     }
 
@@ -316,7 +240,7 @@ class DeviceController extends Controller
             // in the same shape as the list's URL, so the toolbar and "all matching" cannot
             // disagree about which devices "matching" means.
             $filters = $this->whitelistValues(
-                $this->filters($request),
+                DeviceFilter::fromRequest($request),
                 $this->distinctValues($actor, 'os'),
                 $this->distinctValues($actor, 'version'),
             );
@@ -432,5 +356,79 @@ class DeviceController extends Controller
         return redirect()
             ->route('admin.devices.index')
             ->with('status', 'Device deleted.');
+    }
+
+    /**
+     * DELETE /admin/devices/bulk-delete — delete the selected devices (or the whole filtered set).
+     *
+     * Deleting a fleet row is not recoverable from the console, so the request has to carry the
+     * literal word DELETE, typed by the operator: a mis-click cannot do it, and neither can a
+     * re-submitted form that never showed the dialog. The check is server-side — the dialog is a
+     * courtesy, not the control.
+     */
+    public function bulkDelete(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['array'],
+            'ids.*' => ['integer'],
+            'all' => ['nullable', 'boolean'],
+            'q' => ['nullable', 'string'],
+            'status' => ['nullable', 'string'],
+            'owner' => ['nullable', 'string', 'max:20'],
+            'group' => ['nullable', 'string', 'max:20'],
+            'os' => ['nullable', 'string', 'max:60'],
+            'version' => ['nullable', 'string', 'max:60'],
+            'seen' => ['nullable', 'string', 'max:16'],
+            'confirm' => ['required', 'string'],
+        ]);
+
+        if ($data['confirm'] !== 'DELETE') {
+            return back()->withErrors(['confirm' => 'Type DELETE to confirm deleting devices.']);
+        }
+
+        $actor = $request->user();
+
+        if ($request->boolean('all')) {
+            // Same toolbar filters as the list the operator selected from, so "all matching"
+            // cannot reach a device that was not on screen.
+            $query = $this->devicesQuery($actor, 'devices.edit', DeviceFilter::fromRequest($request));
+        } else {
+            $ids = array_values(array_map('intval', $data['ids'] ?? []));
+            if ($ids === []) {
+                return back()->withErrors(['ids' => 'Select at least one device.']);
+            }
+
+            $this->scope->authorizeDeviceIds($actor, $ids, 'devices.edit');
+            $query = Device::query()->whereIn('id', $ids);
+        }
+
+        $count = $query->delete();
+
+        return redirect()
+            ->route('admin.devices.index')
+            ->with('status', "Deleted {$count} device(s).");
+    }
+
+    /**
+     * POST /admin/devices/{device}/reset-identity — "this is still the same machine".
+     *
+     * A reinstall keeps the RustDesk id but produces a new uuid, and a device that belongs to
+     * somebody is refused until an administrator says the change is expected (App\Services\
+     * DeviceIdentity). No re-authentication is needed: the action grants nothing on its own — it
+     * only lets the *next* upload from that id replace its uuid, within a bounded window, and the
+     * device keeps its owner, group and strategy. The console audit log records who did it.
+     */
+    public function resetIdentity(Request $request, Device $device, DeviceIdentity $identity): RedirectResponse
+    {
+        $actor = $request->user();
+        $this->scope->authorizeDevice($actor, $device, 'devices.edit');
+
+        $identity->resetByAdministrator($device, $actor, $request->ip());
+
+        return redirect()
+            ->route('admin.devices.edit', $device)
+            ->with('status', 'Device identity reset. The next heartbeat or sysinfo upload from '
+                .$device->rustdesk_id.' may re-bind a new uuid within '
+                .DeviceIdentity::REBIND_WINDOW_MINUTES.' minutes.');
     }
 }

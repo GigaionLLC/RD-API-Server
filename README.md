@@ -95,6 +95,15 @@ A quick look at the dark admin console — full set in the
 |---|---|
 | [![Connection logs](docs/screenshots/connection-logs.png)](docs/screenshots/connection-logs.png) | [![Webhooks](docs/screenshots/webhooks.png)](docs/screenshots/webhooks.png) |
 
+## ✅ Requirements
+
+| Component | Requirement |
+|---|---|
+| RustDesk client | **1.4.9 or newer.** Older clients are not supported and have no legacy endpoints here; they are never blocked, just reported (device list badge + filter, Setup guide step). Change the floor with `RUSTDESK_MIN_CLIENT_VERSION` — see [docs/compatibility.md](docs/compatibility.md). |
+| rustdesk-server (`hbbs`/`hbbr`) | 1.1.16 (1.1.15 or newer for the browser viewer) |
+| Database | MariaDB 11.8 with InnoDB — the only supported database |
+| This server | Docker (bundled image) or PHP 8.5 + Composer for a source install |
+
 ## 🚀 Quick start (production · Docker + MariaDB)
 
 The bundled **[`docker-compose.yml`](docker-compose.yml)** runs the published image with

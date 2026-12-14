@@ -69,6 +69,15 @@ mkdir -p \
     storage/logs \
     bootstrap/cache
 
+# --- Boot marker (sysinfo re-upload after a restart) ---
+# /api/sysinfo_ver returns "<app version>-<instance nonce>" and clients skip re-uploading their
+# sysinfo while that string is unchanged. The nonce is stored in the database together with the
+# boot marker it was generated under (App\Services\InstanceIdentity); writing a fresh marker on
+# every start means the first request after a restart rotates the nonce and the fleet re-uploads.
+# A restored database cannot match the marker either, so a restore rotates it too.
+printf 'v1-%s-%s\n' "$(date -u +%s)" "$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')" \
+    > storage/app/.boot-marker
+
 # Discard a cache from an earlier container start before any other Artisan command reads it.
 php artisan config:clear
 

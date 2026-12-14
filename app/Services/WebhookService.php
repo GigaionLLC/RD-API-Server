@@ -224,6 +224,7 @@ class WebhookService
             'connection.new' => '🟢 RustDesk session started'.$suffix,
             'connection.closed' => '⚪ RustDesk session ended'.$suffix,
             'device.new' => '🆕 RustDesk device registered'.$suffix,
+            'device.rebound' => 'RustDesk device re-bound'.$suffix,
             default => 'RustDesk event '.$event.$suffix,
         };
     }

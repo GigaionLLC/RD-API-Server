@@ -9,6 +9,7 @@ use App\Services\AdminScopeService;
 use App\Services\DeviceOnlineStatus;
 use App\Services\ServerKeyService;
 use App\Services\WebClientDiagnosticsService;
+use App\Services\WebClientSessions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,6 +44,7 @@ class WebClientController extends Controller
         private readonly AdminScopeService $scope,
         private readonly WebClientDiagnosticsService $diagnostics,
         private readonly ServerKeyService $serverKeys,
+        private readonly WebClientSessions $sessions,
     ) {}
 
     /**
@@ -104,7 +106,9 @@ class WebClientController extends Controller
 
         $this->authorizePeer($actor, $peer);
 
-        return $this->viewerDocument($this->clientConfig(null, $actor, $peer));
+        $session = $this->sessions->start($actor, $request, $peer);
+
+        return $this->viewerDocument($this->clientConfig(null, $actor, $peer, $session->viewer_id));
     }
 
     /**
@@ -155,7 +159,9 @@ class WebClientController extends Controller
             throw new NotFoundHttpException;
         }
 
-        return $this->viewerDocument($this->clientConfig($device, $actor));
+        $session = $this->sessions->start($actor, $request, (string) $device->rustdesk_id);
+
+        return $this->viewerDocument($this->clientConfig($device, $actor, '', $session->viewer_id));
     }
 
     /**
@@ -235,7 +241,7 @@ class WebClientController extends Controller
      *                               the device list, which a support desk regularly does.
      * @return array<string, mixed>
      */
-    private function clientConfig(?Device $device, User $actor, string $peerId = ''): array
+    private function clientConfig(?Device $device, User $actor, string $peerId = '', ?string $viewerId = null): array
     {
         $idServer = (string) config('rustdesk.id_server');
         $relayServer = (string) config('rustdesk.relay_server');
@@ -255,6 +261,11 @@ class WebClientController extends Controller
             'peerLabel' => $device
                 ? ($device->alias ?: ($device->hostname ?: $device->rustdesk_id))
                 : $peerId,
+            // The peer id this session presents to hbbs and to the controlled device. It is what
+            // the device reports back in its connection audit, so one id per viewer document is
+            // what makes a browser connection attributable to a panel user. Absent on the page
+            // that only previews endpoints (no session has been started there).
+            'myId' => $viewerId,
             // Shown in the peer's connection manager, so the operator is identifiable there.
             'myName' => (string) ($actor->username ?: 'operator'),
             // Fail closed. This deployment always knows the server key, so a handshake

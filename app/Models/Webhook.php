@@ -53,6 +53,9 @@ class Webhook extends Model
         'connection.new' => 'Remote session started',
         'connection.closed' => 'Remote session ended',
         'device.new' => 'New device registered',
+        // A reinstall keeps the RustDesk id and changes the uuid; this fires when the change was
+        // accepted (App\Services\DeviceIdentity).
+        'device.rebound' => 'Device identity re-bound',
     ];
 
     /**
