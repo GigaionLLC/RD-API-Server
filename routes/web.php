@@ -260,6 +260,7 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::post('/admin/strategies', [StrategyController::class, 'store'])->middleware('permission:strategies.edit')->name('admin.strategies.store');
     Route::post('/admin/strategies/{strategy}/default', [StrategyController::class, 'setDefault'])->middleware('permission:strategies.edit')->name('admin.strategies.default');
     Route::get('/admin/strategies/{strategy}/edit', [StrategyController::class, 'edit'])->middleware('permission:strategies.view')->name('admin.strategies.edit');
+    Route::get('/admin/strategies/{strategy}/custom-client.json', [StrategyController::class, 'exportCustomClient'])->middleware('permission:strategies.view')->name('admin.strategies.custom-client-export');
     Route::put('/admin/strategies/{strategy}', [StrategyController::class, 'update'])->middleware('permission:strategies.edit')->name('admin.strategies.update');
     // STUN reachability check: only the hosts already stored in this strategy are probed, and
     // the throttle keeps a stuck button from hammering a third-party STUN server.

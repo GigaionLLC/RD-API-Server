@@ -3,6 +3,17 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-14 03:40] - Policy editor: custom-built-client and on-device tabs
+**Agent:** rustdesk-api (Claude Opus 5.5)
+**Files Modified:**
+- `app/Support/StrategyEditorTabs.php` (new: regroups the configured tabs by catalog route; `isInert()`)
+- `app/Http/Controllers/Admin/StrategyController.php` (`edit` uses the arranged tabs; new `exportCustomClient`), `routes/web.php` (`admin.strategies.custom-client-export`, `strategies.view`)
+- `app/Services/StrategyService.php` (push leaves out inert keys), `app/Http/Controllers/Admin/ClientConfigController.php` (`?include[]=` key pre-selection)
+- `resources/views/admin/strategies/edit.blade.php` (tab banners, export + builder hand-offs, per-control inert lines and the misleading lock-down tip removed)
+- Tests: `tests/Feature/StrategyInertTabsTest.php` (new), `StrategyCatalogTest` updated; docs `docs/modernization/18-client-option-apply-routes.md` §4
+**Database/API Changes:** None (push payload omits keys no client applied)
+**Summary:** The 35 controls a push cannot reach moved to "Custom-built client" and "Set on the device" tabs with export / builder hand-offs, and are no longer pushed.
+
 ## [2026-12-14 00:35] - Online status from hbbs, and an end-to-end relay check (beta.7 lane hbbs)
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**

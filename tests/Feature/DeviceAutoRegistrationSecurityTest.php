@@ -42,7 +42,6 @@ class DeviceAutoRegistrationSecurityTest extends TestCase
             'enabled' => true,
             'is_default' => true,
             'options' => [
-                'default-connect-password' => 'do-not-disclose',
                 'proxy-password' => 'proxy-secret',
             ],
             'modified_at' => 77,
@@ -61,7 +60,7 @@ class DeviceAutoRegistrationSecurityTest extends TestCase
             ])->assertOk();
 
         $this->assertSame('{}', $heartbeat->getContent());
-        $this->assertStringNotContainsString('do-not-disclose', $heartbeat->getContent());
+        $this->assertStringNotContainsString('proxy-secret', $heartbeat->getContent());
 
         $this->withServerVariables(['REMOTE_ADDR' => self::SOURCE_ONE])
             ->postJson('/api/sysinfo', [
@@ -83,7 +82,7 @@ class DeviceAutoRegistrationSecurityTest extends TestCase
         $strategy = Strategy::create([
             'name' => 'Trusted policy',
             'enabled' => true,
-            'options' => ['default-connect-password' => 'trusted-secret'],
+            'options' => ['proxy-password' => 'trusted-secret'],
             'modified_at' => 91,
         ]);
         // The refusal raises a security alarm (which notifies webhooks); what must never happen is
@@ -134,7 +133,7 @@ class DeviceAutoRegistrationSecurityTest extends TestCase
                 'uuid' => 'trusted-uuid',
                 'modified_at' => 0,
             ])->assertOk()
-            ->assertJsonPath('strategy.config_options.default-connect-password', 'trusted-secret')
+            ->assertJsonPath('strategy.config_options.proxy-password', 'trusted-secret')
             ->assertJsonPath('disconnect.0', 21);
     }
 

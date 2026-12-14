@@ -91,9 +91,16 @@ class ClientConfigController extends Controller
      */
     public function options(Request $request): View
     {
+        $selection = $this->selectionFromOldInput();
+        if ($selection['include'] === []) {
+            // Pre-selection from a link (the Strategy editor's "Set on the device" tab): key names
+            // only, never values, so nothing sensitive can travel in a URL.
+            $selection['include'] = $this->preselectedKeys($request);
+        }
+
         return view('admin.client_config.options', $this->optionViewData(
             $request,
-            $this->selectionFromOldInput(),
+            $selection,
             null,
         ));
     }
@@ -465,6 +472,28 @@ class ClientConfigController extends Controller
             'comparison' => $comparison,
             'canSetFullAdminOnly' => $this->scope->isUnrestricted($request->user(), 'deploy.view'),
         ];
+    }
+
+    /**
+     * Catalog keys named in `?include[]=` (at most 50), unknown or malformed ones dropped.
+     *
+     * @return list<string>
+     */
+    private function preselectedKeys(Request $request): array
+    {
+        $requested = $request->query('include', []);
+        if (! is_array($requested)) {
+            return [];
+        }
+
+        $keys = [];
+        foreach (array_slice($requested, 0, 50) as $key) {
+            if (is_string($key) && ! in_array($key, $keys, true) && ClientOptionCatalog::get($key) !== null) {
+                $keys[] = $key;
+            }
+        }
+
+        return $keys;
     }
 
     /**

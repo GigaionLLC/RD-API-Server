@@ -17,21 +17,6 @@
         StrategyAssignment::TARGET_DEVICE_GROUP => 'Device Group',
     ];
 
-    // Controls a strategy push cannot reach on a 1.5.x client (docs/modernization/
-    // 18-client-option-apply-routes.md §4). The catalog knows which client key list each key lives
-    // in, so the editor labels exactly those controls instead of duplicating the rule; deny-listed
-    // keys are left to the `strategy_ignored_since` line, which already says what happens to them.
-    $strategyInertNotes = [];
-    foreach (ClientOptionCatalog::all() as $catalogKey => $catalogOption) {
-        if (in_array(ClientOptionCatalog::ROUTE_STRATEGY, ClientOptionCatalog::routes($catalogKey), true)) {
-            continue;
-        }
-        $strategyInertNotes[$catalogKey] = match ($catalogOption['tier'] ?? null) {
-            'builtin' => 'RustDesk 1.5 reads this only from a custom-built client, so pushing it in a strategy has no effect.',
-            'local', 'display' => "RustDesk 1.5 keeps this in each user's own settings file, so pushing it in a strategy has no effect. See Install & connect → Client settings builder.",
-            default => null,
-        };
-    }
 @endphp
 
 @section('content')
@@ -87,7 +72,7 @@
                         <div>
                             <strong>Default means the client stays in control.</strong>
                             <p>Only changed values are pushed. These values remain user-editable client defaults; locked override settings require a signed custom client.</p>
-                            <p>To effectively lock a setting here, set it, then use the matching <strong>Hide…</strong> option under <strong>Client UI</strong> and turn off <strong>Enable remote configuration modification</strong>.</p>
+                            <p>A pushed value stays editable on the device. Hiding a settings page so users cannot change it is a <strong>Custom-built client</strong> setting (see that tab): public RustDesk releases cannot be locked down by a server.</p>
                         </div>
                     </div>
 
@@ -141,6 +126,33 @@
                                      data-pane="{{ $tab['key'] }}"
                                      @if($i !== 0) hidden @endif>
                                     <div class="rd-stack rd-stack--md">
+                                        @if (($tab['kind'] ?? null) === \App\Support\StrategyEditorTabs::CUSTOM_CLIENT)
+                                            <div class="rd-callout rd-callout--warning" data-inert-tab="custom-client">
+                                                <i class="ri-hammer-line" aria-hidden="true"></i>
+                                                <div>
+                                                    <p><strong>Custom-built client only.</strong> These settings only take effect in a custom-built RustDesk client, where they are compiled into the client's own configuration. Public RustDesk releases ignore them, and a server cannot push them &mdash; values saved here are kept with this policy but never sent to devices.</p>
+                                                    <p><a class="rd-btn rd-btn--ghost" href="{{ route('admin.strategies.custom-client-export', $strategy) }}"><i class="ri-download-2-line" aria-hidden="true"></i> Export for custom client</a>
+                                                        <span class="rd-muted">A JSON list of the values set here, for whoever builds the client. Secret values are left out.</span></p>
+                                                </div>
+                                            </div>
+                                        @elseif (($tab['kind'] ?? null) === \App\Support\StrategyEditorTabs::ON_DEVICE)
+                                            @php
+                                                $onDeviceKeys = [];
+                                                foreach ($tab['sections'] as $onDeviceSection) {
+                                                    foreach ($onDeviceSection['options'] as $onDeviceOption) {
+                                                        $onDeviceKeys[] = (string) $onDeviceOption['key'];
+                                                    }
+                                                }
+                                            @endphp
+                                            <div class="rd-callout rd-callout--info" data-inert-tab="on-device">
+                                                <i class="ri-computer-line" aria-hidden="true"></i>
+                                                <div>
+                                                    <p><strong>Set on the device.</strong> Public RustDesk clients support these settings, but only in each user's own settings files on the device &mdash; a server push does not change them. Values saved here are kept with this policy but never sent to devices.</p>
+                                                    <p><a class="rd-btn rd-btn--ghost" href="{{ route('admin.client-config.options', ['include' => $onDeviceKeys]) }}"><i class="ri-terminal-box-line" aria-hidden="true"></i> Open in the Client settings builder</a>
+                                                        <span class="rd-muted">It generates the per-OS commands that apply them on a device.</span></p>
+                                                </div>
+                                            </div>
+                                        @endif
                                         @foreach ($tab['sections'] as $section)
                                             <section class="rd-strategy-section">
                                                 <header class="rd-strategy-section__header">
@@ -197,9 +209,6 @@
                                                                             No device reports RustDesk {{ $ignoredSince }} or newer, so pushing it still reaches the whole fleet.
                                                                         @endif
                                                                     </p>
-                                                                @endif
-                                                                @if ($ignoredSince === null && ! empty($strategyInertNotes[$opt['key'] ?? '']))
-                                                                    <p class="rd-strategy-section__help">{{ $strategyInertNotes[$opt['key']] }}</p>
                                                                 @endif
                                                                 @if (! empty($opt['note']))
                                                                     <p class="rd-strategy-section__help">{{ $opt['note'] }}</p>
