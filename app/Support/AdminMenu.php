@@ -104,6 +104,8 @@ final class AdminMenu
                 'items' => [
                     self::item('users', 'Users', null, 'ri-user-line', 'admin.users.index', 'users.view', ['admin.users.*']),
                     self::item('groups', 'User groups', null, 'ri-group-line', 'admin.groups.index', 'groups.view', ['admin.groups.*']),
+                    // Who may reach which device — the enforced rule list and its tester.
+                    self::item('access-rules', 'Connection rules', 'Access rules', 'ri-shield-keyhole-line', 'admin.access-rules.index', 'access_rules.view', ['admin.access-rules.*', 'admin.control-roles.*']),
                     self::item('address-books', 'Shared address books', 'Address books', 'ri-book-2-line', 'admin.address-books.index', 'address_books.view', ['admin.address-books.*']),
                     self::item('roles', 'Admin roles', null, 'ri-shield-user-line', 'admin.roles.index', 'roles.view', ['admin.roles.*']),
                 ],

@@ -40,6 +40,24 @@ Chronological record of what was built and its verification state. Newest at top
 - Verified in the toolchain: Pint (365 files), PHPStan (`--memory-limit=512M`), full PHPUnit
   (`--profile test`: 1044 passed, 7 skipped), ESLint, and Playwright (`--profile e2e`: 89 passed,
   31 skipped).
+## 2026-12-13 - Connection rules: enforced access decisions, tester, control roles
+
+- **Rules (new layer):** `access_rules` (one subject: user or user group; at most one target:
+  device, device group, or all devices; action, priority, enabled) + `control_roles`. Evaluated by
+  `AccessRuleService` in `priority, id` order; the first enabled match decides, otherwise the
+  configurable default action (allow when unset, so an upgrade changes nothing).
+- **Enforcement is after the fact:** `/api/audit/conn` reports a session that is already up, so a
+  denied session is queued on the existing `rd:disconnect:<peer>` force-disconnect channel and the
+  device closes it on its next heartbeat, with an `access_rule_denied` alarm. Attribution comes from
+  the controller's peer id → enrolled device owner; an unattributed session is recorded, not closed.
+  A pre-connect refusal needs `hbbs` to consult the rules (Pro capability).
+- **Console:** People → Connection rules (list, CRUD, default action) plus a tester that runs the
+  same evaluator; People → Connection rules → Control roles. Permissions
+  `access_rules.view` / `access_rules.edit`; writes are full-admin-only.
+- **Control roles are recorded, not enforced:** no client 1.4.9–1.5.5 channel accepts a per-session
+  permission set and a device strategy cannot be scoped to the rule's subject.
+- Verified in the toolchain: Pint, PHPStan (level 5), full PHPUnit, ESLint, Playwright E2E.
+  Details: [docs/access-rules.md](../access-rules.md).
 
 ## 2026-09-28 - v1.7.0 security hardening from the adversarial review (verified)
 

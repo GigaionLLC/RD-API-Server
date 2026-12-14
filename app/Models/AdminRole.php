@@ -46,6 +46,10 @@ class AdminRole extends Model
         'Users' => ['users.view', 'users.edit'],
         'Groups' => ['groups.view', 'groups.edit'],
         'Device Groups' => ['device_groups.view', 'device_groups.edit'],
+        // Connection rules decide who may reach which device, and the control roles attached to
+        // them. Reading the list and running the tester is delegable; writing is full-admin-only
+        // in the controller because a rule can grant any user reach to any device.
+        'Access Rules' => ['access_rules.view', 'access_rules.edit'],
         'Address Books' => ['address_books.view', 'address_books.edit'],
         'Strategies' => ['strategies.view', 'strategies.edit'],
         'Live Sessions' => ['sessions.view', 'sessions.edit'],
