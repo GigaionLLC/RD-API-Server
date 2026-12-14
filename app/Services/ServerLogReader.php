@@ -278,6 +278,6 @@ final class ServerLogReader
         $all = explode("\n", rtrim($buffer, "\n"));
         $all = array_map(static fn (string $line): string => rtrim($line, "\r"), $all);
 
-        return array_values(array_slice($all, -$lines));
+        return array_slice($all, -$lines);
     }
 }

@@ -11,9 +11,11 @@ use App\Models\User;
 use App\Services\AdminScopeService;
 use App\Services\DeviceOnlineStatus;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -73,6 +75,7 @@ class DeviceController extends Controller
             ->with('user:id,username')
             ->paginate(20);
 
+        /** @var Collection<int, Device> $page */
         $page = $devices->getCollection();
 
         return $this->liveJson([
@@ -82,7 +85,9 @@ class DeviceController extends Controller
             'rows' => $page->map(static fn (Device $device): array => [
                 'id' => $device->rustdesk_id,
                 'online' => (bool) $device->is_online,
-                'last_seen' => $device->last_online_at?->diffForHumans() ?? '—',
+                'last_seen' => $device->last_online_at === null
+                    ? '—'
+                    : Carbon::parse($device->last_online_at)->diffForHumans(),
             ])->values()->all(),
         ]);
     }
