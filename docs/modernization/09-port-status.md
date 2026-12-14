@@ -153,7 +153,7 @@ contract. Status: ⬜ not started · 🟦 in progress · ✅ done+verified.
 | Audit logs (conn/file) | ✅ | ⬜ | + alarm, console-op |
 | Login logs | ✅ | ⬜ | |
 | Share records (guest) | ✅ | ⬜ | |
-| Server commands (hbbs/hbbr) | ✅ | ⬜ | |
+| Server commands (hbbs/hbbr) | ✅ | ❌ | **not implemented** — `ServerCmd` is unused. Both servers take commands only on a non-WebSocket loopback TCP connection (their admin console), which this container can never legitimately be; see [web-client-deployment.md §7](../web-client-deployment.md#7-never-tcp-proxy-21115-or-21117-from-localhost) |
 | Tokens / API keys | ⚠️ session | ⬜ | scoped keys |
 
 ## New / borrowed features (doc 04/06)
@@ -165,6 +165,8 @@ contract. Status: ⬜ not started · 🟦 in progress · ✅ done+verified.
 | Version-capability gating | ⬜ | ref: lantongxue |
 | Strategy settings-push | ✅ | heartbeat config_options push, priority device>user>group, verified |
 | Preset auto-registration | ✅ | sysinfo OPTION_PRESET_* → strategy/device-group/address-book on first upload only, fill-blanks, existing groups only (v1.7.0), verified |
+| Online status from hbbs (opt-in) | ✅ | `RUSTDESK_HBBS_PRESENCE` — `OnlineRequest`/`OnlineResponse` on rendezvous port − 1 (21115), chunked, 30 s cache, ≤1 s budget; folded into `DeviceOnlineStatus` with the heartbeat, source shown on the device list |
+| Relay end-to-end check | ✅ | Diagnostics → "Check the relay": pairs two connections through hbbr with a fresh uuid + the server key and requires bytes to round-trip; admin-only, rate-limited, refuses a loopback relay |
 | Access control / roles | ⬜ | teams/MSP |
 
 ## Cross-cutting

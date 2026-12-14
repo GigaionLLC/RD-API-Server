@@ -61,7 +61,7 @@ retired Go baseline did **not** implement — were:
 | 7 | **Granular access control & roles** (user‑group cross access, device‑group access, control roles, admin roles) | ⚠️ only `is_admin` + basic groups | Needed for teams/MSPs. |
 | 8 | **Scoped API tokens + CLI** | ⚠️ session tokens only | Automation parity with Pro's `*.py` CLI. |
 | 9 | **Force‑disconnect / live sessions** (heartbeat `conns`/`disconnect`) | ❌ absent | Heartbeat already carries the data. |
-| 10 | **Multiple relays + geo routing** | ⚠️ single relay + manual cmd | Depends on hbbs; partial via server‑cmd today. |
+| 10 | **Multiple relays + geo routing** | ❌ one relay, no list | Needs hbbs. The server‑cmd that would push a relay list is not implemented and cannot be sent from this container (see gap #20). |
 
 See **[04-gap-analysis.md](04-gap-analysis.md)** for the full table and
 **[05-roadmap-and-implementation.md](05-roadmap-and-implementation.md)** for sequencing.

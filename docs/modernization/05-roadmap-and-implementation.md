@@ -159,8 +159,12 @@ CLI (Go subcommands in `cmd/` or a thin Python set) mirroring Pro's `users.py`,
 ## Phase 4 — Heavy / hbbs‑bound (scope down or defer)
 
 ### 4.1 Multiple relays + geo ★ (gap #14)
-API can **manage** the relay list (model + admin CRUD) and push it via the existing
-`relay-servers` server‑cmd to hbbs. True **geo‑closest** selection lives inside `hbbs`
+A relay list could be **managed** here (model + admin CRUD), but it cannot be pushed to
+hbbs: the `relay-servers` server‑cmd is not implemented and cannot be — hbbs accepts
+commands only on its loopback admin port ([gap #20](04-gap-analysis.md), and
+[web-client-deployment.md §7](../web-client-deployment.md#7-never-tcp-proxy-21115-or-21117-from-localhost)).
+What is reachable from here is the client side: the relay a deployment hands out is
+`RUSTDESK_RELAY_SERVER`, one at a time. True **geo‑closest** selection lives inside `hbbs`
 (MaxMind) — out of scope unless paired with a cooperating open‑source hbbs build.
 
 ### 4.2 Custom Client Generator ★★ (gap #15)
