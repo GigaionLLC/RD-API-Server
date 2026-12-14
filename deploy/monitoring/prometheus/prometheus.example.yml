@@ -1,0 +1,62 @@
+# Example Prometheus configuration for scraping RD-API-Server.
+#
+# Mount it at /etc/prometheus/prometheus.yml (see ../docker-compose.monitoring.yml), or copy
+# the two scrape jobs into an existing Prometheus.
+#
+# Two jobs, deliberately:
+#
+#   rustdesk-api      GET /metrics — the counters and gauges (docs/monitoring/metrics.md).
+#                     Needs RUSTDESK_METRICS_TOKEN, read from a file so this config can be
+#                     committed without a secret in it. The endpoint answers 404 when the token
+#                     is unset and 401 when it is wrong, so a misconfiguration looks like a
+#                     down target — RustdeskMetricsScrapeFailing exists for exactly that.
+#
+#   rustdesk-health   GET /healthz through blackbox_exporter — 200 when the database answers,
+#                     503 when it does not. Prometheus cannot scrape it directly because its
+#                     body is JSON, not Prometheus text; blackbox performs the request and
+#                     exposes probe_success / probe_http_status_code, which is what the
+#                     database alert reads.
+#
+# Replace `rustdesk-api:80` with the service name and port your deployment runs on (this
+# matches the production docker-compose.yml service on its internal port).
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  # Attached to every series Prometheus stores, so several servers can be federated into one
+  # graph later without a rename.
+  external_labels:
+    monitor: rustdesk-api
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: rustdesk-api
+    metrics_path: /metrics
+    scheme: http
+    # `credentials_file` keeps the token out of this file and out of the container's
+    # environment. One line, no trailing newline.
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/metrics_token
+    static_configs:
+      - targets: ['rustdesk-api:80']
+        labels:
+          instance: rustdesk-api
+
+  - job_name: rustdesk-health
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ['http://rustdesk-api:80/healthz']
+    relabel_configs:
+      # Ask blackbox to probe the target, and keep the target URL as the instance label so the
+      # alert annotation names something an operator recognises.
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115

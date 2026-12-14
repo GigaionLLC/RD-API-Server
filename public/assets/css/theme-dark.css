@@ -1291,6 +1291,41 @@ textarea.form-control {
 .rd-badge--primary { border-color: rgba(209, 135, 85, 0.28); background: var(--rd-primary-soft); color: var(--rd-primary); }
 .rd-badge--muted { border-color: var(--rd-border); background: var(--rd-surface-raised); color: var(--rd-text-muted); }
 
+/* Live status: the dot says whether the numbers on this page are being refreshed. It is a
+   status region, not decoration, so the text changes too - colour alone would be invisible to
+   a colour-blind operator and silent to a screen reader. The pulse is the only motion in the
+   console and stops under prefers-reduced-motion (see the global rule at the end). */
+.rd-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--rd-text-muted);
+}
+
+.rd-live__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rd-success);
+}
+
+.rd-live[data-live-state="live"] .rd-live__dot {
+  animation: rd-live-pulse 2.4s ease-in-out infinite;
+}
+
+.rd-live[data-live-state="paused"] .rd-live__dot { background: var(--rd-warning); }
+.rd-live[data-live-state="stale"] .rd-live__dot { background: var(--rd-danger); }
+.rd-live[data-live-state="off"] .rd-live__dot { background: var(--rd-text-muted); }
+
+.rd-live[data-live-state="stale"] { color: var(--rd-danger); }
+
+@keyframes rd-live-pulse {
+  50% { opacity: 0.3; }
+}
+
 .rd-callout {
   display: flex;
   align-items: flex-start;
@@ -3103,4 +3138,96 @@ textarea.form-control {
     break-inside: avoid;
     box-shadow: none;
   }
+}
+
+/* Server log viewer. A log is read line by line, so the list is one column with a fixed-width
+   body, a level badge that carries colour, and a collapsible trace: a forty-line stack trace
+   collapsed by default is the difference between a usable page and a wall. */
+.rd-log {
+  display: flex;
+  max-height: 32rem;
+  flex-direction: column;
+  gap: 1px;
+  overflow: auto;
+  background: var(--rd-border);
+}
+
+.rd-log__entry {
+  padding: 10px 14px;
+  background: var(--rd-surface);
+}
+
+.rd-log__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.rd-log__level {
+  padding: 1px 6px;
+  border: 1px solid var(--rd-border);
+  border-radius: var(--rd-radius-sm);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--rd-text-secondary);
+}
+
+.rd-log__time,
+.rd-log__channel {
+  font-size: 11px;
+  color: var(--rd-text-muted);
+}
+
+.rd-log__channel {
+  font-family: var(--rd-mono-font);
+}
+
+.rd-log__text {
+  margin: 0;
+  font-family: var(--rd-mono-font);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--rd-text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.rd-log__trace {
+  margin-top: 6px;
+}
+
+.rd-log__trace summary {
+  font-size: 11px;
+  color: var(--rd-text-muted);
+  cursor: pointer;
+}
+
+.rd-log__trace summary:hover {
+  color: var(--rd-text-secondary);
+}
+
+.rd-log__entry--error .rd-log__level,
+.rd-log__entry--critical .rd-log__level,
+.rd-log__entry--alert .rd-log__level,
+.rd-log__entry--emergency .rd-log__level {
+  border-color: rgba(212, 123, 105, 0.4);
+  color: var(--rd-danger);
+}
+
+.rd-log__entry--warning .rd-log__level {
+  border-color: rgba(213, 162, 79, 0.4);
+  color: var(--rd-warning);
+}
+
+.rd-log__entry--notice .rd-log__level,
+.rd-log__entry--info .rd-log__level {
+  border-color: rgba(111, 169, 160, 0.4);
+  color: var(--rd-info);
+}
+
+.rd-log__entry--debug .rd-log__level,
+.rd-log__entry--unknown .rd-log__level {
+  color: var(--rd-text-muted);
 }

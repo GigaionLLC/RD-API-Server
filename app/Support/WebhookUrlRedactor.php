@@ -100,6 +100,11 @@ final class WebhookUrlRedactor
             return '/bot'.self::MASK.'/sendMessage';
         }
 
+        // Discord's webhook id and token are both credentials, and both sit in the path.
+        if ($type === 'discord' && str_starts_with(strtolower($path), '/api/webhooks/')) {
+            return '/api/webhooks/'.self::MASK;
+        }
+
         return '/'.self::MASK;
     }
 
@@ -114,6 +119,17 @@ final class WebhookUrlRedactor
 
         if ($host === 'api.telegram.org' && str_starts_with(strtolower($path), '/bot')) {
             return 'telegram';
+        }
+
+        if ($host === 'discord.com'
+            || $host === 'discordapp.com'
+            || str_ends_with($host, '.discord.com')
+            || str_ends_with($host, '.discordapp.com')) {
+            return 'discord';
+        }
+
+        if (in_array('ntfy', explode('.', $host), true)) {
+            return 'ntfy';
         }
 
         return null;

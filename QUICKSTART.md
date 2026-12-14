@@ -377,6 +377,21 @@ RUSTDESK_EXPIRED_RECORD_GRACE_DAYS=7
 Both prune commands need the scheduler cron (`* * * * * php artisan schedule:run`); they can
 also be run by hand: `php artisan audit:prune [--days=N]`, `php artisan rd:prune-expired [--grace=N]`.
 
+**Watching it.** `GET /healthz` answers `200`/`503` for a load balancer and needs no token. The
+metrics endpoint needs the cron entry below even when nothing else does: `metrics:snapshot` runs
+every minute and is what moves most gauges — including
+`rustdesk_scheduler_last_run_timestamp_seconds`, so a missing cron shows up as an alert instead of
+looking like a quiet fleet. Ready-made Prometheus rules, a Grafana dashboard and a compose example
+live in **[deploy/monitoring/](deploy/monitoring/README.md)**; the metric reference is
+**[docs/monitoring/metrics.md](docs/monitoring/metrics.md)**. The console's devices, dashboard and
+sessions pages poll their own JSON every 15 seconds (paused while the tab is hidden), and
+**System → Server logs** tails the application log with a level filter, a download, and
+credential masking.
+
+```cron
+* * * * * cd /app && php artisan schedule:run >> /dev/null 2>&1
+```
+
 These are the secure defaults. Existing approved devices continue reporting normally, while an
 unknown stock client receives `{}` from heartbeat and `ID_NOT_FOUND` from sysinfo until it is
 deployed or approved. Legacy first-seen enrollment can be restored only by setting
@@ -469,8 +484,12 @@ skipped entirely, so a local administrator is always the way back in if your pro
 mappings screen lists recent sign-in reconciliations and the reason each one did or did not change
 anything.
 
-**Webhooks** (Slack / Telegram / generic) are configured in the console under **Webhooks** — no
-env needed. Failed deliveries retry automatically if the scheduler cron is running; add it to
+**Webhooks** (Slack / Telegram / Discord / ntfy / generic) are configured in the console under
+**Webhooks** — no env needed. Leave the type on **Detect from URL** and paste the destination, or
+pick a format explicitly for a self-hosted or compatible endpoint (say, a private ntfy server):
+`https://ntfy.example.com/ops` is recognised by the `ntfy` host label, a Discord channel webhook by
+its `discord.com` host, and an unrelated endpoint stays generic unless you say otherwise.
+Failed deliveries retry automatically if the scheduler cron is running; add it to
 keep retries flowing:
 
 ```bash

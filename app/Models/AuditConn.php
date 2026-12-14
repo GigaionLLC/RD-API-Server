@@ -72,6 +72,23 @@ class AuditConn extends Model
     ];
 
     /**
+     * The RustDesk connection type carried on a "new" event (`type` column).
+     *
+     * Lives here rather than in the view because the live-session page and its polled refresh
+     * both render it, and two copies of a wire enum is how a table starts describing a session
+     * two different ways.
+     *
+     * @var array<int, string>
+     */
+    public const CONNECTION_TYPES = [
+        0 => 'Remote Desktop',
+        1 => 'File Transfer',
+        2 => 'Port Transfer',
+        3 => 'View Camera',
+        4 => 'Terminal',
+    ];
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array

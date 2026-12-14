@@ -1,0 +1,15 @@
+# Datasource for the sidecar Prometheus. `uid` is fixed so dashboard.json can reference it.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: rustdesk-prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 15s
+      # Alert rules live in Prometheus, not in Grafana: the dashboard shows them read-only.
+      manageAlerts: false

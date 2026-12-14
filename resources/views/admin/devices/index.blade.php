@@ -31,6 +31,10 @@
                 <p class="rd-page-header__description">Every RustDesk client that has reported to this server, with its owner, policy and when it was last seen.</p>
             </div>
             <div class="rd-page-header__actions">
+                <p class="rd-live" id="devicesLive" data-live-state="live" role="status" aria-live="off">
+                    <span class="rd-live__dot" aria-hidden="true"></span>
+                    <span class="rd-live__text">Live</span>
+                </p>
                 <a class="rd-btn rd-btn--ghost" href="{{ route('admin.devices.export', request()->query()) }}">
                     <i class="ri-download-2-line" aria-hidden="true"></i> Export CSV
                 </a>
@@ -40,15 +44,15 @@
         <section class="rd-summary" aria-label="Device results summary">
             <div class="rd-summary__item rd-summary__item--primary">
                 <span class="rd-summary__icon" aria-hidden="true"><i class="ri-computer-line"></i></span>
-                <div><p class="rd-summary__value">{{ number_format($devices->total()) }}</p><p class="rd-summary__label">Matching devices</p></div>
+                <div><p class="rd-summary__value" id="liveMatching">{{ number_format($devices->total()) }}</p><p class="rd-summary__label">Matching devices</p></div>
             </div>
             <div class="rd-summary__item rd-summary__item--info">
                 <span class="rd-summary__icon" aria-hidden="true"><i class="ri-pages-line"></i></span>
-                <div><p class="rd-summary__value">{{ number_format($devices->count()) }}</p><p class="rd-summary__label">Shown on this page</p></div>
+                <div><p class="rd-summary__value" id="liveShown">{{ number_format($devices->count()) }}</p><p class="rd-summary__label">Shown on this page</p></div>
             </div>
             <div class="rd-summary__item rd-summary__item--success">
                 <span class="rd-summary__icon" aria-hidden="true"><i class="ri-base-station-line"></i></span>
-                <div><p class="rd-summary__value">{{ number_format($pageOnline) }}</p><p class="rd-summary__label">Online on this page</p></div>
+                <div><p class="rd-summary__value" id="livePageOnline">{{ number_format($pageOnline) }}</p><p class="rd-summary__label">Online on this page</p></div>
             </div>
             <div class="rd-summary__item rd-summary__item--warning">
                 <span class="rd-summary__icon" aria-hidden="true"><i class="ri-filter-3-line"></i></span>
@@ -214,7 +218,7 @@
                     </thead>
                     <tbody>
                     @forelse ($devices as $device)
-                        <tr>
+                        <tr data-device-id="{{ $device->rustdesk_id }}">
                             @if ($canEdit)
                                 <td><label class="rd-check"><input class="dev-check" type="checkbox" value="{{ $device->id }}"><span class="visually-hidden">Select {{ $device->hostname ?: $device->alias ?: $device->rustdesk_id }}</span></label></td>
                             @endif
@@ -246,12 +250,12 @@
                                     <span class="rd-table__meta">{{ $policyLabel }}</span>
                                 @endif
                             </td>
-                            <td>
+                            <td data-live-cell="status">
                                 <span class="rd-badge rd-badge--{{ $device->is_online ? 'online' : 'offline' }}">
                                     <span class="dot" aria-hidden="true"></span>{{ $device->is_online ? 'Online' : 'Offline' }}
                                 </span>
                             </td>
-                            <td class="rd-muted">{{ $device->last_online_at?->diffForHumans() ?? '—' }}</td>
+                            <td class="rd-muted" data-live-cell="last-seen">{{ $device->last_online_at?->diffForHumans() ?? '—' }}</td>
                             <td>
                                 <div class="rd-table__actions">
                                     <a href="{{ route('admin.remote', ['peer' => $device->rustdesk_id]) }}" class="rd-btn rd-btn--ghost" title="Open the remote control screen with this ID filled in. Nothing connects until you press Connect there."><i class="ri-remote-control-line" aria-hidden="true"></i> Connect</a>
@@ -565,3 +569,45 @@
 </script>
 @endpush
 @endif
+
+@push('scripts')
+<script>
+    $(function () {
+        // Rows are keyed by rustdesk id so no value from the response is ever interpolated
+        // into a selector: a device id is data, not code.
+        var rows = {};
+        $('tr[data-device-id]').each(function () {
+            rows[$(this).attr('data-device-id')] = $(this);
+        });
+
+        RD.livePoll({
+            url: @json(route('admin.devices.live', request()->query())),
+            status: '#devicesLive',
+            onData: function (data) {
+                $('#liveMatching').text(data.total);
+                $('#liveShown').text(data.shown);
+                $('#livePageOnline').text(data.page_online);
+
+                $.each(data.rows || [], function (_, row) {
+                    var $row = rows[String(row.id)];
+                    if (!$row) {
+                        return;
+                    }
+
+                    // Only the volatile cells change in place: rebuilding the table would throw
+                    // away checkbox selections and scroll position mid-bulk-edit.
+                    var $badge = $row.find('[data-live-cell="status"] .rd-badge');
+                    $badge
+                        .toggleClass('rd-badge--online', row.online)
+                        .toggleClass('rd-badge--offline', !row.online)
+                        .empty()
+                        .append($('<span class="dot" aria-hidden="true"></span>'))
+                        .append(document.createTextNode(row.online ? 'Online' : 'Offline'));
+
+                    $row.find('[data-live-cell="last-seen"]').text(row.last_seen);
+                });
+            }
+        });
+    });
+</script>
+@endpush

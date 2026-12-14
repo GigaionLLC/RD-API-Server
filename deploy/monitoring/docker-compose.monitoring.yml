@@ -1,0 +1,93 @@
+# Monitoring sidecar stack for an RD-API-Server deployment: Prometheus + blackbox_exporter +
+# Grafana, with this directory's rules and dashboard already wired.
+#
+#   # 1. the token the /metrics scrape presents (same value as RUSTDESK_METRICS_TOKEN in the
+#   #    application's environment), and the Grafana admin password
+#   install -d -m 700 deploy/monitoring/secrets
+#   printf '%s' "$RUSTDESK_METRICS_TOKEN" > deploy/monitoring/secrets/metrics_token
+#   chmod 600 deploy/monitoring/secrets/metrics_token
+#
+#   # 2. the Docker network the application already runs on
+#   export RDAPI_NETWORK=$(docker network ls --filter name=default --format '{{.Name}}' | head -1)
+#   export GRAFANA_ADMIN_PASSWORD='...'
+#
+#   # 3. start it
+#   docker compose -f deploy/monitoring/docker-compose.monitoring.yml up -d
+#
+# Prometheus: http://localhost:9090   Grafana: http://localhost:3000
+#
+# Every image is pinned to a multi-architecture digest (see docker/README.md). The scrape
+# target `rustdesk-api:80` in prometheus/prometheus.example.yml is the production compose
+# service name and internal port; change it there if your deployment differs.
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996
+    container_name: rustdesk-monitoring-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # Two weeks is enough to answer "was it like this yesterday" without unbounded growth on
+      # a self-hosted box.
+      - --storage.tsdb.retention.time=15d
+      # Lets an operator reload rules without a restart: POST /-/reload.
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus/prometheus.example.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./secrets/metrics_token:/etc/prometheus/secrets/metrics_token:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      - blackbox
+    networks:
+      - rdapi
+
+  # Performs the /healthz request Prometheus cannot parse itself, so the database alert has a
+  # real success/failure signal instead of a JSON parse error.
+  blackbox:
+    image: prom/blackbox-exporter:v0.27.0@sha256:a50c4c0eda297baa1678cd4dc4712a67fdea713b832d43ce7fcc5f9bea05094d
+    container_name: rustdesk-monitoring-blackbox
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/blackbox/blackbox.yml
+    volumes:
+      - ./blackbox/blackbox.example.yml:/etc/blackbox/blackbox.yml:ro
+    networks:
+      - rdapi
+
+  grafana:
+    image: grafana/grafana:12.2.0@sha256:74144189b38447facf737dfd0f3906e42e0776212bf575dc3334c3609183adf7
+    container_name: rustdesk-monitoring-grafana
+    restart: unless-stopped
+    environment:
+      # No default password on purpose: compose refuses to start without it.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/rustdesk-api.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboard.json:/var/lib/grafana/dashboards/rustdesk-api.json:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - rdapi
+
+networks:
+  # The application's compose network. `docker compose up` on the app creates
+  # <project>_default; set RDAPI_NETWORK when the project name is not the default.
+  rdapi:
+    external: true
+    name: ${RDAPI_NETWORK:-rustdesk-api_default}
+
+volumes:
+  prometheus-data:
+  grafana-data:

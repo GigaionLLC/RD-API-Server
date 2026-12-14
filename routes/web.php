@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\DeviceGroupController;
 use App\Http\Controllers\Admin\GroupController;
 use App\Http\Controllers\Admin\InstallShareController;
 use App\Http\Controllers\Admin\LdapController;
+use App\Http\Controllers\Admin\LogViewerController;
 use App\Http\Controllers\Admin\OauthProviderController;
 use App\Http\Controllers\Admin\PasskeyController;
 use App\Http\Controllers\Admin\PasswordResetController;
@@ -142,6 +143,8 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
 
     // Dashboard — real stats from the DashboardController.
     Route::get('/admin', [DashboardController::class, 'index'])->middleware('permission:dashboard.view')->name('admin.dashboard');
+    // The same stat cards as JSON, for the console's polling refresh (see RD.livePoll).
+    Route::get('/admin/dashboard/live', [DashboardController::class, 'live'])->middleware('permission:dashboard.view')->name('admin.dashboard.live');
 
     // Setup guide — a read-only checklist over the pages that configure the server, for
     // operators who do not yet know which of them matter or in what order.
@@ -151,6 +154,8 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::get('/admin/devices', [DeviceController::class, 'index'])->middleware('permission:devices.view')->name('admin.devices.index');
     Route::get('/admin/devices/export', [DeviceController::class, 'export'])->middleware('permission:devices.view')->name('admin.devices.export');
     Route::get('/admin/devices/search', [DeviceController::class, 'search'])->middleware('permission:devices.view')->name('admin.devices.search');
+    // Polled refresh of the current page of the inventory (same filters, same page).
+    Route::get('/admin/devices/live', [DeviceController::class, 'live'])->middleware('permission:devices.view')->name('admin.devices.live');
     Route::post('/admin/devices/bulk', [DeviceController::class, 'bulkUpdate'])->middleware('permission:devices.edit')->name('admin.devices.bulk');
     // Bulk delete and bulk disconnect are their own endpoints rather than another `field` on the
     // assign bar: one is destructive and one is a session control with a different permission.
@@ -163,6 +168,10 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::get('/admin/support', [SupportController::class, 'show'])->middleware('permission:settings.view')->name('admin.support');
     Route::get('/admin/support/download', [SupportController::class, 'download'])->middleware('permission:settings.view')->name('admin.support.download');
     Route::get('/admin/about', [AboutController::class, 'index'])->middleware('permission:settings.view')->name('admin.about');
+    // The application log, read-only and redacted. Same permission as the support report: the
+    // log is that report's raw material, and it names devices and addresses.
+    Route::get('/admin/logs', [LogViewerController::class, 'index'])->middleware('permission:settings.view')->name('admin.logs.index');
+    Route::get('/admin/logs/download', [LogViewerController::class, 'download'])->middleware('permission:settings.view')->name('admin.logs.download');
     Route::get('/admin/web-client/diagnostics', [WebClientController::class, 'diagnostics'])->middleware('permission:settings.view')->name('admin.web-client.diagnostics');
     Route::get('/admin/remote', [WebClientController::class, 'remote'])->middleware('permission:devices.view')->name('admin.remote');
     Route::get('/admin/remote/search', [WebClientController::class, 'searchPeers'])->middleware('permission:devices.view')->name('admin.remote.search');
@@ -257,6 +266,8 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
 
     // Live sessions (active connections) + force-disconnect
     Route::get('/admin/sessions', [SessionController::class, 'index'])->middleware('permission:sessions.view')->name('admin.sessions.index');
+    // Polled refresh: a session that ended has to leave the table without a page reload.
+    Route::get('/admin/sessions/live', [SessionController::class, 'live'])->middleware('permission:sessions.view')->name('admin.sessions.live');
     Route::post('/admin/sessions/disconnect', [SessionController::class, 'disconnect'])->middleware('permission:sessions.edit')->name('admin.sessions.disconnect');
 
     // Audit logs (read-only)

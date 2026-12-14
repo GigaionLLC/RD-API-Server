@@ -15,9 +15,11 @@ use App\Support\ClientVersion;
 use App\Support\DeviceFilter;
 use App\Support\DevicePolicyOrigin;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -112,6 +114,51 @@ class DeviceController extends Controller
             'minClientVersion' => ClientVersion::floor(),
             'outdatedCount' => $outdatedCount,
         ]);
+    }
+
+    /**
+     * GET /admin/devices/live — the current page of the device inventory as JSON.
+     *
+     * Runs the page's own `devicesQuery()` and the page's own filter normaliser, so the polled
+     * rows are the rows the page would render: same permission scope, same search, same owner
+     * and status filter, same ordering. It also honours `page`, because refreshing page one
+     * while an operator reads page three would be worse than not refreshing at all.
+     *
+     * The payload is intentionally thin — id, online, last seen — because those are the cells
+     * that actually change between heartbeats.
+     */
+    public function live(Request $request): JsonResponse
+    {
+        $devices = $this->devicesQuery($request->user(), 'devices.view', DeviceFilter::fromRequest($request))
+            ->with('user:id,username')
+            ->paginate(20);
+
+        /** @var Collection<int, Device> $page */
+        $page = $devices->getCollection();
+
+        return $this->liveJson([
+            'total' => $devices->total(),
+            'shown' => $page->count(),
+            'page_online' => $page->where('is_online', true)->count(),
+            'rows' => $page->map(static fn (Device $device): array => [
+                'id' => $device->rustdesk_id,
+                'online' => (bool) $device->is_online,
+                'last_seen' => $device->last_online_at === null
+                    ? '—'
+                    : Carbon::parse($device->last_online_at)->diffForHumans(),
+            ])->values()->all(),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function liveJson(array $payload): JsonResponse
+    {
+        return response()
+            ->json($payload + ['generated_at' => now()->toIso8601String()])
+            // Per-request data behind a session: never in a shared cache.
+            ->header('Cache-Control', 'no-store');
     }
 
     /**

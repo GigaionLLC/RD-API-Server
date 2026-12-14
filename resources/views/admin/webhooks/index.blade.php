@@ -12,7 +12,7 @@
             @include('admin.partials.breadcrumb', ['route' => 'admin.webhooks.index'])
             <p class="rd-page-header__eyebrow">Integrations</p>
             <h1 class="rd-page-header__title">Webhooks</h1>
-            <p class="rd-page-header__description">Where this server sends events. A webhook delivers alarms, connection and device events to Slack, Telegram or your own HTTP endpoint.</p>
+            <p class="rd-page-header__description">Where this server sends events. A webhook delivers alarms, connection and device events to Slack, Telegram, Discord, ntfy or your own HTTP endpoint.</p>
         </div>
     </header>
 
@@ -33,10 +33,11 @@
                     <div class="rd-field">
                         <label class="rd-label" for="type">Type</label>
                         <select class="rd-select" id="type" name="type">
-                            @foreach ($typeList as $value => $label)
+                            @foreach ($typeChoices as $value => $label)
                                 <option value="{{ $value }}">{{ $label }}</option>
                             @endforeach
                         </select>
+                        <span class="rd-help">Detected from the URL host: Discord, ntfy, Slack and Telegram are recognised; anything else receives the generic JSON envelope.</span>
                     </div>
                     <div class="rd-field rd-form-grid__full">
                         <label class="rd-label" for="url">URL</label>
@@ -45,8 +46,8 @@
                     </div>
                     <div class="rd-field rd-form-grid__full">
                         <label class="rd-label" for="secret">Secret <span class="rd-muted">(optional)</span></label>
-                        <input class="rd-input" id="secret" name="secret" placeholder="HMAC signing secret — or, for Telegram, the chat id">
-                        <span class="rd-help">Generic: signs <code>timestamp.body</code> as <code>X-RD-Signature</code> with <code>X-RD-Timestamp</code>. Telegram: the target chat id. Slack: leave blank.</span>
+                        <input class="rd-input" id="secret" name="secret" placeholder="HMAC signing secret — Telegram chat id — ntfy access token">
+                        <span class="rd-help">Generic: signs <code>timestamp.body</code> as <code>X-RD-Signature</code> with <code>X-RD-Timestamp</code>. Telegram: the target chat id. ntfy: an access token, sent as <code>Authorization: Bearer …</code>. Slack and Discord: leave blank.</span>
                     </div>
                     <div class="rd-field rd-form-grid__full">
                         <label class="rd-label">Events</label>
@@ -80,6 +81,8 @@
                 <ul class="rd-help rd-stack rd-stack--sm">
                     <li><strong>Slack</strong> — paste an incoming-webhook URL; a one-line message is posted.</li>
                     <li><strong>Telegram</strong> — URL <code>https://api.telegram.org/bot&lt;token&gt;/sendMessage</code>, secret = chat id.</li>
+                    <li><strong>Discord</strong> — paste a channel webhook URL; the message goes out with mentions disabled.</li>
+                    <li><strong>ntfy</strong> — paste a topic URL such as <code>https://ntfy.sh/my-topic</code>; secret = an access token for a protected topic.</li>
                     <li><strong>Generic</strong> — receives <code>{ event, summary, timestamp, data }</code>; set a secret to verify the <code>X-RD-Signature</code> HMAC and reject a <code>X-RD-Timestamp</code> older than 5 minutes (<code>X-RustDesk-Signature</code> is deprecated; see <code>docs/webhooks.md</code>).</li>
                 </ul>
                 <p class="rd-help">Use <strong>Test</strong> on any row to send a sample payload and confirm the endpoint responds.</p>

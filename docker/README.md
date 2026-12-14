@@ -16,6 +16,9 @@ digest prevents a registry tag from silently resolving to different bytes later.
 | MariaDB | 11.8.10 | `sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088` | both Compose files, toolchain (`app`/`test`/`e2e`/`screenshots`), performance harness, `examples/full-stack`, `ci.yml`, `scripts/ci-runtime-smoke.sh` |
 | Mailpit | 1.34.1 | `sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d` | `docker/compose.toolchain.yml` (dev SMTP) |
 | k6 | 1.8.3 | `sha256:2cd9cd09e4119340a122aaf06f30cf3009c19db23b87954909fba0d3eda58e08` | `docker/compose.performance.yml`, `ci.yml` (perf harness validation) |
+| Prometheus | 3.5.0 | `sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996` | `deploy/monitoring/docker-compose.monitoring.yml` (optional sidecar stack) |
+| blackbox_exporter | 0.27.0 | `sha256:a50c4c0eda297baa1678cd4dc4712a67fdea713b832d43ce7fcc5f9bea05094d` | `deploy/monitoring/docker-compose.monitoring.yml` (`/healthz` probe) |
+| Grafana | 12.2.0 | `sha256:74144189b38447facf737dfd0f3906e42e0776212bf575dc3334c3609183adf7` | `deploy/monitoring/docker-compose.monitoring.yml` (optional sidecar stack) |
 | RustDesk server (full-stack example) | 1.1.16 | `sha256:8ecdab65deb7c84652a626380e31d11a8f1fbafd97916d57f95c20628f943c00` | `examples/full-stack.docker-compose.yml` |
 
 `tests/Unit/DockerPinTableTest.php` keeps this table honest: it reads every `name:tag@sha256:…`

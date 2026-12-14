@@ -10,6 +10,7 @@ use App\Services\AdminScopeService;
 use App\Services\ForceDisconnect;
 use App\Support\DeviceFilter;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,43 @@ class SessionController extends Controller
             ->pluck('hostname', 'rustdesk_id');
 
         return view('admin.sessions.index', compact('sessions', 'hostnames'));
+    }
+
+    /**
+     * GET /admin/sessions/live — the open connections as JSON, for the polling refresh.
+     *
+     * Same query as the page (same scope, same "no close event yet" definition), so a session
+     * appears and disappears here exactly when it does in the audit stream. Unlike the device
+     * list, rows are meant to be rebuilt: a session that ended has to leave the table, and the
+     * only row state is the disconnect button.
+     */
+    public function live(Request $request): JsonResponse
+    {
+        $actor = $request->user();
+
+        $sessions = $this->activeSessionsQuery($actor, 'sessions.view')
+            ->orderByDesc('id')
+            ->paginate(20);
+
+        $hostnames = Device::whereIn('rustdesk_id', $sessions->pluck('peer_id')->unique())
+            ->pluck('hostname', 'rustdesk_id');
+
+        return response()
+            ->json([
+                'total' => $sessions->total(),
+                'can_disconnect' => $actor->hasPermission('sessions.edit'),
+                'rows' => $sessions->getCollection()->map(static fn (AuditConn $session): array => [
+                    'peer_id' => $session->peer_id,
+                    'conn_id' => (int) $session->conn_id,
+                    'host' => $hostnames[$session->peer_id] ?? $session->peer_id,
+                    'from' => $session->from_name ?: ($session->from_peer ?: '—'),
+                    'ip' => $session->ip ?: '—',
+                    'type' => AuditConn::CONNECTION_TYPES[$session->type] ?? ('Type '.$session->type),
+                    'started' => $session->created_at?->diffForHumans() ?? '—',
+                ])->values()->all(),
+                'generated_at' => now()->toIso8601String(),
+            ])
+            ->header('Cache-Control', 'no-store');
     }
 
     public function disconnect(Request $request): RedirectResponse

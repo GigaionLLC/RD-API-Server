@@ -1,0 +1,17 @@
+# File provisioner: the dashboard ships with the repository, so it is versioned like code and
+# has no id to click-import. Grafana reloads the file within its update interval.
+apiVersion: 1
+
+providers:
+  - name: rustdesk-api
+    orgId: 1
+    folder: RustDesk API
+    type: file
+    disableDeletion: false
+    # An operator can edit the dashboard in the browser, but a restart restores the committed
+    # version: the file is the source of truth.
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

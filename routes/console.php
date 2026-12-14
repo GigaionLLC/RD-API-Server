@@ -31,3 +31,8 @@ Schedule::command('devices:sweep-offline')->everyMinute()->withoutOverlapping();
 Schedule::call(fn () => app(SchedulerHeartbeat::class)->record())
     ->everyMinute()
     ->name('scheduler-heartbeat');
+
+// Sample the database gauges /metrics exposes, and publish the timestamp the "scheduler not
+// running" alert watches. Every minute keeps the gauges at most a minute stale; a dead cron is
+// then visible within two scrape intervals instead of never.
+Schedule::command('metrics:snapshot')->everyMinute()->withoutOverlapping();
