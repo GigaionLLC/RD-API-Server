@@ -3,6 +3,18 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-14 00:35] - Online status from hbbs, and an end-to-end relay check (beta.7 lane hbbs)
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `app/Support/Rendezvous/` (new: `FrameCodec`, `RendezvousMessage`, `RendezvousConnection`, `Connector`, `TcpConnector`, `Endpoint`, `HbbsPresence`, `RelayPairing`)
+- `app/Services/DeviceOnlineStatus.php` (heartbeat + hbbs presence, source), `app/Services/RelayProbeService.php` (new)
+- `app/Http/Controllers/Admin/DeviceController.php`, `app/Http/Controllers/Admin/WebClientController.php`, `app/Providers/AppServiceProvider.php`, `routes/web.php`, `config/rustdesk.php`, `.env.example`
+- `resources/views/admin/devices/index.blade.php`, `resources/views/admin/web_client/diagnostics.blade.php`
+- `tests/Unit/{RendezvousProtocolTest,HbbsPresenceTest,RelayPairingTest}.php`, `tests/Feature/{RelayProbeTest,DevicePresenceTest}.php`, `tests/Support/` (recorded-frame connector + fake hbbs/hbbr servers)
+- `docs/modernization/{04-gap-analysis,05-roadmap-and-implementation,09-port-status}.md`, `docs/web-client-deployment.md`
+**Database/API Changes:** None. No migration; no client-facing route or JSON key changed. New admin POST route `admin.web-client.diagnostics.relay-probe`; new env `RUSTDESK_HBBS_PRESENCE*` (off by default) and `RUSTDESK_RELAY_PROBE_*`.
+**Summary:** Device status can now be corroborated by the rendezvous server's own peer map (`OnlineRequest`/`OnlineResponse`, chunked, 30 s cache, ≤1 s budget, silent heartbeat fallback) with the source shown per row; the diagnostics page can prove a relay actually relays by pairing two connections through hbbr; and the docs that claimed hbbs/hbbr server commands were implemented now say they are not, and why.
+
 ## [2026-12-13 19:55] - Retire the encrypted notes vault
 **Agent:** rustdesk-api (Claude Opus 5.5)
 **Files Modified:**

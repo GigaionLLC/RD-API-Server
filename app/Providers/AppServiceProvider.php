@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Services\SystemSettings;
 use App\Support\LoginThrottle;
 use App\Support\MariaDbConnectionBoundary;
+use App\Support\Rendezvous\HbbsPresence;
+use App\Support\Rendezvous\RelayPairing;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +21,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Both are configured from the environment and rebuilt per resolution, so a test (or
+        // a console command) that changes the configuration gets the class it configured.
+        $this->app->bind(HbbsPresence::class, fn (): HbbsPresence => HbbsPresence::fromConfig());
+        $this->app->bind(RelayPairing::class, fn (): RelayPairing => RelayPairing::fromConfig());
     }
 
     /**

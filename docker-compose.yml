@@ -97,6 +97,13 @@ services:
       RUSTDESK_WS_RELAY_URL: "${RUSTDESK_WS_RELAY_URL:-}"
       RUSTDESK_WS_ID_UPSTREAM: "${RUSTDESK_WS_ID_UPSTREAM:-}"
       RUSTDESK_WS_RELAY_UPSTREAM: "${RUSTDESK_WS_RELAY_UPSTREAM:-}"
+      # Ask hbbs which peers it has registered (port 21115) and combine that with the
+      # heartbeat. Off by default; see docs/web-client-deployment.md §12.
+      RUSTDESK_HBBS_PRESENCE: "${RUSTDESK_HBBS_PRESENCE:-false}"
+      # The diagnostics page's end-to-end relay check. A loopback relay is refused unless the
+      # deployment says otherwise (hbbs/hbbr expose their admin console on loopback TCP).
+      RUSTDESK_RELAY_PROBE_ALLOW_LOOPBACK: "${RUSTDESK_RELAY_PROBE_ALLOW_LOOPBACK:-false}"
+      RUSTDESK_RELAY_PROBE_PER_MINUTE: "${RUSTDESK_RELAY_PROBE_PER_MINUTE:-6}"
       RUSTDESK_AUTO_REGISTER: "${RUSTDESK_AUTO_REGISTER:-false}"
       RUSTDESK_AUTO_REGISTER_PER_IP_PER_MINUTE: "${RUSTDESK_AUTO_REGISTER_PER_IP_PER_MINUTE:-30}"
       RUSTDESK_AUTO_REGISTER_GLOBAL_PER_MINUTE: "${RUSTDESK_AUTO_REGISTER_GLOBAL_PER_MINUTE:-100}"

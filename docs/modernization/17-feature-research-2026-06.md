@@ -39,7 +39,7 @@ rules read / read-write / full).
 | 13 | **API-key hardening** ✅ | ★ | S | n/a | Per-IP allowlist, last-used IP, in-place rotation. **Done 2026-06-23.** |
 | 14 | **Audit retention / pruning policy** ✅ | ★ | S | n/a | Scheduled `audit:prune` with a configurable window (`RUSTDESK_AUDIT_RETENTION_DAYS`). **Done 2026-06-23.** |
 | — | **Address book CSV import/export** ✅ | ★★ | S | n/a | Per-book peer export + CSV import (skips existing/over-cap). **Done 2026-06-23.** |
-| 15 | **Multi-relay / geo management** | ★ | L | needs hbbs | Manage the relay list via server-cmd; true geo lives in `hbbs`. |
+| 15 | **Multi-relay / geo management** | ★ | L | needs hbbs | A relay list could be managed here, but pushing it needs the `relay-servers` server-cmd, which is not implemented — hbbs takes commands only on its loopback admin port. True geo lives in `hbbs`. |
 
 ## Correction — `is_pro` is **not** a feature we need to build
 

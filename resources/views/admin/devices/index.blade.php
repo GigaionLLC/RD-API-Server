@@ -251,9 +251,24 @@
                                 @endif
                             </td>
                             <td data-live-cell="status">
-                                <span class="rd-badge rd-badge--{{ $device->is_online ? 'online' : 'offline' }}">
-                                    <span class="dot" aria-hidden="true"></span>{{ $device->is_online ? 'Online' : 'Offline' }}
+                                @php
+                                    // One entry per device on the page, from the heartbeat plus the
+                                    // optional rendezvous presence query. The fallback only matters if
+                                    // the controller ever renders a device it did not pass here.
+                                    $status = $onlineStatus[$device->rustdesk_id] ?? [
+                                        'online' => (bool) $device->is_online,
+                                        'label' => $device->is_online ? 'heartbeat' : '',
+                                        'help' => '',
+                                    ];
+                                @endphp
+                                <span class="rd-badge rd-badge--{{ $status['online'] ? 'online' : 'offline' }}">
+                                    <span class="dot" aria-hidden="true"></span>{{ $status['online'] ? 'Online' : 'Offline' }}
                                 </span>
+                                @if ($status['label'] !== '')
+                                    {{-- Which source says so. Silent when presence is off, which is
+                                         the default and the only state most deployments are in. --}}
+                                    <span class="rd-table__meta" title="{{ $status['help'] }}">{{ $status['label'] }}</span>
+                                @endif
                             </td>
                             <td class="rd-muted" data-live-cell="last-seen">{{ $device->last_online_at?->diffForHumans() ?? '—' }}</td>
                             <td>
