@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Device;
 use App\Models\Strategy;
 use App\Models\StrategyAssignment;
+use App\Support\StrategyEditorTabs;
 
 /**
  * Resolves the effective Strategy for a device and produces the heartbeat payload the
@@ -88,7 +89,14 @@ class StrategyService
      */
     public function heartbeatPayloadFor(Device $device, ?Strategy $strategy, int $clientModifiedAt): array
     {
-        $options = $strategy?->pushableOptions() ?? [];
+        // Settings no strategy push can reach on any supported client (built-in, per-user local and
+        // display keys) are kept in the strategy but never sent: the client drops them anyway, and
+        // leaving them out keeps the managed-key bookkeeping to keys that actually apply.
+        $options = array_filter(
+            $strategy?->pushableOptions() ?? [],
+            static fn (string $key): bool => ! StrategyEditorTabs::isInert($key),
+            ARRAY_FILTER_USE_KEY,
+        );
         $strategyExtra = $strategy?->extra;
         $extra = $this->stringMap((array) $strategyExtra);
         $version = self::pushVersion($options, $extra);

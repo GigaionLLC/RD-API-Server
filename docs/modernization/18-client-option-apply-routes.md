@@ -83,9 +83,24 @@ client ignores them:
   `enable-check-update`, `enable-udp-punch`, `enable-ipv6-punch`.
 - **Display only** (`KEYS_DISPLAY_SETTINGS`): `enable-file-copy-paste`.
 
-§2 of doc 10 says these are "deliberately absent from the editor"; the catalog says otherwise.
-The option catalog (Phase 1 of the builder) records the true route for every key, and the editor
-labels these. Whether to remove them from the editor is a product decision (open in the plan).
+**Decided and shipped in 1.10.0-beta.8 (owner, 2026-12-14):** the editor regroups these keys by the
+catalog's route (`App\Support\StrategyEditorTabs`) into two tabs instead of labelling each control:
+
+- **Custom-built client** (built-in keys): a banner says public releases ignore them and a server cannot
+  push them; **Export for custom client** downloads the values set in the policy as JSON
+  (`admin.strategies.custom-client-export`), with sensitive values (e.g. `default-connect-password`)
+  withheld and listed by key only.
+- **Set on the device** (local and display keys): a banner says public clients support them only in
+  the user's own files, and a button opens the Client settings builder with these keys pre-selected
+  (`?include[]=key`, key names only, never values).
+
+Stored values are kept with the policy, but `StrategyService::heartbeatPayloadFor` no longer pushes
+any key `StrategyEditorTabs::isInert()` reports. Verified against the client source that this changes
+nothing on any supported client: at 1.4.9 the push stores every key in `Config2.options`
+(`src/hbbs_http/sync.rs:287-304`), but built-in keys are read only from `BUILTIN_SETTINGS`
+(`src/common.rs:2273`, e.g. `src/tray.rs:12`) and local keys only from `LocalConfig`
+(`hbb_common/src/config.rs:2203`, e.g. `src/common.rs:945`); 1.5.x filters them before storing.
+Deny-listed `settings` keys are not inert (clients below 1.5.3 still apply them) and keep being pushed.
 
 ## 5. What the builder may emit per route
 

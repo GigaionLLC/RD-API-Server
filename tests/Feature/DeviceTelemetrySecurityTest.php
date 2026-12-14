@@ -30,7 +30,6 @@ class DeviceTelemetrySecurityTest extends TestCase
             'name' => 'Sensitive policy',
             'enabled' => true,
             'options' => [
-                'default-connect-password' => 'do-not-disclose',
                 'proxy-password' => 'proxy-secret',
             ],
             'modified_at' => 100,
@@ -72,7 +71,7 @@ class DeviceTelemetrySecurityTest extends TestCase
             'uuid' => 'trusted-uuid',
             'modified_at' => 0,
         ])->assertOk()
-            ->assertJsonPath('strategy.config_options.default-connect-password', 'do-not-disclose')
+            ->assertJsonPath('strategy.config_options.proxy-password', 'proxy-secret')
             ->assertJsonPath('disconnect.0', 42);
 
         $this->assertNull(Cache::get('rd:disconnect:known-device'));
@@ -125,7 +124,7 @@ class DeviceTelemetrySecurityTest extends TestCase
         $strategy = Strategy::create([
             'name' => 'Pending secret',
             'enabled' => true,
-            'options' => ['default-connect-password' => 'pending-secret'],
+            'options' => ['proxy-password' => 'pending-secret'],
             'modified_at' => 200,
         ]);
         $device = Device::create([

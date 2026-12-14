@@ -6,6 +6,30 @@ notes.
 
 ## [Unreleased]
 
+## [1.10.0-beta.8] - 2026-12-14
+
+Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.8`
+(also `next`); `latest` stays on 1.9.0.
+
+**Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16
+
+### Changed
+
+- **Device policy editor: settings a server cannot push now have their own tabs.**
+  - **Custom-built client**: the *Client UI* settings and the other built-in options (hide settings pages,
+    tray icon, pre-set connect password, …). They only work in a custom-built RustDesk client, where they are
+    compiled in; public RustDesk releases ignore them and a server cannot push them. **Export for custom
+    client** downloads the values set in the policy as JSON for whoever builds the client (secret values are
+    left out).
+  - **Set on the device**: settings public clients support only in each user's own settings files
+    (auto-record outgoing sessions, update check, UDP/IPv6 punch, file copy & paste, …). A button opens the
+    Client settings builder with them pre-selected, which generates the per-OS commands.
+  - Values already saved in a policy are kept, but these settings are no longer sent in the strategy push.
+    Verified against the client source: no supported client (1.4.9 – 1.5.5) ever applied them from a push,
+    so devices see no change.
+- The editor no longer suggests locking a setting with a *Hide…* option: hiding settings pages is a
+  custom-built-client feature.
+
 ## [1.10.0-beta.7] - 2026-12-14
 
 Pre-release for testing. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0-beta.7`
@@ -1145,7 +1169,8 @@ First stable release of the independent RD-API-Server application.
 See the [complete v1.0.0 release notes](docs/releases/v1.0.0.md) for installation, upgrade,
 security, and verification details.
 
-[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.7...HEAD
+[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.8...HEAD
+[1.10.0-beta.8]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.7...v1.10.0-beta.8
 [1.10.0-beta.7]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.6...v1.10.0-beta.7
 [1.10.0-beta.6]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.5...v1.10.0-beta.6
 [1.10.0-beta.5]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.4...v1.10.0-beta.5

@@ -12,7 +12,9 @@ use App\Services\AdminScopeService;
 use App\Services\ClientConfigService;
 use App\Services\DenyListedKeyImpact;
 use App\Services\IceProbe;
+use App\Support\ClientOptionCatalog;
 use App\Support\IceServers;
+use App\Support\StrategyEditorTabs;
 use App\Support\StrategyOptionCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -21,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Strategy management: list, create, and an editor for the config_options
@@ -131,7 +134,9 @@ class StrategyController extends Controller
         // options the strategy carries that are NOT in the catalog — those keep the free-form
         // key/value editor. Keys the client no longer defines get their own read-only block so a
         // legacy strategy stays loadable without looking like a supported control.
-        $tabs = config('strategy_options.tabs', []);
+        // Regrouped by what a push can reach: settings only a custom-built client reads, and
+        // settings that live in the user's own files on the device, get their own tabs.
+        $tabs = StrategyEditorTabs::arrange((array) config('strategy_options.tabs', []));
         $definitions = StrategyOptionCatalog::definitions();
         $storedOptions = (array) ($strategy->options ?? []);
         $customOptions = array_diff_key($storedOptions, $definitions);
@@ -174,6 +179,52 @@ class StrategyController extends Controller
             'retiredOptions',
             'denyListImpact'
         ));
+    }
+
+    /**
+     * The strategy's custom-built-client settings as a JSON object, for whoever builds the client.
+     *
+     * A server push can never apply these (they are read from the client's own built-in
+     * configuration), so the editor offers them as a hand-off instead. Values the catalog marks
+     * sensitive (for example `default-connect-password`) are left out and listed by key only: a
+     * download is easy to forward, and a secret belongs in the build pipeline's own secret store.
+     */
+    public function exportCustomClient(Request $request, Strategy $strategy): Response
+    {
+        $this->scope->authorizeStrategy($request->user(), (int) $strategy->id, 'strategies.view');
+
+        $settings = [];
+        $withheld = [];
+        foreach ((array) ($strategy->options ?? []) as $key => $value) {
+            $key = (string) $key;
+            if (StrategyEditorTabs::bucketFor($key) !== StrategyEditorTabs::CUSTOM_CLIENT) {
+                continue;
+            }
+            if ((bool) (ClientOptionCatalog::get($key)['sensitive'] ?? false)) {
+                $withheld[] = $key;
+
+                continue;
+            }
+            $settings[$key] = (string) $value;
+        }
+        ksort($settings);
+        sort($withheld);
+
+        $body = json_encode([
+            'strategy' => (string) $strategy->name,
+            'note' => 'Settings a custom-built RustDesk client reads from its own built-in configuration. Public RustDesk releases ignore them and a server cannot push them.',
+            'settings' => (object) $settings,
+            'withheld_sensitive_keys' => $withheld,
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+
+        $filename = 'custom-client-settings-strategy-'.(int) $strategy->id.'.json';
+
+        return response($body."\n", 200, [
+            'Content-Type' => 'application/json; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function update(Request $request, Strategy $strategy): JsonResponse

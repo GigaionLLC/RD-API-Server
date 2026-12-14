@@ -104,7 +104,7 @@ class StrategyCatalogTest extends TestCase
         );
     }
 
-    public function test_editor_labels_options_a_strategy_push_cannot_apply(): void
+    public function test_editor_groups_options_a_strategy_push_cannot_apply_into_their_own_tabs(): void
     {
         $strategy = Strategy::create(['name' => 'P', 'enabled' => true, 'options' => [], 'modified_at' => 1]);
 
@@ -115,28 +115,42 @@ class StrategyCatalogTest extends TestCase
 
         // Builtin keys live only in a custom-built client, local and display keys only in the
         // per-user settings files; neither list is KEYS_SETTINGS, so a strategy push cannot apply
-        // them (docs/modernization/18-client-option-apply-routes.md §4). e() because the sentence
-        // carries an apostrophe, which Blade escapes.
-        $builtin = e('RustDesk 1.5 reads this only from a custom-built client, so pushing it in a strategy has no effect.');
-        $perUser = e("RustDesk 1.5 keeps this in each user's own settings file, so pushing it in a strategy has no effect. See Install & connect → Client settings builder.");
+        // them on any supported client (docs/modernization/18-client-option-apply-routes.md §4).
+        // Since 1.10.0-beta.8 they sit in two tabs whose banner says so once, instead of a line on
+        // every control.
+        $customPane = $this->paneBlock($content, 'custom-client');
+        $devicePane = $this->paneBlock($content, 'on-device');
 
-        $this->assertStringContainsString($builtin, $this->optionBlock($content, 'hide-tray'));
-        $this->assertStringNotContainsString($perUser, $this->optionBlock($content, 'hide-tray'));
+        $this->assertStringContainsString('data-inert-tab="custom-client"', $customPane);
+        $this->assertStringContainsString('for="strategy-opt-hide-tray"', $customPane);
+        $this->assertStringContainsString('for="strategy-opt-file-transfer-max-files"', $customPane);
+        $this->assertStringContainsString('Max files per transfer request', $customPane);
 
-        $this->assertStringContainsString($perUser, $this->optionBlock($content, 'enable-udp-punch'));
-        $this->assertStringNotContainsString($builtin, $this->optionBlock($content, 'enable-udp-punch'));
+        $this->assertStringContainsString('data-inert-tab="on-device"', $devicePane);
+        $this->assertStringContainsString('for="strategy-opt-enable-udp-punch"', $devicePane);
+        $this->assertStringNotContainsString('for="strategy-opt-hide-tray"', $devicePane);
 
-        // A settings key a strategy does push keeps no such line.
-        $this->assertStringNotContainsString($builtin, $this->optionBlock($content, 'enable-keyboard'));
-        $this->assertStringNotContainsString($perUser, $this->optionBlock($content, 'enable-keyboard'));
+        // A settings key a strategy does push stays out of both.
+        $this->assertStringNotContainsString('for="strategy-opt-enable-keyboard"', $customPane.$devicePane);
 
-        // `file-transfer-max-files` is builtin, so the "no effect via strategy" line covers it too.
-        $this->assertStringContainsString($builtin, $this->optionBlock($content, 'file-transfer-max-files'));
-        $this->assertStringContainsString('Max files per transfer request', $this->optionBlock($content, 'file-transfer-max-files'));
+        // The whole inert set: 29 builtin + 6 local/display controls.
+        $this->assertSame(29, substr_count($customPane, 'class="rd-strategy-option"'));
+        $this->assertSame(6, substr_count($devicePane, 'class="rd-strategy-option"'));
 
-        // The whole inert set, not just the sampled controls: 29 builtin + 5 local + 1 display.
-        $this->assertSame(29, substr_count($content, $builtin));
-        $this->assertSame(6, substr_count($content, $perUser));
+        // The old per-control lines are gone.
+        $this->assertStringNotContainsString('so pushing it in a strategy has no effect', $content);
+    }
+
+    /**
+     * One tab pane of the editor, from its opening tag to the next pane.
+     */
+    private function paneBlock(string $html, string $pane): string
+    {
+        $start = strpos($html, 'id="strategy-pane-'.$pane.'"');
+        $this->assertNotFalse($start, "pane {$pane} missing");
+        $next = strpos($html, 'class="rd-strategy-pane', $start + 1);
+
+        return substr($html, $start, $next === false ? null : $next - $start);
     }
 
     /**

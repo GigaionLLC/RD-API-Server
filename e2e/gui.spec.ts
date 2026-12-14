@@ -98,7 +98,7 @@ test('strategy editor exposes accessible category tabs and bulk option controls'
     await expect(securityTab).toBeFocused();
     await expect(securityTab).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('.rd-strategy-pane[data-pane="security"]')).toBeVisible();
-    await expect(page.locator('.rd-strategy-section__title', { hasText: 'Permissions' })).toBeVisible();
+    await expect(page.locator('.rd-strategy-pane[data-pane="security"] .rd-strategy-section__title', { hasText: /^Permissions$/ })).toBeVisible();
 
     await page.locator('.rd-strategy-toolbar [data-setall="Y"]').click();
     await expect(page.locator('select[name="opt[enable-keyboard]"]')).toHaveValue('Y');
@@ -118,7 +118,7 @@ test('strategy editor keeps a stored value its control does not offer', async ({
     await uiReady(page);
 
     // Set the key by hand as a custom option, the way it happens before a release adds a control.
-    await page.getByRole('tab', { name: 'Custom' }).click();
+    await page.getByRole('tab', { name: 'Custom', exact: true }).click();
     await page.getByRole('button', { name: 'Add custom option' }).click();
     await page.locator('#optionRows input[name="option_keys[]"]').last().fill('allow-drm-capture');
     await page.locator('#optionRows input[name="option_values[]"]').last().fill('true');
