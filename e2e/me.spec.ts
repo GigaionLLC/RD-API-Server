@@ -40,6 +40,7 @@ test('the self-service area renders in its own shell', async ({ page }) => {
         'Sessions & sign-ins',
         'My devices',
         'My address books',
+        'Install the client',
     ]);
 
     // Console-only destinations never appear in this sidebar.

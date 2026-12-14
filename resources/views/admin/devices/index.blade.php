@@ -493,6 +493,7 @@
                 title: 'Apply bulk device change',
                 action: 'Apply change',
                 danger: false
+            };
             var ids = fillSelection();
             if (!applyAll && !ids.length) {
                 return;
@@ -513,8 +514,6 @@
             form.action = target.url;
 
             function go() {
-                window.HTMLFormElement.prototype.submit.call(form);
-            }
                 window.HTMLFormElement.prototype.submit.call(form);
             }
 

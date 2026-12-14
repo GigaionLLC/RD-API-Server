@@ -72,7 +72,7 @@ final class InstallShareService
      * The deadline for an exact date: the end of that day, so "expires on the 5th" stays usable
      * through the 5th rather than dying at midnight as it begins.
      */
-    public static function expiryForDate(string $date): ?Carbon
+    public static function expiryForDate(string $date): Carbon
     {
         $parsed = Carbon::parse($date);
 
