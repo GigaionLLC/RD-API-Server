@@ -323,6 +323,51 @@ class AdminPasskeyTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_passwordless_sign_in_requires_user_verification(): void
+    {
+        $admin = $this->admin();
+        $authenticator = new SoftwareAuthenticator;
+        $this->registerPasskey($admin, $authenticator);
+        $this->signOutGuest();
+
+        $options = $this->postJson(route('admin.login.passkey.options'))->assertOk()->json('options');
+        $this->assertIsArray($options);
+        $this->assertSame('required', $options['userVerification'] ?? null);
+
+        // A security key with no PIN proves presence only: on its own it must not open the console.
+        $this->postJson(route('admin.login.passkey'), $authenticator->assertion($options, userVerified: false));
+
+        $this->assertGuest();
+        $this->assertDatabaseMissing('login_logs', [
+            'user_id' => $admin->id,
+            'status' => LoginLog::STATUS_SUCCESS,
+            'method' => LoginLog::METHOD_PASSKEY,
+        ]);
+    }
+
+    public function test_a_passkey_second_factor_accepts_presence_without_user_verification(): void
+    {
+        $admin = $this->admin('with-totp');
+        $authenticator = new SoftwareAuthenticator;
+        $this->registerPasskey($admin, $authenticator);
+        $this->enableTotp($admin);
+        $this->signOutGuest();
+
+        $this->post(route('admin.login'), ['username' => 'with-totp', 'password' => 'secret12345'])
+            ->assertRedirect(route('admin.2fa.challenge'));
+
+        $options = $this->postJson(route('admin.2fa.challenge.passkey.options'))->assertOk()->json('options');
+        $this->assertIsArray($options);
+        $this->assertSame('preferred', $options['userVerification'] ?? null);
+
+        // The password already proved the person; the key adds possession.
+        $this->postJson(route('admin.2fa.challenge.passkey'), ['credential' => $authenticator->assertion($options, userVerified: false)])
+            ->assertOk()
+            ->assertJsonPath('redirect', route('admin.dashboard'));
+
+        $this->assertAuthenticatedAs($admin);
+    }
+
     public function test_a_passkey_satisfies_the_second_factor_after_the_password(): void
     {
         $admin = $this->admin('with-totp');

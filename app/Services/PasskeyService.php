@@ -187,7 +187,13 @@ final class PasskeyService
             random_bytes(32),
             $this->rpId(),
             $user !== null ? $this->descriptorsFor($user) : [],
-            PublicKeyCredentialRequestOptions::USER_VERIFICATION_REQUIREMENT_PREFERRED,
+            // Passwordless sign-in (no account yet) is the only proof of identity, so the
+            // authenticator must verify the person (PIN or biometric): a bare security key alone
+            // must not open the console. With an account already proven by its password (second
+            // factor, step-up confirmation) presence is enough, so verification stays preferred.
+            $user === null
+                ? PublicKeyCredentialRequestOptions::USER_VERIFICATION_REQUIREMENT_REQUIRED
+                : PublicKeyCredentialRequestOptions::USER_VERIFICATION_REQUIREMENT_PREFERRED,
             120_000,
         );
 
@@ -264,6 +270,14 @@ final class PasskeyService
         // must be the record the account was resolved from.
         if (! hash_equals(Base64::decode($credential->credential_id), $publicKeyCredential->rawId)) {
             throw new WebauthnException('Credential mismatch.');
+        }
+
+        // Enforced here as well as by the validator, so the passwordless rule never depends on a
+        // library default.
+        if ($options instanceof PublicKeyCredentialRequestOptions
+            && $options->userVerification === PublicKeyCredentialRequestOptions::USER_VERIFICATION_REQUIREMENT_REQUIRED
+            && ! $response->authenticatorData->isUserVerified()) {
+            throw new WebauthnException('User verification is required for passwordless sign-in.');
         }
 
         $updated = AuthenticatorAssertionResponseValidator::create(

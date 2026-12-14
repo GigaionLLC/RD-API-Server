@@ -84,15 +84,16 @@ final class SoftwareAuthenticator
      * The assertion the browser would post back from navigator.credentials.get().
      *
      * @param  array<string, mixed>  $options  the request options the application returned
+     * @param  bool  $userVerified  false models a security key without a PIN (presence only)
      * @return array<string, mixed>
      */
-    public function assertion(array $options): array
+    public function assertion(array $options, bool $userVerified = true): array
     {
         $challenge = (string) ($options['challenge'] ?? '');
         $clientDataJSON = $this->clientData('webauthn.get', $challenge);
 
         $this->signCount++;
-        $authenticatorData = $this->authenticatorData(self::FLAG_USER_PRESENT | self::FLAG_USER_VERIFIED);
+        $authenticatorData = $this->authenticatorData(self::FLAG_USER_PRESENT | ($userVerified ? self::FLAG_USER_VERIFIED : 0));
 
         $signature = '';
         $signed = openssl_sign(
