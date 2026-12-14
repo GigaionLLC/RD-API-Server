@@ -69,6 +69,47 @@ return [
         'offline_after' => (int) env('RUSTDESK_OFFLINE_AFTER', 120),
     ],
 
+    /*
+     * Ask hbbs which peers it has registered, and combine that with the heartbeat
+     * (App\Support\Rendezvous\HbbsPresence, App\Services\DeviceOnlineStatus).
+     *
+     * Off by default. The query travels to `RUSTDESK_ID_SERVER` port − 1 — 21115 for the
+     * stock 21116 — and runs while a device page renders, so it is only worth turning on
+     * when this container can actually reach the ID server, and only if the extra evidence
+     * matters: a device that hbbs still has registered is online even when it has not
+     * heartbeated here.
+     *
+     * Every timeout is short on purpose and the budget is the whole call, not one chunk: a
+     * page waits at most this long for presence before the heartbeat answers alone.
+     */
+    'hbbs_presence' => [
+        'enabled' => (bool) env('RUSTDESK_HBBS_PRESENCE', false),
+        // How long an answer — or a failure — is reused before hbbs is asked again.
+        'ttl_seconds' => max(1, (int) env('RUSTDESK_HBBS_PRESENCE_TTL_SECONDS', 30)),
+        // Peers per request; each one costs 1 bit in the response bitmap.
+        'chunk_size' => max(1, (int) env('RUSTDESK_HBBS_PRESENCE_CHUNK_SIZE', 128)),
+        'connect_timeout' => (float) env('RUSTDESK_HBBS_PRESENCE_CONNECT_TIMEOUT', 0.4),
+        'read_timeout' => (float) env('RUSTDESK_HBBS_PRESENCE_READ_TIMEOUT', 0.5),
+        'budget_seconds' => (float) env('RUSTDESK_HBBS_PRESENCE_BUDGET_SECONDS', 1.0),
+    ],
+
+    /*
+     * The end-to-end relay check on the diagnostics page
+     * (App\Services\RelayProbeService): pair two connections through hbbr with a fresh uuid
+     * and prove bytes cross. Triggered by an administrator, never by a page render.
+     */
+    'relay_probe' => [
+        // Loopback relays are refused. hbbs and hbbr treat a non-WebSocket loopback TCP
+        // connection as their unauthenticated command console (docs/web-client-deployment.md
+        // §7), so probing one is a thing to opt into deliberately, not a default.
+        'allow_loopback' => (bool) env('RUSTDESK_RELAY_PROBE_ALLOW_LOOPBACK', false),
+        'connect_timeout' => (float) env('RUSTDESK_RELAY_PROBE_CONNECT_TIMEOUT', 1.0),
+        'pair_timeout' => (float) env('RUSTDESK_RELAY_PROBE_PAIR_TIMEOUT', 1.5),
+        // Checks allowed per administrator per minute. Each one opens two TCP connections
+        // to the relay and waits for a round trip.
+        'per_minute' => max(1, (int) env('RUSTDESK_RELAY_PROBE_PER_MINUTE', 6)),
+    ],
+
     // Device onboarding.
     'devices' => [
         // When true, unknown devices get ID_NOT_FOUND from /api/sysinfo until deployed/approved.

@@ -76,6 +76,45 @@
         </div>
     </div>
 
+    <div class="card mb-4">
+        <div class="card-body">
+            <h2 class="h6 mb-2">Relay round trip</h2>
+            <p class="text-muted small mb-2">
+                A listening port is not a working relay: hbbr says nothing when a connection
+                arrives, so the upstream check above passes for anything on that port. This
+                check does what a session does — opens two connections, asks the relay to pair
+                them with a fresh uuid and the server key, and requires bytes to cross — and it
+                only ever dials the relay this deployment is configured with.
+            </p>
+
+            @if (session('relay_probe'))
+                @php $probe = session('relay_probe'); @endphp
+                <div class="alert alert-{{ ($probe['status'] ?? 'fail') === 'ok' ? 'success' : 'danger' }} py-2">
+                    <strong>{{ ($probe['status'] ?? 'fail') === 'ok' ? 'Relay works' : 'Relay check failed' }}</strong>
+                    @if (($probe['target'] ?? '') !== '')
+                        <span class="text-muted">— {{ $probe['target'] }}</span>
+                    @endif
+                    @if (($probe['ms'] ?? 0) > 0)
+                        <span class="text-muted">({{ $probe['ms'] }} ms)</span>
+                    @endif
+                    <div class="small mt-1">{{ $probe['detail'] ?? '' }}</div>
+                </div>
+            @endif
+
+            @if (session('relay_probe_error'))
+                <div class="alert alert-warning py-2">{{ session('relay_probe_error') }}</div>
+            @endif
+
+            <form method="POST" action="{{ route('admin.web-client.diagnostics.relay-probe') }}" class="d-flex align-items-center gap-2">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-primary">Check the relay</button>
+                <span class="text-muted small">
+                    Relay: <code>{{ config('rustdesk.relay_server') ?: 'not configured' }}</code>
+                </span>
+            </form>
+        </div>
+    </div>
+
     <div class="card">
         <div class="card-body">
             <h2 class="h6 mb-2">Configuration</h2>

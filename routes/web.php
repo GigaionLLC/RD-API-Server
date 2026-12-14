@@ -91,6 +91,10 @@ Route::middleware(['auth', 'admin', 'console.audit'])->group(function () {
     Route::get('/admin/support', [SupportController::class, 'show'])->middleware('permission:settings.view')->name('admin.support');
     Route::get('/admin/support/download', [SupportController::class, 'download'])->middleware('permission:settings.view')->name('admin.support.download');
     Route::get('/admin/web-client/diagnostics', [WebClientController::class, 'diagnostics'])->middleware('permission:settings.view')->name('admin.web-client.diagnostics');
+    // The end-to-end relay check. A mutation of nothing but two outgoing sockets, yet gated
+    // as a settings mutation: it must not be reachable by a read-only delegated admin, since
+    // it dials an address this server is configured with.
+    Route::post('/admin/web-client/diagnostics/relay-probe', [WebClientController::class, 'probeRelay'])->middleware('permission:settings.edit')->name('admin.web-client.diagnostics.relay-probe');
     Route::get('/admin/remote', [WebClientController::class, 'remote'])->middleware('permission:devices.view')->name('admin.remote');
     Route::get('/admin/remote/search', [WebClientController::class, 'searchPeers'])->middleware('permission:devices.view')->name('admin.remote.search');
     Route::get('/admin/remote/frame', [WebClientController::class, 'remoteFrame'])->middleware('permission:devices.view')->name('admin.remote.frame');

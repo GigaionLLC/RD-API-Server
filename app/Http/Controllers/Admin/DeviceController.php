@@ -81,6 +81,12 @@ class DeviceController extends Controller
 
         $policyOrigin = new DevicePolicyOrigin($devices->getCollection());
 
+        // One batched presence query for the page, when it is enabled — see
+        // DeviceOnlineStatus::statuses(). The Online/Offline *filter* stays heartbeat-based:
+        // presence is answered per requested peer, so filtering a fleet by it would mean
+        // querying every device in the deployment on every page load.
+        $onlineStatus = DeviceOnlineStatus::statuses($devices->getCollection());
+
         $ownerName = $filters['owner'] !== null
             ? User::whereKey($filters['owner'])->value('username')
             : null;
@@ -96,6 +102,7 @@ class DeviceController extends Controller
             'versionOptions' => $versionOptions,
             'ownerName' => is_string($ownerName) ? $ownerName : null,
             'policyOrigin' => $policyOrigin,
+            'onlineStatus' => $onlineStatus,
             'deviceGroups' => $deviceGroups,
             'strategies' => $strategies,
         ]);
