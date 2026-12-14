@@ -14,6 +14,7 @@ use App\Services\SsoRoleSyncService;
 use App\Support\AccountPasswordPolicy;
 use App\Support\InitialAdminPassword;
 use App\Support\LoginThrottle;
+use App\Support\PostLoginDestination;
 use App\Support\ProtectedAdministrator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,9 +25,14 @@ use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
- * Session-based authentication for the admin console (separate from the client
- * bearer-token auth used by /api/*). Supports local credentials, LDAP, and interactive
- * SSO/OIDC sign-in (the same provider configs the client uses, e.g. Keycloak).
+ * Session-based authentication for the web area (separate from the client bearer-token auth
+ * used by /api/*). Supports local credentials, LDAP, and interactive SSO/OIDC sign-in (the
+ * same provider configs the client uses, e.g. Keycloak).
+ *
+ * The page is shared by everyone with an account: administrators continue into the console at
+ * `/admin`, and any other account lands in the self-service area at `/me` (see
+ * PostLoginDestination). The sign-in rules themselves are identical; only the destination
+ * differs, so a client account no longer has to hold a console role to reach its own data.
  */
 class AuthController extends Controller
 {
@@ -44,7 +50,11 @@ class AuthController extends Controller
     public function showLogin(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route('admin.dashboard');
+            $user = Auth::user();
+
+            return $user instanceof User
+                ? redirect()->to(PostLoginDestination::homeUrl($user))
+                : redirect()->route('admin.login');
         }
 
         return view('admin.login', ['ssoProviders' => $this->oauth->loginProviders()]);
@@ -125,12 +135,8 @@ class AuthController extends Controller
             ]);
         }
 
-        // Console access: full admins and delegated (role-holding) admins only.
-        if (! $user->is_admin && $user->adminRoles()->doesntExist()) {
-            $this->ssoFailure($request, 'not_admin', $user);
-
-            return redirect()->route('admin.login')->withErrors(['username' => 'This account is not an administrator.']);
-        }
+        // Any active account may sign in here; where it lands afterward is decided below. The
+        // console itself stays behind the admin/permission middleware.
         if (! $user->isActive()) {
             $this->ssoFailure($request, 'account_disabled', $user);
 
@@ -149,7 +155,7 @@ class AuthController extends Controller
         $this->attempts->success($request, LoginLog::METHOD_SSO, $user, null, ['type' => LoginLog::TYPE_OAUTH]);
         $this->retireInitialPasswordFile($user);
 
-        return redirect()->intended(route('admin.dashboard'));
+        return PostLoginDestination::redirect($request, $user);
     }
 
     /**
@@ -271,15 +277,9 @@ class AuthController extends Controller
         $user = Auth::user();
         $method = $authenticated ? LoginLog::METHOD_LDAP : LoginLog::METHOD_PASSWORD;
 
-        // Full admins and delegated admins (holding >=1 scoped admin role) may sign in to the
-        // console; per-area access is then enforced by the permission middleware.
-        if (! $user->is_admin && $user->adminRoles()->doesntExist()) {
-            Auth::logout();
-            $this->attempts->failure($request, $method, 'not_admin', (int) $user->id, $credentials['username']);
-
-            return back()->withErrors(['username' => 'This account is not an administrator.']);
-        }
-
+        // Signed in. Console access is not a sign-in precondition: the account is sent to the
+        // console or to the self-service area once any second factor has been satisfied, and
+        // per-area console access is enforced by the admin/permission middleware.
         if ($user->status === User::STATUS_DISABLED) {
             Auth::logout();
             $this->attempts->failure($request, $method, 'account_disabled', (int) $user->id, $credentials['username']);
@@ -323,7 +323,7 @@ class AuthController extends Controller
         $this->attempts->success($request, $method, $user, $credentials['username']);
         $this->retireInitialPasswordFile($user);
 
-        return redirect()->intended(route('admin.dashboard'));
+        return PostLoginDestination::redirect($request, $user);
     }
 
     /**

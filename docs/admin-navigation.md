@@ -111,3 +111,21 @@ unlocks. The prompt, the effects list and the word to type all come from the sam
 [`public/assets/js/app.js`](../public/assets/js/app.js), driven by `data-confirm`,
 `data-confirm-title`, `data-confirm-action`, `data-confirm-effects` and `data-confirm-require` on the
 submitting control.
+
+## Self-service area — `/me`
+
+An account without a console role does not sign in to nothing: the same **Sign in** page sends it
+to `/me`, which reuses the console shell (sidebar, navbar, theme, toasts) with a smaller menu. The
+menu is likewise data — [`app/Support/MeMenu.php`](../app/Support/MeMenu.php) — so a renamed route
+cannot leave the sidebar pointing at nothing, and an item whose route is not registered is dropped
+(this is how **Install the client** joins the menu only when that page ships).
+
+| Page | What it does |
+|---|---|
+| **Profile & security** (`/me`) | Username, display name, email and role; change the account's own password (current password required; every other session, client token and API key issued from the old password is invalidated); a pointer to the two-factor screen; the linked LDAP/SSO identities. A federated account is shown why it has no local password. |
+| **Sessions & sign-ins** (`/me/sessions`) | The account's browser sessions (database session driver only) and its active RustDesk client tokens — device name, platform, peer ID, last address, last used, expiry — each revocable, plus "sign out other sessions" and "revoke all". Revoking a client token signs that client out on its next request. |
+| **My devices** (`/me/devices`) | Devices the account owns: online state, last seen, OS, version, copyable RustDesk ID, and the alias. Owner, group, policy and approval stay console-only. |
+| **My address books** (`/me/address-books`) | The personal book plus shared books the account collaborates on, with the collaborator rule shown (read only vs read/write). Peers and tags can be added, edited and removed where the rule allows; the rows are the ones the RustDesk client syncs. |
+
+Every query on those pages is scoped to the signed-in account, so a client account reaches its own
+records and nothing else; a console permission is never consulted there.

@@ -34,7 +34,7 @@ test('login is free of automatically detectable accessibility violations', async
 
 test('representative authenticated pages pass automated accessibility checks', async ({ page }) => {
     await signIn(page);
-    for (const path of ['/admin', '/admin/setup', '/admin/devices', '/admin/strategies', '/admin/settings', '/admin/2fa', '/admin/client-config/options']) {
+    for (const path of ['/admin', '/admin/setup', '/admin/devices', '/admin/strategies', '/admin/settings', '/admin/2fa', '/admin/client-config/options', '/me', '/me/sessions', '/me/devices', '/me/address-books', '/me/two-factor']) {
         await page.goto(path, { waitUntil: 'domcontentloaded' });
         await expect(page.locator('.rd-page-header')).toBeVisible();
         await expectNoAxeViolations(page);

@@ -202,7 +202,7 @@ class AdminSsoLoginTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_callback_rejects_a_non_admin(): void
+    public function test_callback_sends_a_non_admin_to_the_self_service_area(): void
     {
         $this->fakeOidc();
         $this->provider();
@@ -212,6 +212,27 @@ class AdminSsoLoginTest extends TestCase
         ]);
         UserThird::create([
             'user_id' => $user->id, 'op' => 'keycloak', 'open_id' => 'kc-123', 'type' => 'oidc',
+        ]);
+
+        $this->withSession(['admin_sso' => ['state' => 'st4te', 'op' => 'keycloak', 'remember' => false]])
+            ->get(route('admin.sso.callback', ['op' => 'keycloak', 'state' => 'st4te', 'code' => 'abc']))
+            ->assertRedirect(route('me.index'));
+
+        // Ordinary accounts sign in like anybody else; the console stays closed to them through
+        // the `admin` middleware, not through the sign-in path.
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_callback_rejects_a_disabled_account(): void
+    {
+        $this->fakeOidc();
+        $this->provider();
+
+        $user = User::create([
+            'username' => 'kcoff', 'password' => 'secret12345', 'is_admin' => false, 'status' => User::STATUS_DISABLED,
+        ]);
+        UserThird::create([
+            'user_id' => $user->id, 'op' => 'keycloak', 'open_id' => 'kc-999', 'type' => 'oidc',
         ]);
 
         $this->withSession(['admin_sso' => ['state' => 'st4te', 'op' => 'keycloak', 'remember' => false]])

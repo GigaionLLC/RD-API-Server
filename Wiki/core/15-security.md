@@ -359,6 +359,28 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
 - Accepted TOTP time steps are recorded per account (`users.two_factor_last_counter`); a code for
   that step or an earlier one is refused, on the client and in the console.
 
+## Self-Service Boundary (`/me`)
+
+- Any active account may sign in at the shared **Sign in** page; where it lands is a routing
+  decision (`App\Support\PostLoginDestination`), not an authorization one. The console stays gated
+  by `EnsureAdmin` plus `permission:` middleware, so a client account that signs in successfully
+  still cannot open an `/admin` route.
+- `/me` is gated by `auth` and `EnsureActiveAccount`, which ends the session of an account that was
+  disabled or left unverified after the session started.
+- No `/me` controller consults a console permission. Each one scopes its queries to
+  `$request->user()`; a record belonging to another account is simply not found (404), and a shared
+  address book with a read-only collaborator rule rejects writes with 403. `MeAccessTest` sweeps
+  every registered `/me` route for cross-account access and fails when a new route is not
+  classified.
+- The password change requires the current password, is throttled per account+source, and reuses
+  `AccountCredentialService`: the credential version bumps, every other browser session, client
+  token, API key and pending reset link is invalidated, and only the session that made the change
+  is re-seeded. Federated (LDAP/SSO-linked) accounts have no local password to replace and are told
+  so instead of being offered a form.
+- Two-factor management is one implementation (`Admin\TwoFactorController`) rendered under both
+  `/admin/2fa` and `/me/two-factor`; the recent-authentication window, session-bound enrollment
+  state and throttle keys are identical, so the smaller shell cannot become the weaker door.
+
 ## Browser Hardening
 
 - Web (console) responses carry `X-Content-Type-Options: nosniff`,

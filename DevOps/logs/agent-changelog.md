@@ -81,6 +81,18 @@ Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 - `docs/admin-navigation.md`, `Wiki/core/15-security.md`, `QUICKSTART.md` (§3)
 **Database/API Changes:** One new migration (idempotent and reversible): an SMTP password already stored in `system_settings` is encrypted with the application key in place. No route change; the settings PUT accepts the same raw grid plus the SMTP fields.
 **Summary:** The settings page now says where each value comes from and refuses to let the browser silently override the environment, saves everything changed across its tabs in one action, and keeps the SMTP password encrypted and unreadable back.
+## [2026-12-13 20:35] - Self-service "My account" area at `/me`
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `app/Support/PostLoginDestination.php` (new: the one place that decides where a signed-in account goes), `app/Http/Controllers/Admin/AuthController.php` (non-admin sign-in redirects instead of being rejected; admin path unchanged)
+- `app/Http/Middleware/EnsureActiveAccount.php` (new, alias `me.account`), `bootstrap/app.php`, `app/Support/MeMenu.php` (new), `routes/web.php` (`/me` group: index, password update, two-factor, sessions, devices, address books, logout)
+- `app/Http/Controllers/Me/{Profile,Session,Device,AddressBook}Controller.php` (new, every query scoped to the signed-in user), `app/Http/Controllers/Admin/TwoFactorController.php` (area-aware: renders `/admin/2fa` and `/me/two-factor` from one implementation)
+- `app/Services/{AddressBookPeerService,AddressBookTagService}.php`, `app/Support/TagColor.php` (new, extracted from the admin controller so `/me` and `/admin` share one validation path), `app/Http/Controllers/Admin/AddressBookController.php`
+- `resources/views/layouts/me.blade.php`, `resources/views/me/**`, `resources/views/partials/two_factor/panel.blade.php` (new; admin 2FA page now includes the same panel), `resources/views/admin/two_factor/show.blade.php`
+- `tests/Feature/{MeAccess,MeProfileSecurity,MeSessionsDevices,MeAddressBook}.php` (new), `tests/Feature/{AdminSsoLogin,AdminTwoFactor,LdapIdentitySecurity,Smoke}Test.php`, `e2e/me.spec.ts` (new), `e2e/accessibility.spec.ts`
+- `Wiki/core/{06-design-system,15-security}.md`, `docs/admin-navigation.md`, `QUICKSTART.md`
+**Database/API Changes:** None. New web routes only; no schema, client-API or stored-setting change, and address-book data stays in the shape the RustDesk client syncs.
+**Summary:** Regular RustDesk accounts (and admins) get their own small web area — profile and password, their own 2FA, their sessions and client tokens, the devices they own, and their address books with the existing collaborator rules — while the console stays behind the same admin gate.
 
 ## [2026-12-13 11:46] - Setup guide: a guided order for configuring a new server
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)

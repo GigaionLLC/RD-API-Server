@@ -9,6 +9,8 @@ use App\Models\AddressBookCollaborator;
 use App\Models\AddressBookPeer;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\AddressBookPeerService;
+use App\Services\AddressBookTagService;
 use App\Services\AdminScopeService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +29,11 @@ class AddressBookController extends Controller
 {
     use ExportsCsv;
 
-    public function __construct(private readonly AdminScopeService $scope) {}
+    public function __construct(
+        private readonly AdminScopeService $scope,
+        private readonly AddressBookPeerService $peers,
+        private readonly AddressBookTagService $tags,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -349,10 +355,7 @@ class AddressBookController extends Controller
             route('admin.address-books.show', $addressBook),
         );
 
-        Tag::firstOrCreate(
-            ['address_book_id' => $addressBook->id, 'name' => trim($data['name'])],
-            ['user_id' => $addressBook->user_id, 'color' => $this->hexToArgb($data['color'] ?? null)],
-        );
+        $this->tags->create($addressBook, $data['name'], $data['color'] ?? null);
 
         return redirect()
             ->route('admin.address-books.show', $addressBook)
@@ -373,24 +376,7 @@ class AddressBookController extends Controller
             route('admin.address-books.show', $tag->address_book_id),
         );
 
-        $old = $tag->name;
-        $new = trim($data['name']);
-
-        $tag->forceFill([
-            'name' => $new,
-            'color' => $this->hexToArgb($data['color'] ?? null),
-        ])->save();
-
-        // Carry a rename through every peer that referenced the old tag name.
-        if ($old !== $new) {
-            foreach (AddressBookPeer::where('address_book_id', $tag->address_book_id)->get() as $peer) {
-                $tags = (array) ($peer->tags ?? []);
-                if (in_array($old, $tags, true)) {
-                    $peer->tags = array_map(static fn ($t) => $t === $old ? $new : $t, $tags);
-                    $peer->save();
-                }
-            }
-        }
+        $this->tags->rename($tag, trim($data['name']), $data['color'] ?? null);
 
         return redirect()
             ->route('admin.address-books.show', $tag->address_book_id)
@@ -402,17 +388,8 @@ class AddressBookController extends Controller
         $this->authorizeBook($request, $tag->addressBook()->firstOrFail(), 'address_books.edit');
         $bookId = $tag->address_book_id;
 
-        // Strip the tag from any peers that carry it, then delete it.
-        foreach (AddressBookPeer::where('address_book_id', $bookId)->get() as $peer) {
-            $tags = (array) ($peer->tags ?? []);
-            $kept = array_values(array_diff($tags, [$tag->name]));
-            if (count($kept) !== count($tags)) {
-                $peer->tags = $kept;
-                $peer->save();
-            }
-        }
-
-        $tag->delete();
+        // Strips the tag from every peer that carries it, then deletes it.
+        $this->tags->delete($tag);
 
         return redirect()
             ->route('admin.address-books.show', $bookId)
@@ -465,14 +442,7 @@ class AddressBookController extends Controller
         return $this->validateForModal(
             $request,
             'peer',
-            [
-                'rustdesk_id' => ['required', 'string', 'max:255'],
-                'alias' => ['nullable', 'string', 'max:255'],
-                'note' => ['nullable', 'string', 'max:300'],
-                'password' => ['nullable', 'string', 'max:255'],
-                'tags' => ['nullable', 'array'],
-                'tags.*' => ['string', 'max:255'],
-            ],
+            AddressBookPeerService::rules(),
             $modalState,
             $redirectUrl,
         );
@@ -508,34 +478,13 @@ class AddressBookController extends Controller
 
     /**
      * Apply the editable fields to a peer. The password is only touched when a value is
-     * supplied, so editing other fields never clears it.
+     * supplied, so editing other fields never clears it. The rule lives in the shared peer
+     * service because the self-service manager writes the same rows.
      *
      * @param  array<string, mixed>  $data
      */
     private function fillPeer(AddressBookPeer $peer, array $data): void
     {
-        $peer->fill([
-            'alias' => $data['alias'] ?? null,
-            'note' => $data['note'] ?? null,
-            'tags' => array_values($data['tags'] ?? []),
-        ]);
-
-        if (($data['password'] ?? '') !== '') {
-            $peer->password = $data['password'];
-        }
-    }
-
-    /**
-     * Convert a "#rrggbb" hex string to the opaque ARGB integer (stored as text) the client
-     * reads as a Flutter Color value. Falls back to a default blue.
-     */
-    private function hexToArgb(?string $hex): string
-    {
-        $hex = ltrim((string) $hex, '#');
-        if (preg_match('/^[0-9a-fA-F]{6}$/', $hex) !== 1) {
-            $hex = '1e88e5';
-        }
-
-        return (string) (0xFF000000 | hexdec($hex));
+        $this->peers->fill($peer, $data);
     }
 }
