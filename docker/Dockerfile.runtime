@@ -12,7 +12,7 @@ FROM mlocati/php-extension-installer:2.13.4@sha256:584fcc217b94a10187367552f6571
 # The dependency and final stages share this exact extension layer. Native extensions are
 # therefore compiled only once per architecture, while the final image still contains neither
 # Composer nor the extension installer.
-FROM php:8.5.13-fpm-bookworm@sha256:b339335d5afbf13a15433bfb93fc3030942c7f922b512fe4dd2341854c825daa AS php_runtime
+FROM php:8.5.14-fpm-bookworm@sha256:7ee47e005c25ffcc7df2d82b3fd6f9f49dd37abadfda293d6550d5a654f45330 AS php_runtime
 
 COPY --from=php_extension_installer /usr/bin/install-php-extensions /usr/local/bin/
 # MariaDB uses PDO's MySQL-compatible driver. The upstream PHP image's statically compiled
