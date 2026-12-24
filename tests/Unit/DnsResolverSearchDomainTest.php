@@ -77,7 +77,7 @@ class DnsResolverSearchDomainTest extends TestCase
         // What a resolver that re-applies its search list returns for a name it cannot answer:
         // "<queried name>.<search domain>". The wildcard below answers every type.
         $resolver->dns['idp.example.com.'][DNS_A] = [
-            ['host' => 'idp.example.com.corp.internal', 'class' => 'IN', 'type' => 'A', 'ip' => '15.218.42.196'],
+            ['host' => 'idp.example.com.corp.internal', 'class' => 'IN', 'type' => 'A', 'ip' => '203.0.113.10'],
             ['class' => 'IN', 'type' => 'A', 'ip' => '192.0.2.9'],
         ];
         $resolver->dns['idp.example.com.'][DNS_AAAA] = [
