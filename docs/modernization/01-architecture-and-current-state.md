@@ -3,7 +3,7 @@
 This is a frozen inventory of the Go/Gin/GORM server that existed before the completed PHP
 rewrite. Its Go paths, Vue frontend, and SQLite/MySQL/PostgreSQL support describe only that
 retired baseline; they are not present-day repository or database-support statements. The current
-application is PHP 8.5 / Laravel 13 with Blade + jQuery and MariaDB/InnoDB only. See
+application is PHP 8.6 / Laravel 13 with Blade + jQuery and MariaDB/InnoDB only. See
 [AGENT.md](../../AGENT.md) and the [current architecture index](../../Wiki/core/00-system-index.md)
 before changing code.
 

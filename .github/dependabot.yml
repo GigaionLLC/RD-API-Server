@@ -47,7 +47,7 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
       # PHP holds its minor line: a new minor needs the extension set, php.ini and the
-      # image tag suffix re-validated by hand. Release candidates (8.6.0RC*, ...) are never
+      # image tag suffix re-validated by hand. Release candidates (8.7.0RC*, ...) are never
       # what we run, and they arrive as minor bumps, so this one rule covers both. Both
       # Dockerfiles are updated together, so one dependency name covers them.
       # Patch releases on the pinned minor line still arrive. Pre-releases of a *patch*

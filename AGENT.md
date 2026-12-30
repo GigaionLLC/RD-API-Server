@@ -5,7 +5,7 @@ codebase, read the localized intelligence hub below. `CLAUDE.md` points here on 
 
 ## What you're working on
 
-A self-hosted **API server for the RustDesk remote-desktop client**, built in **PHP 8.5 /
+A self-hosted **API server for the RustDesk remote-desktop client**, built in **PHP 8.6 /
 Laravel 13** with a from-scratch **HTML/jQuery/Bootstrap 5** dark admin, **all in English** —
 and adding features the RustDesk client supports that no open-source API server implements
 (Strategy push, preset auto-registration). It began as a port of an earlier Go server, now
@@ -120,5 +120,5 @@ docker run --rm -v "$PWD/web-client:/app" -w /app node:22-alpine node scripts/ve
 docker run --rm -v "$PWD:/app" -w /app node:22-alpine node web-client/scripts/install-assets.mjs
 
 ```
-Stack: Laravel 13 (PHP 8.5) · Blade + jQuery + Bootstrap 5 · MariaDB/InnoDB · Mailpit (SMTP
+Stack: Laravel 13 (PHP 8.6) · Blade + jQuery + Bootstrap 5 · MariaDB/InnoDB · Mailpit (SMTP
 testing) · Playwright (E2E) · Pint/PHPStan/ESLint (gates).

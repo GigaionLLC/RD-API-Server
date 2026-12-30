@@ -61,11 +61,15 @@ return new class extends Migration
             ->value('id');
 
         if ($candidate === null) {
-            Log::warning(
-                'No break-glass administrator was designated: this installation has no full '
-                .'administrator without a linked LDAP or SSO identity. Designate one with '
-                .'`php artisan rustdesk:admin:protect <username>`.'
-            );
+            // A fresh install has no users until the idempotent first-run seeder creates the
+            // administrator, so there is nothing to adopt and nothing to warn about yet.
+            if (DB::table('users')->exists()) {
+                Log::warning(
+                    'No break-glass administrator was designated: this installation has no full '
+                    .'administrator without a linked LDAP or SSO identity. Designate one with '
+                    .'`php artisan rustdesk:admin:protect <username>`.'
+                );
+            }
 
             return;
         }

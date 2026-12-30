@@ -8,17 +8,17 @@ digest prevents a registry tag from silently resolving to different bytes later.
 
 | Input | Version | Multi-architecture digest | Used by |
 |---|---:|---|---|
-| PHP CLI | 8.5.13 Bookworm | `sha256:7594f2ba7a3bfef73dbf26d92b26d7247165a46040dc1950f015a9beb1242ccf` | `docker/Dockerfile.toolchain` |
-| PHP FPM | 8.5.13 Bookworm | `sha256:b339335d5afbf13a15433bfb93fc3030942c7f922b512fe4dd2341854c825daa` | `docker/Dockerfile.runtime` |
-| Node.js | 24.23.0 Bookworm slim | `sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f` | `docker/Dockerfile.toolchain`, `ci.yml` (`node-version`) |
-| Composer | 2.11.3 | `sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365` | both Dockerfiles |
+| PHP CLI | 8.6.1 Trixie | `sha256:a0db6ef9e38b73a8f87ea30c1797bbb7425f4213488c98d43a25d989916b0a50` | `docker/Dockerfile.toolchain` |
+| PHP FPM | 8.6.1 Trixie | `sha256:cc26e15a96c62e9851b836c8f4ebf275092f6c0ae7205b0b768dbb281396b7e7` | `docker/Dockerfile.runtime` |
+| Node.js | 24.24.0 Trixie slim | `sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6` | `docker/Dockerfile.toolchain`, `ci.yml` (`node-version`) |
+| Composer | 2.11.4 | `sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e` | both Dockerfiles |
 | PHP extension installer | 2.13.4 | `sha256:584fcc217b94a10187367552f6571cd8680ee4bf22bd752f1087a7d55e35e7de` | both Dockerfiles |
-| MariaDB | 11.8.10 | `sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088` | both Compose files, toolchain (`app`/`test`/`e2e`/`screenshots`), performance harness, `examples/full-stack`, `ci.yml`, `scripts/ci-runtime-smoke.sh` |
-| Mailpit | 1.34.1 | `sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d` | `docker/compose.toolchain.yml` (dev SMTP) |
-| k6 | 1.8.3 | `sha256:2cd9cd09e4119340a122aaf06f30cf3009c19db23b87954909fba0d3eda58e08` | `docker/compose.performance.yml`, `ci.yml` (perf harness validation) |
-| Prometheus | 3.5.0 | `sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996` | `deploy/monitoring/docker-compose.monitoring.yml` (optional sidecar stack) |
-| blackbox_exporter | 0.27.0 | `sha256:a50c4c0eda297baa1678cd4dc4712a67fdea713b832d43ce7fcc5f9bea05094d` | `deploy/monitoring/docker-compose.monitoring.yml` (`/healthz` probe) |
-| Grafana | 12.2.0 | `sha256:74144189b38447facf737dfd0f3906e42e0776212bf575dc3334c3609183adf7` | `deploy/monitoring/docker-compose.monitoring.yml` (optional sidecar stack) |
+| MariaDB | 11.8.10 | `sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8` | both Compose files, toolchain (`app`/`test`/`e2e`/`screenshots`), performance harness, `examples/full-stack`, `ci.yml`, `scripts/ci-runtime-smoke.sh` |
+| Mailpit | 1.35.1 | `sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721` | `docker/compose.toolchain.yml` (dev SMTP) |
+| k6 | 2.4.0 | `sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276` | `docker/compose.performance.yml`, `ci.yml` (perf harness validation) |
+| Prometheus | 3.17.0 | `sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c` | `deploy/monitoring/docker-compose.monitoring.yml` (optional sidecar stack) |
+| blackbox_exporter | 0.30.0 | `sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e` | `deploy/monitoring/docker-compose.monitoring.yml` (`/healthz` probe) |
+| Grafana | 13.4.1 | `sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7` | `deploy/monitoring/docker-compose.monitoring.yml` (optional sidecar stack) |
 | RustDesk server (full-stack example) | 1.1.16 | `sha256:8ecdab65deb7c84652a626380e31d11a8f1fbafd97916d57f95c20628f943c00` | `examples/full-stack.docker-compose.yml` |
 
 `tests/Unit/DockerPinTableTest.php` keeps this table honest: it reads every `name:tag@sha256:…`
@@ -27,13 +27,13 @@ naming the file and line against the row when this table states a different tag 
 still lists a pin nothing uses. When it fails, correct the row here — the pins themselves come
 from the upstream registry.
 
-The toolchain installs `playwright@1.65.1` explicitly. This must match the resolved
+The toolchain installs `playwright@1.66.1` explicitly. This must match the resolved
 `node_modules/playwright` version in `package-lock.json`, because each Playwright release expects
-a specific browser revision (1.65.1 -> chromium revision 1255). Node 24 is used because the
+a specific browser revision (1.66.1 -> chromium revision 1260). Node 24 is used because the
 [official Node.js release schedule](https://github.com/nodejs/Release) marks Node 20 as
 end-of-life and Node 24 as an active LTS release.
 
-The Debian packages installed with `apt` intentionally follow the signed Bookworm repositories
+The Debian packages installed with `apt` intentionally follow the signed Trixie repositories
 instead of freezing individual package revisions that those repositories may retire. The image
 digests, application dependency locks, and exact standalone tool versions remain fixed; rebuilds
 can still receive Debian security updates. Never replace the pinned official Node image with a
@@ -46,7 +46,7 @@ digest-pinned PHP-FPM stage. Native PHP extensions are compiled once per target 
 the build does not copy modules between different PHP base variants. Composer is copied only into
 the dependency stage. The extension installer, C/C++ compiler drivers, `make`, and
 `linux-libc-dev` kernel headers are removed after the shared runtime layer is built. None is
-present in the final image. The final runtime branch installs Bookworm's security-maintained
+present in the final image. The final runtime branch installs Trixie's security-maintained
 `nginx-light` and `tini` packages independently of Composer assembly, so BuildKit can execute
 those branches in parallel.
 
@@ -393,7 +393,7 @@ instance completed every migration before restoring traffic or starting another 
 2. Resolve the tag's manifest-list digest (not a platform-specific child manifest):
 
    ```bash
-   docker buildx imagetools inspect node:24.22.3-bookworm-slim
+   docker buildx imagetools inspect node:24.24.0-trixie-slim
    ```
 
    Confirm that the output includes both `linux/amd64` and `linux/arm64`, then copy the top-level
@@ -412,7 +412,7 @@ instance completed every migration before restoring traffic or starting another 
 
    ```bash
    docker run --rm -v "$PWD":/app -w /app \
-     node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 \
+     node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 \
      node -p "require('./package-lock.json').packages['node_modules/playwright'].version"
    ```
 5. Rebuild and verify from clean inputs:

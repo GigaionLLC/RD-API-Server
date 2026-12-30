@@ -113,7 +113,8 @@ function write_baseline(array $rows): void
 
     $document = [
         'comment' => 'Reviewed `composer audit` findings. Delete an entry with the change that updates the package.',
-        'advisories' => $entries,
+        // Always an object keyed by advisory id, including when there are none.
+        'advisories' => (object) $entries,
     ];
 
     file_put_contents(

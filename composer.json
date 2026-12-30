@@ -6,7 +6,7 @@
     "keywords": ["rustdesk", "remote-desktop", "api", "self-hosted", "laravel"],
     "license": "MIT",
     "require": {
-        "php": "^8.5",
+        "php": "^8.6",
         "ext-curl": "*",
         "ext-ldap": "*",
         "ext-pdo_mysql": "*",
@@ -14,7 +14,7 @@
         "laravel/framework": "^13.8",
         "laravel/socialite": "^5.0",
         "laravel/tinker": "^3.0",
-        "web-auth/webauthn-lib": "5.3.19"
+        "web-auth/webauthn-lib": "5.4.4"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
@@ -87,7 +87,7 @@
         "preferred-install": "dist",
         "sort-packages": true,
         "platform": {
-            "php": "8.5.6"
+            "php": "8.6.1"
         },
         "allow-plugins": {
             "pestphp/pest-plugin": true,

@@ -6,6 +6,64 @@ notes.
 
 ## [Unreleased]
 
+### Upgrade notes
+- **Source installs require PHP 8.6** (`composer.json` requires `^8.6`); **the container image
+  moves from Debian 12 to Debian 13 (trixie)**.
+- **LDAP now links OpenSSL 3.5 instead of GnuTLS**, and PHP mail TLS uses the same OpenSSL 3.5.10.
+  OpenSSL 3.5's default TLS client sends key shares `X25519MLKEM768` and `X25519`, and FFDHE
+  groups larger than 3072 bits are no longer enabled by default
+  (<https://github.com/openssl/openssl/blob/openssl-3.5/CHANGES.md>). Very old LDAPS or SMTP
+  servers or middleboxes that do not accept these defaults may fail the TLS handshake — test
+  LDAP and mail after upgrading.
+- **Rollback:** no schema migration is added; to return to 1.10.0 set
+  `RUSTDESK_API_IMAGE=ghcr.io/gigaionllc/rustdesk-api-server:1.10.0` and restart (or restore
+  your pre-upgrade backup per [docs/backup-restore.md](docs/backup-restore.md)).
+
+### Changed
+- **PHP 8.6.1** (from 8.5.13) in the runtime and toolchain images, GitHub Actions, and
+  `composer.json` (`require.php ^8.6`, platform 8.6.1). PHP 8.6.1 includes the 8.6.1 security
+  fixes (CVE-2024-8928; the two Apache-module CVEs do not apply to the FPM runtime) and the
+  8.6.0 security fixes: <https://www.php.net/ChangeLog-8.php#8.6.1>. The official
+  `php:8.6.1-fpm-trixie` image is ZTS and the `nts` image ships no `php-fpm`, so the runtime
+  uses the official FPM image. No PHP 8.6 deprecations or removed APIs are used.
+- **Debian 13 (trixie) base images** for the PHP FPM runtime, PHP CLI toolchain and Node
+  toolchain (from Debian 12 Bookworm, which is LTS-only since 2026-07-11). The runtime now ships
+  nginx-light 1.26.3, OpenSSL 3.5.10, ICU 76.1 and current trixie security updates. The compiler
+  purge no longer hard-codes `gcc-12`: it derives the compiler/dev-header package set from the
+  installed packages on both amd64 and arm64, keeping runtime libraries such as `libgcc-s1`,
+  `libstdc++6` and `libc6`.
+- **Build images and tools:** Composer 2.11.4, Node.js 24.24.0, Mailpit 1.35.1, setup-php 2.41.0,
+  the current MariaDB 11.8.10 multi-architecture index, Playwright 1.66.1 (Chromium revision
+  1260), Vite 8.4.6 and refreshed npm dependencies.
+- **PHP dependencies:** Laravel 13.50.0, Symfony 8.2.3, Guzzle 8.9.1, phpseclib 4.0.5, Carbon
+  3.17.0, web-auth/webauthn-lib 5.4.4 and other lock updates; `composer audit` reports no
+  advisories, resolving the 56 advisories that had failed the 1.10.0 audit gate, and the
+  reviewed baseline is now empty.
+
+### Fixed
+- The protected-administrator migration no longer logs a warning on an empty fresh install
+  before the first-run seeder creates the administrator.
+- The monitoring quick-start now writes the token with `sudo tee`, then sets it to
+  `65534:65534` mode `0400` (Prometheus's uid) on first run and rotation, while the secrets
+  directory stays `0700` for host users. The previous token-permission steps either over-exposed
+  the token or left the scrape target failing with `permission denied`.
+
+### Monitoring and load-testing
+- **Pins updated:** Prometheus 3.5.0 -> 3.17.0, Grafana 12.2.0 -> 13.4.1,
+  blackbox_exporter 0.27.0 -> 0.30.0 and k6 1.8.3 -> 2.4.0 (including the CI k6 validation pin),
+  all multi-architecture digests. Breaking changes reviewed: Grafana 13's unified-storage
+  migration keeps provisioned dashboards/datasources and a Grafana 12 volume upgrades cleanly;
+  k6 2 removes deprecated CLI commands and the `externally-controlled` executor, neither used by
+  `tests/Performance/heartbeat.js`. Monitoring targets, rules, blackbox probe, Grafana datasource
+  and dashboard provisioning were exercised against throwaway volumes.
+
+### Security
+- Base-image, PHP 8.6.1 and dependency updates pick up Debian Trixie security fixes and the
+  ecosystem advisories above. Trivy HIGH/CRITICAL OS findings fall from 135 (4 critical) on the
+  published 1.10.0 image to 82 (1 critical) on the Trixie image; every remaining finding has no
+  fixed version in Debian Trixie. `npm audit` reports 0 vulnerabilities (production and full
+  dependency tree).
+
 ## [1.10.0] - 2026-12-14
 
 Stable release. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0` (also `1.10` and `latest`).

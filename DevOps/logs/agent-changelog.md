@@ -3,6 +3,17 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-30 21:15] - PHP 8.6.1 upgrade with dependency and security refresh
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `composer.json`, `composer.lock`, `package.json`, `package-lock.json`, `scripts/audit-baseline.json` (PHP ^8.6/platform 8.6.1, web-auth 5.4.4, Playwright 1.66.1/Vite 8.4.6, full lock refresh; audit 56 -> 0)
+- `docker/Dockerfile.runtime`, `docker/Dockerfile.toolchain`, `docker/compose.toolchain.yml`, `docker-compose.yml`, `docker-compose.dev.yml`, `docker/compose.performance.yml`, `examples/full-stack.docker-compose.yml`, `scripts/ci-runtime-smoke.sh`, `.github/workflows/ci.yml`, `docker/README.md` (PHP 8.6.1, Composer 2.11.4, Node 24.24.0, Mailpit 1.35.1, current MariaDB 11.8.10 index, setup-php 2.41.0, PHP 8.6 runtime check and pin docs)
+- `README.md`, `QUICKSTART.md`, `AGENT.md`, `AGENTS.md`, `CLAUDE.md`, `docs/DEVELOPMENT.md`, `docs/modernization/{01-architecture-and-current-state,07-rewrite-plan-php,README}.md` (PHP 8.6 stack lines)
+- `database/migrations/2026_07_25_100001_add_protected_admin_to_users_table.php` (skip fresh-install warning when no users exist)
+- `CHANGELOG.md`, `DevOps/backlog/php-8.6-upgrade.md`, `DevOps/backlog/backlog-index.md`
+**Database/API Changes:** None (no schema or client wire-contract change)
+**Summary:** Moves the project to PHP 8.6.1 with all pending dependency and security updates, fixes the red Composer-audit CI gate (stale lock/audit baseline), and verifies all gates, the production image smoke test and the upgrade from published 1.10.0.
+
 ## [2026-12-14 03:40] - Policy editor: custom-built-client and on-device tabs
 **Agent:** rustdesk-api (Claude Opus 5.5)
 **Files Modified:**

@@ -1,5 +1,5 @@
 # Build / CI / test toolchain image for the PHP (Laravel) rewrite of rustdesk-api.
-# Contains: PHP 8.5 CLI + extensions, Composer, Node LTS, Playwright (chromium),
+# Contains: PHP 8.6 CLI + extensions, Composer, Node LTS, Playwright (chromium),
 # and the system clients needed to run composer/artisan/phpunit/pint/phpstan/eslint/E2E.
 #
 # Usage:
@@ -8,10 +8,10 @@
 #
 # Every external build image is pinned to an exact release and multi-architecture digest.
 # Keep these pins and the Playwright version in sync via docker/README.md.
-FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS node
-FROM composer:2.11.3@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 AS composer
+FROM node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS node
+FROM composer:2.11.4@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e AS composer
 FROM mlocati/php-extension-installer:2.13.4@sha256:584fcc217b94a10187367552f6571cd8680ee4bf22bd752f1087a7d55e35e7de AS php_extension_installer
-FROM php:8.5.13-cli-bookworm@sha256:7594f2ba7a3bfef73dbf26d92b26d7247165a46040dc1950f015a9beb1242ccf AS toolchain
+FROM php:8.6.1-cli-trixie@sha256:a0db6ef9e38b73a8f87ea30c1797bbb7425f4213488c98d43a25d989916b0a50 AS toolchain
 
 ENV DEBIAN_FRONTEND=noninteractive \
     COMPOSER_ALLOW_SUPERUSER=1 \
@@ -25,7 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # PHP extensions via mlocati/php-extension-installer — reliably resolves the required
 # system libs and configure flags across PHP versions (avoids the manual gd/intl build
-# breakage seen with docker-php-ext-install on PHP 8.5). The upstream PHP image's statically
+# breakage seen with docker-php-ext-install on PHP 8.6). The upstream PHP image's statically
 # compiled SQLite symbols are inert; no SQLite client/tooling is installed or supported.
 COPY --from=php_extension_installer /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions \
@@ -43,7 +43,7 @@ RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -sf ../lib/node_modules/corepack/dist/corepack.js /usr/local/bin/corepack
 
 # Match package-lock.json exactly so the project CLI and preinstalled browser revision agree.
-RUN npm install --global --ignore-scripts --no-audit --no-fund playwright@1.65.1 \
+RUN npm install --global --ignore-scripts --no-audit --no-fund playwright@1.66.1 \
     && playwright install --with-deps chromium \
     && npm cache clean --force
 

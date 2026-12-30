@@ -1,27 +1,34 @@
-# Production application image for rustdesk-api (PHP 8.5 FPM + Nginx), paired with MariaDB.
+# Production application image for rustdesk-api (PHP 8.6 FPM + Nginx), paired with MariaDB.
 # Built for a one-command `docker compose up`; MariaDB is required.
 #
 # Build:  docker build -f docker/Dockerfile.runtime -t rustdesk-api:latest .
 
 # External build inputs are exact release tags plus multi-architecture digests. Update them
 # using the verification procedure in docker/README.md.
-FROM composer:2.11.3@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 AS composer
+FROM composer:2.11.4@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e AS composer
 FROM mlocati/php-extension-installer:2.13.4@sha256:584fcc217b94a10187367552f6571cd8680ee4bf22bd752f1087a7d55e35e7de AS php_extension_installer
 
 # ---- Stage 1: shared PHP-FPM runtime ----
 # The dependency and final stages share this exact extension layer. Native extensions are
 # therefore compiled only once per architecture, while the final image still contains neither
 # Composer nor the extension installer.
-FROM php:8.5.13-fpm-bookworm@sha256:b339335d5afbf13a15433bfb93fc3030942c7f922b512fe4dd2341854c825daa AS php_runtime
+FROM php:8.6.1-fpm-trixie@sha256:cc26e15a96c62e9851b836c8f4ebf275092f6c0ae7205b0b768dbb281396b7e7 AS php_runtime
 
 COPY --from=php_extension_installer /usr/bin/install-php-extensions /usr/local/bin/
 # MariaDB uses PDO's MySQL-compatible driver. The upstream PHP image's statically compiled
 # SQLite symbols are inert because the application exposes and accepts only MariaDB. Remove the
 # official image's public compiler drivers, make, and Linux kernel headers after the extensions are
 # complete; all downstream stages retain the extension runtime libraries from this exact layer.
+# Remove the compiler toolchain and kernel/development headers without hard-coding a
+# Debian release or architecture-specific gcc/cpp package name: derive the set from the
+# installed packages. Keep runtime libraries (gcc-*-base, libgcc-s1, libstdc++6, libc6,
+# libc-bin, libatomic1, libgomp1, libquadmath0) out of the purge.
 RUN install-php-extensions pdo_mysql mbstring intl gmp bcmath zip gd opcache ldap \
     && rm /usr/local/bin/install-php-extensions \
-    && apt-get purge -y --auto-remove $PHPIZE_DEPS gcc-12 linux-libc-dev \
+    && purge="$(dpkg-query -W -f='${Package}\n' \
+        | grep -E '^(autoconf|binutils(-common|-.*-linux-gnu)?|cpp(-[0-9]+)?(-.*-linux-gnu)?|gcc(-[0-9]+)?(-.*-linux-gnu)?|g\+\+(-[0-9]+)?(-.*-linux-gnu)?|libgcc-[0-9]+-dev|libstdc\+\+-[0-9]+-dev|libc6-dev|libc-dev-bin|linux-libc-dev|make|pkgconf(-bin)?|re2c|dpkg-dev|m4|patch)$' \
+        | grep -vE '^gcc-[0-9]+-base$')" \
+    && apt-get purge -y --auto-remove $PHPIZE_DEPS $purge \
     && rm -rf /var/lib/apt/lists/*
 
 # ---- Stage 2: install locked PHP dependencies ----
@@ -72,7 +79,7 @@ RUN apt-get update \
 
 # Production PHP ini plus generated Nginx/FPM runtime configuration (docroot -> public/).
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
-# Defense in depth for CVE-2026-109618 / CVE-2026-109619 (fixed in PHP 8.5.12, the base above): upload progress is
+# Defense in depth for CVE-2026-109618 / CVE-2026-109619 (fixed in PHP 8.5.12 and included in the base above): upload progress is
 # unused, and fatal_error_backtraces=0 follows the PHP advisory of 2026-10-21.
 RUN printf 'session.upload_progress.enabled = Off\nfatal_error_backtraces = 0\n' > "$PHP_INI_DIR/conf.d/zz-session.ini"
 
