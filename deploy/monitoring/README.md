@@ -31,11 +31,11 @@ different questions that deserve different status codes.
 ## Quick start
 
 ```bash
-# 1. the token the application was started with
+# 1. the token the application was started with (rerun these three lines to rotate it;
+#    the file is owned by Prometheus uid 65534 at mode 0400, so writing needs sudo)
 install -d -m 700 deploy/monitoring/secrets
-printf '%s' "$RUSTDESK_METRICS_TOKEN" > deploy/monitoring/secrets/metrics_token
-# Prometheus runs as uid 65534 (nobody); the secrets directory stays 0700 for host users.
-chmod 644 deploy/monitoring/secrets/metrics_token
+printf '%s' "$RUSTDESK_METRICS_TOKEN" | sudo tee deploy/monitoring/secrets/metrics_token >/dev/null
+sudo chown 65534:65534 deploy/monitoring/secrets/metrics_token && sudo chmod 400 deploy/monitoring/secrets/metrics_token
 
 # 2. the Docker network the application runs on, and a Grafana password
 export RDAPI_NETWORK="$(docker network ls --format '{{.Name}}' | grep default | head -1)"

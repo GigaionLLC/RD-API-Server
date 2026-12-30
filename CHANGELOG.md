@@ -6,6 +6,19 @@ notes.
 
 ## [Unreleased]
 
+### Upgrade notes
+- **Source installs require PHP 8.6** (`composer.json` requires `^8.6`); **the container image
+  moves from Debian 12 to Debian 13 (trixie)**.
+- **LDAP now links OpenSSL 3.5 instead of GnuTLS**, and PHP mail TLS uses the same OpenSSL 3.5.10.
+  OpenSSL 3.5's default TLS client sends key shares `X25519MLKEM768` and `X25519`, and FFDHE
+  groups larger than 3072 bits are no longer enabled by default
+  (<https://github.com/openssl/openssl/blob/openssl-3.5/CHANGES.md>). Very old LDAPS or SMTP
+  servers or middleboxes that do not accept these defaults may fail the TLS handshake — test
+  LDAP and mail after upgrading.
+- **Rollback:** no schema migration is added; to return to 1.10.0 set
+  `RUSTDESK_API_IMAGE=ghcr.io/gigaionllc/rustdesk-api-server:1.10.0` and restart (or restore
+  your pre-upgrade backup per [docs/backup-restore.md](docs/backup-restore.md)).
+
 ### Changed
 - **PHP 8.6.1** (from 8.5.13) in the runtime and toolchain images, GitHub Actions, and
   `composer.json` (`require.php ^8.6`, platform 8.6.1). PHP 8.6.1 includes the 8.6.1 security
@@ -30,9 +43,10 @@ notes.
 ### Fixed
 - The protected-administrator migration no longer logs a warning on an empty fresh install
   before the first-run seeder creates the administrator.
-- The monitoring quick-start token file is made readable by Prometheus (uid 65534) while the
-  secrets directory stays `0700` for host users; the previous `chmod 600` on the file made the
-  scrape target fail with `permission denied`.
+- The monitoring quick-start now writes the token with `sudo tee`, then sets it to
+  `65534:65534` mode `0400` (Prometheus's uid) on first run and rotation, while the secrets
+  directory stays `0700` for host users. The previous token-permission steps either over-exposed
+  the token or left the scrape target failing with `permission denied`.
 
 ### Monitoring and load-testing
 - **Pins updated:** Prometheus 3.5.0 -> 3.17.0, Grafana 12.2.0 -> 13.4.1,

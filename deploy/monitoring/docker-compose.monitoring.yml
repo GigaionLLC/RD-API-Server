@@ -2,11 +2,11 @@
 # Grafana, with this directory's rules and dashboard already wired.
 #
 #   # 1. the token the /metrics scrape presents (same value as RUSTDESK_METRICS_TOKEN in the
-#   #    application's environment), and the Grafana admin password
+#   #    application's environment; rerun these three lines to rotate it — the file is owned by
+#   #    Prometheus uid 65534 at mode 0400, so writing needs sudo), and the Grafana admin password
 #   install -d -m 700 deploy/monitoring/secrets
-#   printf '%s' "$RUSTDESK_METRICS_TOKEN" > deploy/monitoring/secrets/metrics_token
-#   # Prometheus runs as uid 65534 (nobody); the secrets directory stays 0700 for host users.
-#   chmod 644 deploy/monitoring/secrets/metrics_token
+#   printf '%s' "$RUSTDESK_METRICS_TOKEN" | sudo tee deploy/monitoring/secrets/metrics_token >/dev/null
+#   sudo chown 65534:65534 deploy/monitoring/secrets/metrics_token && sudo chmod 400 deploy/monitoring/secrets/metrics_token
 #
 #   # 2. the Docker network the application already runs on
 #   export RDAPI_NETWORK=$(docker network ls --filter name=default --format '{{.Name}}' | head -1)
