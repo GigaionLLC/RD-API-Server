@@ -1,4 +1,4 @@
 {
     "comment": "Reviewed `composer audit` findings. Delete an entry with the change that updates the package.",
-    "advisories": []
+    "advisories": {}
 }
