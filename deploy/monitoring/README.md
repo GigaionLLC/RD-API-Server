@@ -34,7 +34,8 @@ different questions that deserve different status codes.
 # 1. the token the application was started with
 install -d -m 700 deploy/monitoring/secrets
 printf '%s' "$RUSTDESK_METRICS_TOKEN" > deploy/monitoring/secrets/metrics_token
-chmod 600 deploy/monitoring/secrets/metrics_token
+# Prometheus runs as uid 65534 (nobody); the secrets directory stays 0700 for host users.
+chmod 644 deploy/monitoring/secrets/metrics_token
 
 # 2. the Docker network the application runs on, and a Grafana password
 export RDAPI_NETWORK="$(docker network ls --format '{{.Name}}' | grep default | head -1)"
@@ -71,11 +72,11 @@ and the stay-quiet case, and promtool fails when an annotation no longer matches
 ```bash
 # syntax
 docker run --rm --entrypoint promtool \
-  -v "$PWD/deploy/monitoring/prometheus":/p -w /p prom/prometheus:v3.5.0 check rules alerts.yml
+  -v "$PWD/deploy/monitoring/prometheus":/p -w /p prom/prometheus:v3.17.0 check rules alerts.yml
 
 # behaviour (every rule, fire and stay-quiet cases)
 docker run --rm --entrypoint promtool \
-  -v "$PWD/deploy/monitoring/prometheus":/p -w /p prom/prometheus:v3.5.0 test rules tests/alerts.test.yml
+  -v "$PWD/deploy/monitoring/prometheus":/p -w /p prom/prometheus:v3.17.0 test rules tests/alerts.test.yml
 
 # reload a running Prometheus after editing rules
 curl -X POST http://localhost:9090/-/reload

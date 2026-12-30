@@ -30,6 +30,18 @@ notes.
 ### Fixed
 - The protected-administrator migration no longer logs a warning on an empty fresh install
   before the first-run seeder creates the administrator.
+- The monitoring quick-start token file is made readable by Prometheus (uid 65534) while the
+  secrets directory stays `0700` for host users; the previous `chmod 600` on the file made the
+  scrape target fail with `permission denied`.
+
+### Monitoring and load-testing
+- **Pins updated:** Prometheus 3.5.0 -> 3.17.0, Grafana 12.2.0 -> 13.4.1,
+  blackbox_exporter 0.27.0 -> 0.30.0 and k6 1.8.3 -> 2.4.0 (including the CI k6 validation pin),
+  all multi-architecture digests. Breaking changes reviewed: Grafana 13's unified-storage
+  migration keeps provisioned dashboards/datasources and a Grafana 12 volume upgrades cleanly;
+  k6 2 removes deprecated CLI commands and the `externally-controlled` executor, neither used by
+  `tests/Performance/heartbeat.js`. Monitoring targets, rules, blackbox probe, Grafana datasource
+  and dashboard provisioning were exercised against throwaway volumes.
 
 ### Security
 - Base-image, PHP 8.6.1 and dependency updates pick up Debian Trixie security fixes and the

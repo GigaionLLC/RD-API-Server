@@ -15,10 +15,10 @@ digest prevents a registry tag from silently resolving to different bytes later.
 | PHP extension installer | 2.13.4 | `sha256:584fcc217b94a10187367552f6571cd8680ee4bf22bd752f1087a7d55e35e7de` | both Dockerfiles |
 | MariaDB | 11.8.10 | `sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8` | both Compose files, toolchain (`app`/`test`/`e2e`/`screenshots`), performance harness, `examples/full-stack`, `ci.yml`, `scripts/ci-runtime-smoke.sh` |
 | Mailpit | 1.35.1 | `sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721` | `docker/compose.toolchain.yml` (dev SMTP) |
-| k6 | 1.8.3 | `sha256:2cd9cd09e4119340a122aaf06f30cf3009c19db23b87954909fba0d3eda58e08` | `docker/compose.performance.yml`, `ci.yml` (perf harness validation) |
-| Prometheus | 3.5.0 | `sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996` | `deploy/monitoring/docker-compose.monitoring.yml` (optional sidecar stack) |
-| blackbox_exporter | 0.27.0 | `sha256:a50c4c0eda297baa1678cd4dc4712a67fdea713b832d43ce7fcc5f9bea05094d` | `deploy/monitoring/docker-compose.monitoring.yml` (`/healthz` probe) |
-| Grafana | 12.2.0 | `sha256:74144189b38447facf737dfd0f3906e42e0776212bf575dc3334c3609183adf7` | `deploy/monitoring/docker-compose.monitoring.yml` (optional sidecar stack) |
+| k6 | 2.4.0 | `sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276` | `docker/compose.performance.yml`, `ci.yml` (perf harness validation) |
+| Prometheus | 3.17.0 | `sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c` | `deploy/monitoring/docker-compose.monitoring.yml` (optional sidecar stack) |
+| blackbox_exporter | 0.30.0 | `sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e` | `deploy/monitoring/docker-compose.monitoring.yml` (`/healthz` probe) |
+| Grafana | 13.4.1 | `sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7` | `deploy/monitoring/docker-compose.monitoring.yml` (optional sidecar stack) |
 | RustDesk server (full-stack example) | 1.1.16 | `sha256:8ecdab65deb7c84652a626380e31d11a8f1fbafd97916d57f95c20628f943c00` | `examples/full-stack.docker-compose.yml` |
 
 `tests/Unit/DockerPinTableTest.php` keeps this table honest: it reads every `name:tag@sha256:…`

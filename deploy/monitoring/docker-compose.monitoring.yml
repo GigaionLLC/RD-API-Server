@@ -5,7 +5,8 @@
 #   #    application's environment), and the Grafana admin password
 #   install -d -m 700 deploy/monitoring/secrets
 #   printf '%s' "$RUSTDESK_METRICS_TOKEN" > deploy/monitoring/secrets/metrics_token
-#   chmod 600 deploy/monitoring/secrets/metrics_token
+#   # Prometheus runs as uid 65534 (nobody); the secrets directory stays 0700 for host users.
+#   chmod 644 deploy/monitoring/secrets/metrics_token
 #
 #   # 2. the Docker network the application already runs on
 #   export RDAPI_NETWORK=$(docker network ls --filter name=default --format '{{.Name}}' | head -1)
@@ -22,7 +23,7 @@
 
 services:
   prometheus:
-    image: prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     container_name: rustdesk-monitoring-prometheus
     restart: unless-stopped
     command:
@@ -48,7 +49,7 @@ services:
   # Performs the /healthz request Prometheus cannot parse itself, so the database alert has a
   # real success/failure signal instead of a JSON parse error.
   blackbox:
-    image: prom/blackbox-exporter:v0.27.0@sha256:a50c4c0eda297baa1678cd4dc4712a67fdea713b832d43ce7fcc5f9bea05094d
+    image: prom/blackbox-exporter:v0.30.0@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
     container_name: rustdesk-monitoring-blackbox
     restart: unless-stopped
     command:
@@ -59,7 +60,7 @@ services:
       - rdapi
 
   grafana:
-    image: grafana/grafana:12.2.0@sha256:74144189b38447facf737dfd0f3906e42e0776212bf575dc3334c3609183adf7
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     container_name: rustdesk-monitoring-grafana
     restart: unless-stopped
     environment:
