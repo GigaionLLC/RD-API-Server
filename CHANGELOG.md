@@ -6,6 +6,31 @@ notes.
 
 ## [Unreleased]
 
+### Changed
+- **PHP 8.6.1** (from 8.5.13) in the runtime and toolchain images, GitHub Actions, and
+  `composer.json` (`require.php ^8.6`, platform 8.6.1). PHP 8.6.1 includes the 8.6.1 security
+  fixes (CVE-2024-8928; the two Apache-module CVEs do not apply to the FPM runtime) and the
+  8.6.0 security fixes: <https://www.php.net/ChangeLog-8.php#8.6.1>. The official
+  `php:8.6.1-fpm-bookworm` image is ZTS and the `nts` image ships no `php-fpm`, so the runtime
+  uses the official FPM image. No PHP 8.6 deprecations or removed APIs are used.
+- **Build images and tools:** Composer 2.11.4, Node.js 24.24.0, Mailpit 1.35.1, setup-php 2.41.0,
+  the current MariaDB 11.8.10 multi-architecture index, Playwright 1.66.1 (Chromium revision
+  1260), Vite 8.4.6 and refreshed npm dependencies.
+- **PHP dependencies:** Laravel 13.50.0, Symfony 8.2.3, Guzzle 8.9.1, phpseclib 4.0.5, Carbon
+  3.17.0, web-auth/webauthn-lib 5.4.4 and other lock updates; `composer audit` reports no
+  advisories, resolving the 56 advisories that had failed the 1.10.0 audit gate, and the
+  reviewed baseline is now empty.
+
+### Fixed
+- The protected-administrator migration no longer logs a warning on an empty fresh install
+  before the first-run seeder creates the administrator.
+
+### Security
+- Base-image, PHP 8.6.1 and dependency updates pick up Debian Bookworm security fixes (including
+  `libc6` 2.36-9+deb12u15) and the ecosystem advisories above. Trivy HIGH/CRITICAL OS findings
+  fall from 135 (4 critical) to 115 (3 critical); every remaining finding has no fixed version
+  in Debian Bookworm. `npm audit` reports 0 vulnerabilities (production and full dependency tree).
+
 ## [1.10.0] - 2026-12-14
 
 Stable release. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0` (also `1.10` and `latest`).

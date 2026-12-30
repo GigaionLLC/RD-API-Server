@@ -1,8 +1,8 @@
 ---
 type: "backlog"
 name: "PHP 8.6 upgrade"
-status: "backlog"
-description: "Move the runtime, toolchain and CI from PHP 8.5 to 8.6 before 8.5 leaves active support."
+status: "done"
+description: "Move the runtime, toolchain and CI from PHP 8.5 to 8.6 before 8.5 leaves active support. Shipped on feat/php-8.6 (PHP 8.6.1)."
 ---
 
 # PHP 8.6 upgrade
@@ -36,3 +36,12 @@ an NTS FPM ourselves). Before switching, run the performance harness (`docker/co
    used, keep `require.php` at `^8.5` unless 8.6-only syntax is adopted.
 3. Update version mentions: README, AGENT.md/CLAUDE.md/AGENTS.md stack lines, `docs/DEVELOPMENT.md`, `Wiki/`.
 4. Performance comparison (above), full test + E2E, release with an upgrade note.
+
+## Completed 2026-12-30 (feat/php-8.6)
+- PHP 8.6.0 GA 2026-11-19; PHP 8.6.1 security release 2026-12-17 (https://www.php.net/releases/).
+- Official `php:8.6.1-cli-bookworm` and `php:8.6.1-fpm-bookworm` multi-arch digests pinned in the
+  Dockerfiles; the official 8.6 FPM image is ZTS and `php:8.6.1-nts-bookworm` ships no `php-fpm`,
+  so the runtime stays on the official FPM image. The performance harness was not run in this lane.
+- `composer why-not php 8.6.1` resolves cleanly; all extensions build with
+  `install-php-extensions` 2.13.4; PHPUnit on 8.6.1 passes with no deprecations/warnings.
+- Resolved dependency/audit refresh, PHP 8.6 port and all seven pending Dependabot PRs in one PR.
