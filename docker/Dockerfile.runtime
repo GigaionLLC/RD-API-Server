@@ -12,16 +12,23 @@ FROM mlocati/php-extension-installer:2.13.4@sha256:584fcc217b94a10187367552f6571
 # The dependency and final stages share this exact extension layer. Native extensions are
 # therefore compiled only once per architecture, while the final image still contains neither
 # Composer nor the extension installer.
-FROM php:8.6.1-fpm-bookworm@sha256:fe7829b20fac2aa8cf4465eb1f8405f786ed6d597fba7e53040c0c74de3225fd AS php_runtime
+FROM php:8.6.1-fpm-trixie@sha256:cc26e15a96c62e9851b836c8f4ebf275092f6c0ae7205b0b768dbb281396b7e7 AS php_runtime
 
 COPY --from=php_extension_installer /usr/bin/install-php-extensions /usr/local/bin/
 # MariaDB uses PDO's MySQL-compatible driver. The upstream PHP image's statically compiled
 # SQLite symbols are inert because the application exposes and accepts only MariaDB. Remove the
 # official image's public compiler drivers, make, and Linux kernel headers after the extensions are
 # complete; all downstream stages retain the extension runtime libraries from this exact layer.
+# Remove the compiler toolchain and kernel/development headers without hard-coding a
+# Debian release or architecture-specific gcc/cpp package name: derive the set from the
+# installed packages. Keep runtime libraries (gcc-*-base, libgcc-s1, libstdc++6, libc6,
+# libc-bin, libatomic1, libgomp1, libquadmath0) out of the purge.
 RUN install-php-extensions pdo_mysql mbstring intl gmp bcmath zip gd opcache ldap \
     && rm /usr/local/bin/install-php-extensions \
-    && apt-get purge -y --auto-remove $PHPIZE_DEPS gcc-12 linux-libc-dev \
+    && purge="$(dpkg-query -W -f='${Package}\n' \
+        | grep -E '^(autoconf|binutils(-common|-.*-linux-gnu)?|cpp(-[0-9]+)?(-.*-linux-gnu)?|gcc(-[0-9]+)?(-.*-linux-gnu)?|g\+\+(-[0-9]+)?(-.*-linux-gnu)?|libgcc-[0-9]+-dev|libstdc\+\+-[0-9]+-dev|libc6-dev|libc-dev-bin|linux-libc-dev|make|pkgconf(-bin)?|re2c|dpkg-dev|m4|patch)$' \
+        | grep -vE '^gcc-[0-9]+-base$')" \
+    && apt-get purge -y --auto-remove $PHPIZE_DEPS $purge \
     && rm -rf /var/lib/apt/lists/*
 
 # ---- Stage 2: install locked PHP dependencies ----

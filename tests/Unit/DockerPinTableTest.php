@@ -224,7 +224,7 @@ class DockerPinTableTest extends TestCase
     }
 
     /**
-     * The version number a tag carries, e.g. `24.22.3` from `24.22.3-bookworm-slim`. Null when the
+     * The version number a tag carries, e.g. `24.24.0` from `24.24.0-trixie-slim`. Null when the
      * tag has no numeric version to compare.
      */
     private function versionIn(string $tag): ?string

@@ -11,8 +11,14 @@ notes.
   `composer.json` (`require.php ^8.6`, platform 8.6.1). PHP 8.6.1 includes the 8.6.1 security
   fixes (CVE-2024-8928; the two Apache-module CVEs do not apply to the FPM runtime) and the
   8.6.0 security fixes: <https://www.php.net/ChangeLog-8.php#8.6.1>. The official
-  `php:8.6.1-fpm-bookworm` image is ZTS and the `nts` image ships no `php-fpm`, so the runtime
+  `php:8.6.1-fpm-trixie` image is ZTS and the `nts` image ships no `php-fpm`, so the runtime
   uses the official FPM image. No PHP 8.6 deprecations or removed APIs are used.
+- **Debian 13 (trixie) base images** for the PHP FPM runtime, PHP CLI toolchain and Node
+  toolchain (from Debian 12 Bookworm, which is LTS-only since 2026-07-11). The runtime now ships
+  nginx-light 1.26.3, OpenSSL 3.5.10, ICU 76.1 and current trixie security updates. The compiler
+  purge no longer hard-codes `gcc-12`: it derives the compiler/dev-header package set from the
+  installed packages on both amd64 and arm64, keeping runtime libraries such as `libgcc-s1`,
+  `libstdc++6` and `libc6`.
 - **Build images and tools:** Composer 2.11.4, Node.js 24.24.0, Mailpit 1.35.1, setup-php 2.41.0,
   the current MariaDB 11.8.10 multi-architecture index, Playwright 1.66.1 (Chromium revision
   1260), Vite 8.4.6 and refreshed npm dependencies.
@@ -26,10 +32,11 @@ notes.
   before the first-run seeder creates the administrator.
 
 ### Security
-- Base-image, PHP 8.6.1 and dependency updates pick up Debian Bookworm security fixes (including
-  `libc6` 2.36-9+deb12u15) and the ecosystem advisories above. Trivy HIGH/CRITICAL OS findings
-  fall from 135 (4 critical) to 115 (3 critical); every remaining finding has no fixed version
-  in Debian Bookworm. `npm audit` reports 0 vulnerabilities (production and full dependency tree).
+- Base-image, PHP 8.6.1 and dependency updates pick up Debian Trixie security fixes and the
+  ecosystem advisories above. Trivy HIGH/CRITICAL OS findings fall from 135 (4 critical) on the
+  published 1.10.0 image to 82 (1 critical) on the Trixie image; every remaining finding has no
+  fixed version in Debian Trixie. `npm audit` reports 0 vulnerabilities (production and full
+  dependency tree).
 
 ## [1.10.0] - 2026-12-14
 

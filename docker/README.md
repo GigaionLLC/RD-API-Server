@@ -8,9 +8,9 @@ digest prevents a registry tag from silently resolving to different bytes later.
 
 | Input | Version | Multi-architecture digest | Used by |
 |---|---:|---|---|
-| PHP CLI | 8.6.1 Bookworm | `sha256:3afec3b5a1050347a82a9eeaafe48c707a1e877c4413f6d2867120e58b209df8` | `docker/Dockerfile.toolchain` |
-| PHP FPM | 8.6.1 Bookworm | `sha256:fe7829b20fac2aa8cf4465eb1f8405f786ed6d597fba7e53040c0c74de3225fd` | `docker/Dockerfile.runtime` |
-| Node.js | 24.24.0 Bookworm slim | `sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202` | `docker/Dockerfile.toolchain`, `ci.yml` (`node-version`) |
+| PHP CLI | 8.6.1 Trixie | `sha256:a0db6ef9e38b73a8f87ea30c1797bbb7425f4213488c98d43a25d989916b0a50` | `docker/Dockerfile.toolchain` |
+| PHP FPM | 8.6.1 Trixie | `sha256:cc26e15a96c62e9851b836c8f4ebf275092f6c0ae7205b0b768dbb281396b7e7` | `docker/Dockerfile.runtime` |
+| Node.js | 24.24.0 Trixie slim | `sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6` | `docker/Dockerfile.toolchain`, `ci.yml` (`node-version`) |
 | Composer | 2.11.4 | `sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e` | both Dockerfiles |
 | PHP extension installer | 2.13.4 | `sha256:584fcc217b94a10187367552f6571cd8680ee4bf22bd752f1087a7d55e35e7de` | both Dockerfiles |
 | MariaDB | 11.8.10 | `sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8` | both Compose files, toolchain (`app`/`test`/`e2e`/`screenshots`), performance harness, `examples/full-stack`, `ci.yml`, `scripts/ci-runtime-smoke.sh` |
@@ -33,7 +33,7 @@ a specific browser revision (1.66.1 -> chromium revision 1260). Node 24 is used 
 [official Node.js release schedule](https://github.com/nodejs/Release) marks Node 20 as
 end-of-life and Node 24 as an active LTS release.
 
-The Debian packages installed with `apt` intentionally follow the signed Bookworm repositories
+The Debian packages installed with `apt` intentionally follow the signed Trixie repositories
 instead of freezing individual package revisions that those repositories may retire. The image
 digests, application dependency locks, and exact standalone tool versions remain fixed; rebuilds
 can still receive Debian security updates. Never replace the pinned official Node image with a
@@ -46,7 +46,7 @@ digest-pinned PHP-FPM stage. Native PHP extensions are compiled once per target 
 the build does not copy modules between different PHP base variants. Composer is copied only into
 the dependency stage. The extension installer, C/C++ compiler drivers, `make`, and
 `linux-libc-dev` kernel headers are removed after the shared runtime layer is built. None is
-present in the final image. The final runtime branch installs Bookworm's security-maintained
+present in the final image. The final runtime branch installs Trixie's security-maintained
 `nginx-light` and `tini` packages independently of Composer assembly, so BuildKit can execute
 those branches in parallel.
 
@@ -393,7 +393,7 @@ instance completed every migration before restoring traffic or starting another 
 2. Resolve the tag's manifest-list digest (not a platform-specific child manifest):
 
    ```bash
-   docker buildx imagetools inspect node:24.22.3-bookworm-slim
+   docker buildx imagetools inspect node:24.24.0-trixie-slim
    ```
 
    Confirm that the output includes both `linux/amd64` and `linux/arm64`, then copy the top-level
@@ -412,7 +412,7 @@ instance completed every migration before restoring traffic or starting another 
 
    ```bash
    docker run --rm -v "$PWD":/app -w /app \
-     node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 \
+     node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 \
      node -p "require('./package-lock.json').packages['node_modules/playwright'].version"
    ```
 5. Rebuild and verify from clean inputs:
