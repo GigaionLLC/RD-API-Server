@@ -6,7 +6,7 @@ For the project's architecture, conventions, and task map, start with **[AGENT.m
 ## Toolchain
 
 ```bash
-# build the dev/test toolchain (PHP 8.5 + Composer + Node + Playwright + linters)
+# build the dev/test toolchain (PHP 8.6 + Composer + Node + Playwright + linters)
 docker build -f docker/Dockerfile.toolchain -t rustdesk-api-php-toolchain .
 
 # dev stack (app + MariaDB + Mailpit)

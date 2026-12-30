@@ -11,7 +11,7 @@ Self-host RD‑API‑Server (admin console + client API for the RustDesk client)
   floor; leave it unset to follow the catalog default. Details: [docs/compatibility.md](docs/compatibility.md).
 - **rustdesk-server 1.1.16** for `hbbs`/`hbbr` (1.1.15 or newer if you use the browser viewer).
 - **MariaDB 11.8 / InnoDB** — the only supported database.
-- Docker, or PHP 8.5 + Composer for a source install.
+- Docker, or PHP 8.6 + Composer for a source install.
 
 ## 1. Set first-run secrets and run it
 

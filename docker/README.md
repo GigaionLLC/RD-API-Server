@@ -8,13 +8,13 @@ digest prevents a registry tag from silently resolving to different bytes later.
 
 | Input | Version | Multi-architecture digest | Used by |
 |---|---:|---|---|
-| PHP CLI | 8.5.13 Bookworm | `sha256:7594f2ba7a3bfef73dbf26d92b26d7247165a46040dc1950f015a9beb1242ccf` | `docker/Dockerfile.toolchain` |
-| PHP FPM | 8.5.13 Bookworm | `sha256:b339335d5afbf13a15433bfb93fc3030942c7f922b512fe4dd2341854c825daa` | `docker/Dockerfile.runtime` |
-| Node.js | 24.23.0 Bookworm slim | `sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f` | `docker/Dockerfile.toolchain`, `ci.yml` (`node-version`) |
-| Composer | 2.11.3 | `sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365` | both Dockerfiles |
+| PHP CLI | 8.6.1 Bookworm | `sha256:3afec3b5a1050347a82a9eeaafe48c707a1e877c4413f6d2867120e58b209df8` | `docker/Dockerfile.toolchain` |
+| PHP FPM | 8.6.1 Bookworm | `sha256:fe7829b20fac2aa8cf4465eb1f8405f786ed6d597fba7e53040c0c74de3225fd` | `docker/Dockerfile.runtime` |
+| Node.js | 24.24.0 Bookworm slim | `sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202` | `docker/Dockerfile.toolchain`, `ci.yml` (`node-version`) |
+| Composer | 2.11.4 | `sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e` | both Dockerfiles |
 | PHP extension installer | 2.13.4 | `sha256:584fcc217b94a10187367552f6571cd8680ee4bf22bd752f1087a7d55e35e7de` | both Dockerfiles |
-| MariaDB | 11.8.10 | `sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088` | both Compose files, toolchain (`app`/`test`/`e2e`/`screenshots`), performance harness, `examples/full-stack`, `ci.yml`, `scripts/ci-runtime-smoke.sh` |
-| Mailpit | 1.34.1 | `sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d` | `docker/compose.toolchain.yml` (dev SMTP) |
+| MariaDB | 11.8.10 | `sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8` | both Compose files, toolchain (`app`/`test`/`e2e`/`screenshots`), performance harness, `examples/full-stack`, `ci.yml`, `scripts/ci-runtime-smoke.sh` |
+| Mailpit | 1.35.1 | `sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721` | `docker/compose.toolchain.yml` (dev SMTP) |
 | k6 | 1.8.3 | `sha256:2cd9cd09e4119340a122aaf06f30cf3009c19db23b87954909fba0d3eda58e08` | `docker/compose.performance.yml`, `ci.yml` (perf harness validation) |
 | Prometheus | 3.5.0 | `sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996` | `deploy/monitoring/docker-compose.monitoring.yml` (optional sidecar stack) |
 | blackbox_exporter | 0.27.0 | `sha256:a50c4c0eda297baa1678cd4dc4712a67fdea713b832d43ce7fcc5f9bea05094d` | `deploy/monitoring/docker-compose.monitoring.yml` (`/healthz` probe) |
@@ -27,9 +27,9 @@ naming the file and line against the row when this table states a different tag 
 still lists a pin nothing uses. When it fails, correct the row here — the pins themselves come
 from the upstream registry.
 
-The toolchain installs `playwright@1.65.1` explicitly. This must match the resolved
+The toolchain installs `playwright@1.66.1` explicitly. This must match the resolved
 `node_modules/playwright` version in `package-lock.json`, because each Playwright release expects
-a specific browser revision (1.65.1 -> chromium revision 1255). Node 24 is used because the
+a specific browser revision (1.66.1 -> chromium revision 1260). Node 24 is used because the
 [official Node.js release schedule](https://github.com/nodejs/Release) marks Node 20 as
 end-of-life and Node 24 as an active LTS release.
 

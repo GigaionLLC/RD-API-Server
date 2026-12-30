@@ -5,7 +5,7 @@
 > using only what an open‑source API server can legitimately provide.
 
 > **Historical research set:** the modernization succeeded. The repository is now a single-stack
-> PHP 8.5 / Laravel 13 application with a Blade + jQuery admin console and MariaDB/InnoDB as its
+> PHP 8.6 / Laravel 13 application with a Blade + jQuery admin console and MariaDB/InnoDB as its
 > only database. The Go/Gin/GORM application, Vue frontend, multi-database claims, and “missing”
 > feature labels below describe the retired pre-rewrite baseline; they are not current support or
 > implementation statements. Start with [AGENT.md](../../AGENT.md) and the

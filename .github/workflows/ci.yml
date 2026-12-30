@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       mariadb:
-        image: mariadb:11.8.10@sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088
+        image: mariadb:11.8.10@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
         env:
           MARIADB_ROOT_PASSWORD: rustdesk_test_root
           MARIADB_DATABASE: rustdesk_api_testing
@@ -55,9 +55,9 @@ jobs:
       DB_URL: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
-          php-version: '8.5'
+          php-version: '8.6'
           extensions: pdo_mysql, mbstring, intl, gmp, bcmath, zip, gd, sockets, ldap
           coverage: none
       - name: Install dependencies
@@ -109,7 +109,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.23.0'
+          node-version: '24.24.0'
           cache: npm
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
@@ -169,7 +169,7 @@ jobs:
     needs: php
     services:
       mariadb:
-        image: mariadb:11.8.10@sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088
+        image: mariadb:11.8.10@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
         env:
           MARIADB_ROOT_PASSWORD: rustdesk_e2e_root
           MARIADB_DATABASE: rustdesk_api_e2e
@@ -198,9 +198,9 @@ jobs:
       RUSTDESK_AUTO_REGISTER: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
-          php-version: '8.5'
+          php-version: '8.6'
           extensions: pdo_mysql, mbstring, intl, gmp, bcmath, zip, gd, sockets, ldap
       - run: composer install --no-interaction --prefer-dist
       - name: Prepare app
@@ -270,7 +270,7 @@ jobs:
           PHP
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.23.0'
+          node-version: '24.24.0'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
@@ -464,8 +464,8 @@ jobs:
           fi
 
           docker run --rm --platform "$PLATFORM" --entrypoint php "$image" -r '
-            if (PHP_VERSION_ID < 80500 || PHP_VERSION_ID >= 80600) {
-                fwrite(STDERR, "Expected PHP 8.5.x.\n");
+            if (PHP_VERSION_ID < 80600 || PHP_VERSION_ID >= 80700) {
+                fwrite(STDERR, "Expected PHP 8.6.x.\n");
                 exit(1);
             }
 

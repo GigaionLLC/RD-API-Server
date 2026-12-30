@@ -1,5 +1,5 @@
 # Development toolchain stack — runs build/test commands inside a container
-# (PHP 8.5 + Composer + Node + Playwright) alongside MariaDB + Mailpit.
+# (PHP 8.6 + Composer + Node + Playwright) alongside MariaDB + Mailpit.
 # This is for development & CI (composer, artisan, tests, lint) — NOT the runtime image.
 # (For running the app itself, use the root docker-compose.yml or docker-compose.dev.yml.)
 #
@@ -144,7 +144,7 @@ services:
     command: ["sleep", "infinity"]
 
   db:
-    image: mariadb:11.8.10@sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088
+    image: mariadb:11.8.10@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
     environment:
       MARIADB_ROOT_PASSWORD: root
       MARIADB_DATABASE: rustdesk_api
@@ -163,7 +163,7 @@ services:
 
   test-db:
     profiles: ["test"]
-    image: mariadb:11.8.10@sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088
+    image: mariadb:11.8.10@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
     environment:
       MARIADB_ROOT_PASSWORD: rustdesk_test_root
       MARIADB_DATABASE: rustdesk_api_testing
@@ -180,7 +180,7 @@ services:
 
   e2e-db:
     profiles: ["e2e"]
-    image: mariadb:11.8.10@sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088
+    image: mariadb:11.8.10@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
     environment:
       MARIADB_ROOT_PASSWORD: rustdesk_e2e_root
       MARIADB_DATABASE: rustdesk_api_e2e
@@ -197,7 +197,7 @@ services:
 
   screenshot-db:
     profiles: ["screenshots"]
-    image: mariadb:11.8.10@sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088
+    image: mariadb:11.8.10@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
     environment:
       MARIADB_ROOT_PASSWORD: rustdesk_screenshots_root
       MARIADB_DATABASE: rustdesk_api_screenshots
@@ -214,7 +214,7 @@ services:
 
   # Mailpit: catch-all SMTP for testing the mail subsystem (UI on :8025, SMTP on :1025)
   mail:
-    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     ports:
       - "8025:8025"
       - "1025:1025"

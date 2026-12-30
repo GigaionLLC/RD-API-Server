@@ -34,7 +34,7 @@ rustdesk-api/                     (repo root becomes the Laravel app at parity)
 └─ docker/  Dockerfile  Dockerfile.toolchain  compose.toolchain.yml
 ```
 
-**Stack:** Laravel 13 (PHP 8.5) · Eloquent + migrations · Blade + jQuery 3 + Bootstrap 5 ·
+**Stack:** Laravel 13 (PHP 8.6) · Eloquent + migrations · Blade + jQuery 3 + Bootstrap 5 ·
 ApexCharts (charts) · Remix/Tabler icons (open‑source icon set) · Laravel Mail (SMTP) ·
 `pragmarx/google2fa` or `spomky-labs/otphp` (TOTP) · Sanctum‑style bearer tokens for the
 client API. MariaDB with InnoDB is the sole runtime, development, and verification database.
@@ -53,7 +53,7 @@ form‑row with inline save), and a small `app.js` (jQuery) for AJAX save + toas
 
 ## 3. Build / test environment (Docker)
 
-- `docker/Dockerfile.toolchain` — PHP 8.5 + `pdo_mysql`, intl, gmp, bcmath, zip, gd, sockets,
+- `docker/Dockerfile.toolchain` — PHP 8.6 + `pdo_mysql`, intl, gmp, bcmath, zip, gd, sockets,
   and opcache + Composer + Node 24 LTS + Playwright (Chromium) + a MariaDB client. Used for
   composer/artisan/phpunit/pint/phpstan/eslint and E2E.
 - `docker/compose.toolchain.yml` — `app` + persistent development `db` + `mail` (Mailpit), with

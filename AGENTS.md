@@ -9,7 +9,7 @@
 `rustdesk-api` — a self-hosted **API server for the RustDesk remote-desktop client**
 (address book, device/user management, login/OIDC/LDAP, audit logs, web admin, web client).
 
-Built in **PHP 8.5 / Laravel 13**, **English** throughout, with a from-scratch **HTML +
+Built in **PHP 8.6 / Laravel 13**, **English** throughout, with a from-scratch **HTML +
 jQuery + Bootstrap 5** dark dashboard (no Vue). It began as a port of an earlier Go server,
 which has been **retired** now that the PHP app reached and exceeded parity (the repo is now
 single-stack PHP).
@@ -28,7 +28,7 @@ single-stack PHP).
 ## Build & test (Docker toolchain — host has no Composer/Node)
 
 ```bash
-# one-time: build the toolchain image (PHP 8.5 + Composer + Node + Playwright + linters)
+# one-time: build the toolchain image (PHP 8.6 + Composer + Node + Playwright + linters)
 docker build -f docker/Dockerfile.toolchain -t rustdesk-api-php-toolchain .
 
 # dev stack (app + MariaDB + Mailpit)

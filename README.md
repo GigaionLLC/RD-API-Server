@@ -1,7 +1,7 @@
 # RD‑API‑Server
 
 **RD‑API‑Server** is a modern, self‑hosted **API server and admin console for
-the [RustDesk](https://rustdesk.com) remote‑desktop client** — built in **PHP 8.5 / Laravel**
+the [RustDesk](https://rustdesk.com) remote‑desktop client** — built in **PHP 8.6 / Laravel**
 with a clean **HTML + jQuery + Bootstrap 5** dark dashboard. Runs with one `docker compose`
 command, backed by MariaDB.
 
@@ -112,7 +112,7 @@ A quick look at the dark admin console — full set in the
 | RustDesk client | **1.4.9 or newer.** Older clients are not supported and have no legacy endpoints here; they are never blocked, just reported (device list badge + filter, Setup guide step). Change the floor with `RUSTDESK_MIN_CLIENT_VERSION` — see [docs/compatibility.md](docs/compatibility.md). |
 | rustdesk-server (`hbbs`/`hbbr`) | 1.1.16 (1.1.15 or newer for the browser viewer) |
 | Database | MariaDB 11.8 with InnoDB — the only supported database |
-| This server | Docker (bundled image) or PHP 8.5 + Composer for a source install |
+| This server | Docker (bundled image) or PHP 8.6 + Composer for a source install |
 
 ## 🚀 Quick start (production · Docker + MariaDB)
 
@@ -295,7 +295,7 @@ configuration.
 
 ## 🧱 Stack
 
-PHP 8.5 · Laravel 13 · Blade + jQuery + Bootstrap 5 (no SPA framework) · Eloquent ·
+PHP 8.6 · Laravel 13 · Blade + jQuery + Bootstrap 5 (no SPA framework) · Eloquent ·
 **MariaDB/InnoDB** · Nginx + PHP-FPM (runtime image) · Mailpit (dev SMTP) · Playwright (E2E).
 
 ## 🛠️ Development
@@ -379,7 +379,7 @@ an original, separate implementation and is distributed under the MIT License ab
 ## 🤖 AI‑enhanced project
 
 RD‑API‑Server is developed, modernized, and maintained with extensive use of AI coding agents.
-The PHP 8.5 / Laravel rewrite, the wire‑compatible client API, the Strategy/Settings‑push and
+The PHP 8.6 / Laravel rewrite, the wire‑compatible client API, the Strategy/Settings‑push and
 preset auto‑registration features, the security hardening, the test suites (PHPUnit +
 Playwright), and the documentation were all produced and verified with AI assistance. Agent and
 contributor guidance follows the **[AGENT.md](AGENT.md)** standard.
