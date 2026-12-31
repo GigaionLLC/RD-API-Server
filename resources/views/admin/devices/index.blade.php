@@ -551,7 +551,6 @@
         var $deleteButton = $('#bulkDelete');
         if ($deleteButton.length) {
             var deleteDialog = document.getElementById('bulkDeleteDialog');
-            var deleteModal = new bootstrap.Modal(deleteDialog);
             var $confirmInput = $('#bulkDeleteConfirm');
             var $run = $('#bulkDeleteRun');
 
@@ -561,7 +560,7 @@
                 $('#bulkDeleteSummary').text('This deletes ' + countLabel(applyAll ? total : ids.length) + '.');
                 $confirmInput.val('');
                 $run.prop('disabled', true);
-                deleteModal.show();
+                RD.showModal(deleteDialog);
             });
 
             $confirmInput.on('input', function () {
@@ -570,7 +569,7 @@
 
             $run.on('click', function () {
                 if ($confirmInput.val() !== 'DELETE') { return; }
-                deleteModal.hide();
+                RD.closeModal(deleteDialog);
                 submitBulk({
                     url: @json(route('admin.devices.bulk-delete')),
                     method: 'DELETE',

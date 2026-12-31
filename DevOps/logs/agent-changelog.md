@@ -3,12 +3,32 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-31 19:50] - Follow-up: modal backdrop drag and chained confirmation safety
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `public/assets/js/app.js` (backdrop dismissal remembers the mousedown and only closes when mousedown and click both land on the `.modal` content box, excluding scrollbars, and respects `static`/`false` from the Bootstrap instance config; confirmation accept marks confirmed and starts closing before resolving so a chained confirmation opened from `.done` is not closed by the previous request)
+- `e2e/dialog-race.spec.ts` (real-mouse tests: drag inside modal to backdrop keeps it open and preserves input, press/release on backdrop closes settled and opening modals, drag on confirmation stays unresolved, instance-configured static backdrop respected, chained confirmation stays open and resolves by its own button)
+- `CHANGELOG.md`
+- `Wiki/core/06-design-system.md`
+**Database/API Changes:** None
+**Summary:** Addresses review regressions on PR #140: a text selection drag from inside a modal to the backdrop no longer dismisses it, instance-level static backdrops are honoured, and a confirmation opened synchronously from an accept callback stays open for its own answer.
+
 ## [2026-12-31 19:46] - Make CBOR DoS timing regression test robust
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**
 - `tests/Feature/PasskeyCborDosTest.php` (~160 kB nested-key document, 1.0 s bound)
 **Database/API Changes:** None
 **Summary:** Enlarges the GHSA-g5f9-xc77-6mhq timing payload from ~14 kB to ~160 kB so cbor-php 3.5.1 takes 4.31 s (registration) and 4.82 s (known credential sign-in), over 3x the 1.0 s bound, while 3.5.2 takes 0.046 s / 0.028 s (well under 0.1 s) and stays under the 512 MB test memory limit.
+
+## [2026-12-31 19:18] - Fix confirmation dialogs dismissed or accepted while opening
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `public/assets/js/app.js` (shared transition-safe `closeModal`/`showModal` helpers; Escape, `data-bs-dismiss` clicks, backdrop and confirm accept use them; persistent confirmation dialog handlers with owner/pending request state and tokenised one-shot transition handlers)
+- `resources/views/admin/devices/index.blade.php` (bulk delete modal uses `RD.showModal`/`RD.closeModal`)
+- `e2e/dialog-race.spec.ts` (new deterministic race tests: early Cancel/X, early accept, cancel-never-true, nested opening parent, stale handler reuse, request while closing, other `data-bs-dismiss` modal)
+- `CHANGELOG.md`
+**Database/API Changes:** None (browser interaction fix only)
+**Summary:** Bootstrap 5.3 Modal.hide()/show() return early while transitioning, so clicks during the opening animation left confirmation dialogs stuck or allowed a cancelled dialog to resolve true; one shared event-driven close/show path now queues the action for `shown`/`hidden`, tokenises requests so stale handlers cannot affect a later dialog, settles early cancel once as false, and keeps focus restore, type-to-confirm, reduced-motion and Escape behaviour; all new race tests failed on main and pass with the fix.
 
 ## [2026-12-31 02:25] - Upgrade web-auth/webauthn-lib to 6.0.1
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
