@@ -22,9 +22,6 @@ return [
     */
     'rp_id' => env('WEBAUTHN_RP_ID', $appHost !== '' ? $appHost : 'localhost'),
 
-    /* Shown by the authenticator/browser when the account is created. */
-    'rp_name' => env('WEBAUTHN_RP_NAME', 'RD-API-Server'),
-
     /*
     | Origins accepted in the client data. WebAuthn requires a secure context: HTTPS in
     | production, or http://localhost / http://127.0.0.1 in development. Comma-separate

@@ -3,6 +3,16 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-31 02:25] - Upgrade web-auth/webauthn-lib to 6.0.1
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `composer.json`, `composer.lock` (web-auth/webauthn-lib 5.4.4 -> 6.0.1; 6.0.1 has no source change in the split library package)
+- `app/Services/PasskeyService.php` (RP entity takes RP ID only; fail closed when allowed origins is empty), `config/webauthn.php` (remove rp_name)
+- `tests/Feature/AdminPasskeyTest.php` (wrong origin/RP ID, expired challenges, three signature cases, backwards counter, empty allowed origins), `tests/Feature/PasskeyLegacyCompatibilityTest.php` (new), `tests/Fixtures/SoftwareAuthenticator.php`, `tests/Fixtures/webauthn/` (fixtures from 5.4.4 and 5.3.19)
+- `CHANGELOG.md`
+**Database/API Changes:** None (no schema or stored format change)
+**Summary:** Upgrades passkey verification to web-auth/webauthn-lib 6.0.1 (no source change in the split library package from 6.0.0); existing 5.4.4 and 5.3.19 passkeys keep signing in and rollback was verified with both old validators; drops the removed RP name and fails closed on an empty origin allowlist.
+
 ## [2026-12-31 19:12] - Fix CBOR denial-of-service advisory (cbor-php 3.5.2)
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**

@@ -36,7 +36,25 @@ final class SoftwareAuthenticator
     public function __construct(
         private readonly string $rpId = 'localhost',
         private readonly string $origin = 'http://localhost',
+        ?string $privateKeyPem = null,
+        ?string $credentialId = null,
+        ?string $userHandle = null,
+        int $signCount = 0,
     ) {
+        if ($privateKeyPem !== null) {
+            $key = openssl_pkey_get_private($privateKeyPem);
+            if ($key === false) {
+                throw new RuntimeException('The test authenticator could not load its P-256 key.');
+            }
+
+            $this->privateKey = $key;
+            $this->credentialId = $credentialId !== null ? self::decode($credentialId) : random_bytes(32);
+            $this->userHandle = $userHandle ?? '';
+            $this->signCount = max(0, $signCount);
+
+            return;
+        }
+
         $key = openssl_pkey_new([
             'private_key_type' => OPENSSL_KEYTYPE_EC,
             'curve_name' => 'prime256v1',
@@ -46,7 +64,31 @@ final class SoftwareAuthenticator
         }
 
         $this->privateKey = $key;
-        $this->credentialId = random_bytes(32);
+        $this->credentialId = $credentialId !== null ? self::decode($credentialId) : random_bytes(32);
+        $this->userHandle = $userHandle ?? '';
+        $this->signCount = max(0, $signCount);
+    }
+
+    /**
+     * Rebuild the authenticator that owns a credential row stored by an earlier release.
+     *
+     * @param  array<string, mixed>  $credential  a stored credential (id, user handle and counter as
+     *                                            the server persists them)
+     */
+    public static function fromStoredCredential(
+        array $credential,
+        string $privateKeyPem,
+        string $rpId = 'localhost',
+        string $origin = 'http://localhost',
+    ): self {
+        return new self(
+            $rpId,
+            $origin,
+            $privateKeyPem,
+            (string) $credential['credential_id'],
+            is_string($credential['user_handle'] ?? null) ? $credential['user_handle'] : null,
+            (int) ($credential['sign_count'] ?? 0),
+        );
     }
 
     /**
@@ -85,9 +127,11 @@ final class SoftwareAuthenticator
      *
      * @param  array<string, mixed>  $options  the request options the application returned
      * @param  bool  $userVerified  false models a security key without a PIN (presence only)
+     * @param  string|null  $signedPayload  replace the signed bytes without changing the response
+     *                                      (a well-formed signature over different data)
      * @return array<string, mixed>
      */
-    public function assertion(array $options, bool $userVerified = true): array
+    public function assertion(array $options, bool $userVerified = true, ?string $signedPayload = null): array
     {
         $challenge = (string) ($options['challenge'] ?? '');
         $clientDataJSON = $this->clientData('webauthn.get', $challenge);
@@ -97,7 +141,7 @@ final class SoftwareAuthenticator
 
         $signature = '';
         $signed = openssl_sign(
-            $authenticatorData.hash('sha256', $clientDataJSON, true),
+            $signedPayload ?? $authenticatorData.hash('sha256', $clientDataJSON, true),
             $signature,
             $this->privateKey,
             OPENSSL_ALGO_SHA256,
@@ -123,6 +167,41 @@ final class SoftwareAuthenticator
     public function encodedCredentialId(): string
     {
         return $this->encode($this->credentialId);
+    }
+
+    public function encodedUserHandle(): string
+    {
+        return $this->userHandle;
+    }
+
+    public function privateKeyPem(): string
+    {
+        $pem = '';
+        if (! openssl_pkey_export($this->privateKey, $pem)) {
+            throw new RuntimeException('The test authenticator could not export its P-256 key.');
+        }
+
+        return $pem;
+    }
+
+    /**
+     * Rewind the signature counter, to model a cloned or reset authenticator.
+     */
+    public function setSignCount(int $signCount): void
+    {
+        $this->signCount = max(0, $signCount);
+    }
+
+    private static function decode(string $encoded): string
+    {
+        $padded = strtr($encoded, '-_', '+/');
+        $padded .= str_repeat('=', (4 - strlen($padded) % 4) % 4);
+        $decoded = base64_decode($padded, true);
+        if ($decoded === false) {
+            throw new RuntimeException('The test value is not valid base64url.');
+        }
+
+        return $decoded;
     }
 
     /**
