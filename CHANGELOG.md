@@ -15,17 +15,11 @@ notes.
   ApexCharts 4.7.0 (from 3.54.1, MIT). ApexCharts remains on 4.7.0 because 5.0.0 and later are
   under a dual licence with a $2M revenue/budget threshold and paid commercial/OEM terms rather
   than a permissive open-source licence.
-- **Static asset revalidation:** production Nginx serves `/assets/` with `Cache-Control:
-  no-cache` and ETag/Last-Modified revalidation instead of immutable caching, so a browser
-  revalidates and receives an upgraded vendor file on its next request without changing the
-  stable asset URLs.
-
-### Fixed
-- The `/assets/` cache location is a plain prefix location, so the existing dotfile and PHP
-  deny rules still apply beneath it; the runtime smoke test proves that real `/assets/.probe`,
-  `/assets/sub/.probe`, `/assets/probe.php` and `/assets/probe.php/x` files return 404 without
-  their content, `viewer.html` stays 404, and a normal asset returns 200 with `Cache-Control:
-  no-cache` + ETag and 304 on `If-None-Match`.
+- **Static asset revalidation:** 1.11.0 sent no `Cache-Control` header for `/assets/`, so
+  browsers used heuristic freshness. Production Nginx now serves `/assets/` with
+  `Cache-Control: no-cache` and ETag/Last-Modified revalidation, so a browser revalidates and
+  receives an upgraded vendor file on its next request without changing the stable asset URLs;
+  the dotfile and PHP deny rules still apply beneath it (runtime smoke test).
 
 ## [1.11.0] - 2026-12-31
 

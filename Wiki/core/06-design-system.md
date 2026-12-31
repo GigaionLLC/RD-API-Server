@@ -263,11 +263,12 @@ The admin and authentication layouts must reference these local assets with Lara
 page-local so non-chart pages do not pay its download cost.
 
 Local asset URLs stay unhashed (`asset('assets/...')`; the trusted-proxy feature test pins the
-exact admin login URLs for Bootstrap CSS and jQuery). To make sure a browser does not keep an
-old cached vendor or application file after an upgrade, the production Nginx runtime serves
-`/assets/` with `Cache-Control: no-cache` alongside ETag/Last-Modified exact revalidation, so
-each use revalidates and a replaced file is fetched on the first request after deployment —
-never immutable caching. Vendored JavaScript files that need no packaging transform (jQuery,
+exact admin login URLs for Bootstrap CSS and jQuery). 1.11.0 sent no `Cache-Control` header for
+`/assets/`, so browsers fell back to heuristic freshness. To make sure a browser does not keep
+an old cached vendor or application file after an upgrade, the production Nginx runtime now
+serves `/assets/` with `Cache-Control: no-cache` alongside ETag/Last-Modified exact
+revalidation, so each use revalidates and a replaced file is fetched on the first request
+after deployment. Vendored JavaScript files that need no packaging transform (jQuery,
 ApexCharts) are copied as raw bytes so `npm run check:vendor` enforces a byte-for-byte match
 with the locked npm release.
 

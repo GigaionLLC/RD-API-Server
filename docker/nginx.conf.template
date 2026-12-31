@@ -36,8 +36,9 @@ http {
     send_timeout 300s;
 
     # Static assets use Nginx ETag/Last-Modified revalidation. The filenames are not
-    # content-hashed, so the /assets/ location below sends Cache-Control: no-cache (revalidate
-    # every use) and this runtime deliberately never adds immutable cache directives.
+    # content-hashed and 1.11.0 sent no Cache-Control header (browser heuristic freshness), so
+    # the /assets/ location below now sends Cache-Control: no-cache (revalidate every use);
+    # never add immutable cache directives here.
     etag on;
     if_modified_since exact;
 
