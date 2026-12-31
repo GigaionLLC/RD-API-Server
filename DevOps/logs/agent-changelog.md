@@ -13,6 +13,15 @@ Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 **Database/API Changes:** None (browser interaction fix only)
 **Summary:** Bootstrap 5.3 Modal.hide()/show() return early while transitioning, so clicks during the opening animation left confirmation dialogs stuck or allowed a cancelled dialog to resolve true; one shared event-driven close/show path now queues the action for `shown`/`hidden`, tokenises requests so stale handlers cannot affect a later dialog, settles early cancel once as false, and keeps focus restore, type-to-confirm, reduced-motion and Escape behaviour; all new race tests failed on main and pass with the fix.
 
+## [2026-12-31 19:12] - Fix CBOR denial-of-service advisory (cbor-php 3.5.2)
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `composer.lock` (spomky-labs/cbor-php 3.5.1 -> 3.5.2 only)
+- `tests/Feature/PasskeyCborDosTest.php` (new: nested-key maps in registration and known-credential sign-in refused quickly; unknown credential id refused before CBOR decoding)
+- `Wiki/core/15-security.md`, `CHANGELOG.md`
+**Database/API Changes:** None
+**Summary:** Upgrades spomky-labs/cbor-php to 3.5.2 for GHSA-g5f9-xc77-6mhq (denial of service only; signed-in registration or a known registered credential id required), with timing regression tests (0.44-0.48 s before, 0.01-0.03 s after).
+
 ## [2026-12-31 02:15] - Fix Permissions-Policy blocking passkey prompts
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**

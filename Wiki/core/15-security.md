@@ -647,6 +647,10 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   guards two-factor changes, is hidden for `force_sso` accounts, is capped at ten credentials per
   account, and resolves credentials through the account's own relation so one operator's passkey
   can never be proved against another's account.
+- WebAuthn CBOR is decoded only during registration (signed-in operator) or assertion handling
+  after `resolveCredential` matches a stored credential id; an unknown credential id is refused
+  before any CBOR decoding. `spomky-labs/cbor-php` 3.5.2 fixes GHSA-g5f9-xc77-6mhq, where maps
+  nested through their keys made decoding take seconds or exhaust memory.
 
 ## Sensitive Action Confirmation Boundary
 
