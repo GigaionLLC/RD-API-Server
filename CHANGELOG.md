@@ -10,6 +10,22 @@ notes.
 - **PHPUnit 13.5.7** (from 12.5.52) for the test suite; PHPUnit 13 requires PHP >=8.4.1 (the
   project is on 8.6) and needed no test changes. `nunomaduro/collision` moves to 8.10.0; licence
   unchanged (BSD-3-Clause).
+- **Admin browser libraries:** jQuery 4.1.0 (from 3.8.0, MIT; the removed `$.isArray` and
+  `$.trim` calls are replaced with standard JavaScript, and Bootstrap 5.3.9 needs no change) and
+  ApexCharts 4.7.0 (from 3.54.1, MIT). ApexCharts remains on 4.7.0 because 5.0.0 and later are
+  under a dual licence with a $2M revenue/budget threshold and paid commercial/OEM terms rather
+  than a permissive open-source licence.
+- **Static asset revalidation:** production Nginx serves `/assets/` with `Cache-Control:
+  no-cache` and ETag/Last-Modified revalidation instead of immutable caching, so a browser
+  revalidates and receives an upgraded vendor file on its next request without changing the
+  stable asset URLs.
+
+### Fixed
+- The `/assets/` cache location is a plain prefix location, so the existing dotfile and PHP
+  deny rules still apply beneath it; the runtime smoke test proves that real `/assets/.probe`,
+  `/assets/sub/.probe`, `/assets/probe.php` and `/assets/probe.php/x` files return 404 without
+  their content, `viewer.html` stays 404, and a normal asset returns 200 with `Cache-Control:
+  no-cache` + ETag and 304 on `If-None-Match`.
 
 ## [1.11.0] - 2026-12-31
 

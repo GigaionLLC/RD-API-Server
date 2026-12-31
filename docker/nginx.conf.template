@@ -73,8 +73,10 @@ __NGINX_WS_MAP__
 
         # Assets keep stable, unhashed filenames. Force conditional revalidation on every use
         # instead of heuristic freshness, so a vendor upgrade is fetched on the next request
-        # after deployment; never mark these immutable.
-        location ^~ /assets/ {
+        # after deployment; never mark these immutable. This is a plain prefix location (no
+        # `^~`) so the regular-expression locations still win: dotfiles and .php paths below
+        # /assets/ stay 404, and the exact viewer.html denial above still applies.
+        location /assets/ {
             add_header Cache-Control "no-cache" always;
             try_files $uri =404;
         }

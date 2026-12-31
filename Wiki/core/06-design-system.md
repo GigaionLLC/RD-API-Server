@@ -272,11 +272,22 @@ ApexCharts) are copied as raw bytes so `npm run check:vendor` enforces a byte-fo
 with the locked npm release.
 
 jQuery is pinned to 4.1.0. ApexCharts is deliberately pinned to **4.7.0**, the last release
-under a permissive licence (MIT): 5.0.0 and every later release ship a dual licence with a
-$2M revenue/budget/funding threshold, paid commercial/OEM terms and redistribution limits (see
-<https://raw.githubusercontent.com/apexcharts/apexcharts.js/v8.10.2/LICENSE.md>). Do not take a
-5.x+ ApexCharts upgrade without a licence review; compatible permissively licensed alternatives
-include Apache ECharts (Apache-2.0) and Chart.js (MIT).
+under a permissive licence (MIT). ApexCharts 8.10.2's `LICENSE.md`
+(<https://raw.githubusercontent.com/apexcharts/apexcharts.js/v8.10.2/LICENSE.md>) offers its
+"Community License (Free)" to "individuals, non-profits, educators, and small businesses whose
+annual revenue, operating budget, funding, or equivalent financial resources are less than
+$2 million USD", forbids "Shipping it inside a product you distribute to customers, or a hosted
+product where users build, customize, or configure charts, which needs the OEM License below
+whatever your size, unless it is a free open-source project", and adds that an organization
+reaching "$2M USD or more on any of those measures" "must purchase one of our paid licenses".
+The 5.0.0 `LICENSE` file already carried the same dual model ("For individuals, non-profits,
+educators, and small businesses with less than $2 million USD in annual revenue."; "Required if
+you or your affiliated organization earns $2 million USD or more per year."), even though npm's
+5.0.0 registry metadata still declares `"license": "MIT"` — an automatic updater that trusts npm
+metadata can be fooled by that, while the shipped LICENSE file is not MIT. Do not take a 5.x+
+ApexCharts upgrade without a licence review; Dependabot's global npm semver-major ignore already
+covers ApexCharts >= 5. Compatible permissively licensed alternatives include Apache ECharts
+(Apache-2.0) and Chart.js (MIT).
 
 ## Verification expectations
 
