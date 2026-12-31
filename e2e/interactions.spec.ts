@@ -129,8 +129,12 @@ test('device group combobox adds and removes multi-value chips', async ({ page }
     await page.getByRole('button', { name: `Delete the ${deviceGroupName} device group` }).click();
     const deviceGroupDialog = page.getByRole('dialog', { name: 'Delete device group' });
     await expect(deviceGroupDialog).toBeVisible();
-    // The first group in a fresh database becomes the default, so deletion asks for its name.
-    await deviceGroupDialog.getByRole('textbox', { name: /Type .* to confirm/ }).fill(deviceGroupName);
+    // The dialog asks for the group name when it is the default; other tests may already have
+    // created a default group in this shared database, so fill it only when it is present.
+    const deviceGroupTyped = deviceGroupDialog.getByRole('textbox', { name: /Type .* to confirm/ });
+    if (await deviceGroupTyped.count()) {
+        await deviceGroupTyped.fill(deviceGroupName);
+    }
     await Promise.all([
         page.waitForURL(/\/admin\/device-groups$/, { waitUntil: 'domcontentloaded' }),
         deviceGroupDialog.getByRole('button', { name: 'Delete group' }).click({ noWaitAfter: true }),
@@ -140,10 +144,15 @@ test('device group combobox adds and removes multi-value chips', async ({ page }
     await page.goto('/admin/groups', { waitUntil: 'domcontentloaded' });
     await uiReady(page);
     await page.getByRole('button', { name: `Delete the ${groupName} user group` }).click();
-    await expect(page.getByRole('dialog', { name: 'Delete user group' })).toBeVisible();
+    const userGroupDialog = page.getByRole('dialog', { name: 'Delete user group' });
+    await expect(userGroupDialog).toBeVisible();
+    const userGroupTyped = userGroupDialog.getByRole('textbox', { name: /Type .* to confirm/ });
+    if (await userGroupTyped.count()) {
+        await userGroupTyped.fill(groupName);
+    }
     await Promise.all([
         page.waitForURL(/\/admin\/groups$/, { waitUntil: 'domcontentloaded' }),
-        page.getByRole('dialog', { name: 'Delete user group' }).getByRole('button', { name: 'Delete group' }).click({ noWaitAfter: true }),
+        userGroupDialog.getByRole('button', { name: 'Delete group' }).click({ noWaitAfter: true }),
     ]);
     await expect(page.locator('tbody tr', { hasText: groupName })).toHaveCount(0);
 });
