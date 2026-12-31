@@ -2,8 +2,9 @@
 # published (repository setting); these weekly runs keep versions and pinned
 # image digests from drifting. Minor/patch bumps are grouped per ecosystem to
 # keep the PR count low; every PR still has to pass the full CI gate set.
-# Major versions (jQuery 4, MariaDB 13, PHPUnit 13, Node 26, ...) are
-# migrations, not maintenance: they are ignored here and planned by hand.
+# Major versions (jQuery 4, ApexCharts 5+ (non-permissive licence despite the old npm metadata),
+# MariaDB 13, PHPUnit 13, Node 26, ...) are migrations, not maintenance: they are ignored here
+# and planned by hand.
 # Advisories against an ignored major still raise Dependabot alerts.
 # The PHP images additionally hold their minor line — see the docker entry.
 version: 2

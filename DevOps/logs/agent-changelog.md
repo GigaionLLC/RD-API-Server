@@ -3,15 +3,24 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
-## [2026-12-31 02:25] - Upgrade web-auth/webauthn-lib to 6.0.0
+## [2026-12-31 02:25] - Upgrade web-auth/webauthn-lib to 6.0.1
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**
-- `composer.json`, `composer.lock` (web-auth/webauthn-lib 5.4.4 -> 6.0.0)
+- `composer.json`, `composer.lock` (web-auth/webauthn-lib 5.4.4 -> 6.0.1; 6.0.1 has no source change in the split library package)
 - `app/Services/PasskeyService.php` (RP entity takes RP ID only; fail closed when allowed origins is empty), `config/webauthn.php` (remove rp_name)
 - `tests/Feature/AdminPasskeyTest.php` (wrong origin/RP ID, expired challenges, three signature cases, backwards counter, empty allowed origins), `tests/Feature/PasskeyLegacyCompatibilityTest.php` (new), `tests/Fixtures/SoftwareAuthenticator.php`, `tests/Fixtures/webauthn/` (fixtures from 5.4.4 and 5.3.19)
 - `CHANGELOG.md`
 **Database/API Changes:** None (no schema or stored format change)
-**Summary:** Upgrades passkey verification to web-auth/webauthn-lib 6.0.0; existing 5.4.4 and 5.3.19 passkeys keep signing in and rollback was verified with both old validators; drops the removed RP name and fails closed on an empty origin allowlist.
+**Summary:** Upgrades passkey verification to web-auth/webauthn-lib 6.0.1 (no source change in the split library package from 6.0.0); existing 5.4.4 and 5.3.19 passkeys keep signing in and rollback was verified with both old validators; drops the removed RP name and fails closed on an empty origin allowlist.
+
+## [2026-12-31 19:12] - Fix CBOR denial-of-service advisory (cbor-php 3.5.2)
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `composer.lock` (spomky-labs/cbor-php 3.5.1 -> 3.5.2 only)
+- `tests/Feature/PasskeyCborDosTest.php` (new: nested-key maps in registration and known-credential sign-in refused quickly; unknown credential id refused before CBOR decoding)
+- `Wiki/core/15-security.md`, `CHANGELOG.md`
+**Database/API Changes:** None
+**Summary:** Upgrades spomky-labs/cbor-php to 3.5.2 for GHSA-g5f9-xc77-6mhq (denial of service only; signed-in registration or a known registered credential id required), with timing regression tests (0.44-0.48 s before, 0.01-0.03 s after).
 
 ## [2026-12-31 02:15] - Fix Permissions-Policy blocking passkey prompts
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
@@ -29,6 +38,29 @@ Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 - `CHANGELOG.md`
 **Database/API Changes:** None
 **Summary:** Upgrades the test runner from PHPUnit 12.5.52 to 13.5.7 with no test changes; 1553 passed, 7 skipped and 12118 assertions before and after.
+
+## [2026-12-31 01:55] - ApexCharts 4.7.0 (last MIT release) after licence gate
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `package.json`, `package-lock.json` (apexcharts 3.54.1 -> 4.7.0, MIT)
+- `scripts/copy-admin-vendor.mjs` (ApexCharts copied as raw bytes; bundled dependency licences now the 4.x `@svgdotjs/*` packages)
+- `public/assets/vendor/apexcharts/apexcharts.min.js`, `public/assets/vendor/THIRD_PARTY_NOTICES.txt`, `public/assets/vendor/licenses/svg-*.txt` (regenerated; apexcharts.min.js byte-identical to npm dist, sha256 `c46de876c375aab3fbc23d82418f7d77251403335808983d2b832d4a38481948`; removed unused svg-easing/svg-pathmorphing notices)
+- `Wiki/core/06-design-system.md` (licence-gate pin note), `e2e/interactions.spec.ts` (dashboard chart render + theme-toggle test)
+**Database/API Changes:** None
+**Summary:** Latest ApexCharts 8.10.2 (and every 5.x+ release) fails the public-repo licence gate (dual licence with $2M revenue/budget cap, paid commercial/OEM terms and redistribution limits), so this stays on the newest permissively licensed release, 4.7.0 (MIT, 3.54.1 -> 4.7.0); no OSV advisories affect 4.7.0 (CVE-2021-23327 affects only <3.24.0); OSS alternatives noted: Apache ECharts (Apache-2.0), Chart.js (MIT).
+
+## [2026-12-31 01:50] - jQuery 4.1.0 with revalidation cache policy
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `package.json`, `package-lock.json` (jquery 3.8.0 -> 4.1.0, MIT)
+- `public/assets/js/app.js` (`$.isArray` -> `Array.isArray`, `$.trim` -> `String.prototype.trim`; the only removed jQuery 4 APIs in our code)
+- `scripts/copy-admin-vendor.mjs` (jQuery copied as raw bytes so the vendor check enforces byte-for-byte npm equality)
+- `public/assets/vendor/jquery/jquery.min.js`, `public/assets/vendor/THIRD_PARTY_NOTICES.txt` (generated; byte-identical to npm dist, sha256 `86346f3e414b3b52466453171abcdda46e9396c1c3ca3a783d07aa2d645c3339`)
+- `docker/nginx.conf.template` (`/assets/` sends `Cache-Control: no-cache` with ETag/Last-Modified exact revalidation; URLs stay unhashed because existing PHP feature tests pin the exact login-page asset URLs)
+- `Wiki/core/06-design-system.md`, `docs/modernization/07-rewrite-plan-php.md` (cache revalidation policy, jQuery 4 stack line)
+- `e2e/interactions.spec.ts` (new interactive-path tests and console-error crawl of every admin page)
+**Database/API Changes:** None
+**Summary:** Upgrades the full jQuery build from 3.8.0 to 4.1.0 after auditing removed APIs (only `$.isArray`/`$.trim` in app.js; Bootstrap 5.3.9 has no jQuery dependency or version check), replaces them, serves a byte-identical npm jQuery and makes browsers revalidate `/assets/` (no stale cached file after an upgrade) without changing the URLs pinned by PHP tests, and confirms via a scratch-copy jQuery Migrate 4 run that the UI raises no JQMIGRATE warnings (migrate is not shipped).
 
 ## [2026-12-31 01:45] - ESLint 10 with current companion packages
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)

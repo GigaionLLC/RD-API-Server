@@ -19,10 +19,12 @@ const runtimeAssets = [
     {
         source: 'node_modules/jquery/dist/jquery.min.js',
         destination: 'jquery/jquery.min.js',
+        binary: true,
     },
     {
         source: 'node_modules/apexcharts/dist/apexcharts.min.js',
         destination: 'apexcharts/apexcharts.min.js',
+        binary: true,
     },
     {
         source: 'node_modules/remixicon/fonts/remixicon.css',
@@ -45,13 +47,11 @@ const runtimePackages = [
     { name: 'remixicon', purpose: 'Remix Icon CSS and WOFF2 font', license: 'License', destination: 'remixicon.txt' },
     { name: 'apexcharts', purpose: 'ApexCharts JavaScript', license: 'LICENSE', destination: 'apexcharts.txt' },
     { name: '@yr/monotone-cubic-spline', purpose: 'bundled into ApexCharts', license: 'LICENSE', destination: 'monotone-cubic-spline.txt' },
-    { name: 'svg.js', purpose: 'bundled into ApexCharts', license: 'LICENSE.txt', destination: 'svg-js.txt' },
-    { name: 'svg.draggable.js', purpose: 'bundled into ApexCharts', license: 'LICENSE', destination: 'svg-draggable-js.txt' },
-    { name: 'svg.easing.js', purpose: 'bundled into ApexCharts', license: 'LICENSE', destination: 'svg-easing-js.txt' },
-    { name: 'svg.filter.js', purpose: 'bundled into ApexCharts', license: 'LICENSE', destination: 'svg-filter-js.txt' },
-    { name: 'svg.pathmorphing.js', purpose: 'bundled into ApexCharts', license: 'LICENSE', destination: 'svg-pathmorphing-js.txt' },
-    { name: 'svg.resize.js', purpose: 'bundled into ApexCharts', license: 'LICENSE', destination: 'svg-resize-js.txt' },
-    { name: 'svg.select.js', purpose: 'bundled into ApexCharts', license: 'LICENSE', destination: 'svg-select-js.txt' },
+    { name: '@svgdotjs/svg.js', purpose: 'bundled into ApexCharts', license: 'LICENSE.txt', destination: 'svg-js.txt' },
+    { name: '@svgdotjs/svg.draggable.js', purpose: 'bundled into ApexCharts', license: 'LICENSE', destination: 'svg-draggable-js.txt' },
+    { name: '@svgdotjs/svg.filter.js', purpose: 'bundled into ApexCharts', license: 'LICENSE', destination: 'svg-filter-js.txt' },
+    { name: '@svgdotjs/svg.resize.js', purpose: 'bundled into ApexCharts', license: 'LICENSE', destination: 'svg-resize-js.txt' },
+    { name: '@svgdotjs/svg.select.js', purpose: 'bundled into ApexCharts', license: 'LICENSE', destination: 'svg-select-js.txt' },
 ];
 
 const developmentOnlyPackages = [

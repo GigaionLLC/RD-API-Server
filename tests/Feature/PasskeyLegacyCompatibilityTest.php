@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 /**
  * Credentials registered by the releases that shipped web-auth/webauthn-lib 5.4.4 and 5.3.19
- * (release 1.10.0) must keep signing in after the upgrade to 6.0.0. Each fixture is a real
+ * (release 1.10.0) must keep signing in after the upgrade to 6.0.1. Each fixture is a real
  * credential row captured from that library version, together with the private key its
  * software authenticator still holds.
  */

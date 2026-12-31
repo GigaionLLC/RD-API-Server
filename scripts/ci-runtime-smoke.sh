@@ -231,6 +231,9 @@ docker run --rm --platform "$platform" --entrypoint sh "$image" -eu -c '
     test -z "$(find /usr/bin -maxdepth 1 -name "*gcc-[0-9]*" -print -quit)"
     test -z "$(find /usr/bin -maxdepth 1 -name "*g++-[0-9]*" -print -quit)"
     ! dpkg-query -W linux-libc-dev >/dev/null 2>&1
+    ! test -e /var/www/html/public/assets/.probe
+    ! test -e /var/www/html/public/assets/sub/.probe
+    ! test -e /var/www/html/public/assets/probe.php
 '
 
 # Runtime tuning must fail before the entrypoint can wait for or mutate a database.
@@ -317,10 +320,55 @@ expected_version="$(sed -n "s/^[[:space:]]*'version'[[:space:]]*=>[[:space:]]*'\
 curl -fsS "${proxy_headers[@]}" "$base_url/api/version" \
     | jq -e --arg version "$expected_version" '.version == $version' >/dev/null
 
-curl -fsS -D "$work_dir/css.headers" -o "$work_dir/theme.css" \
-    "${proxy_headers[@]}" "$base_url/assets/css/theme-dark.css"
+css_status="$(curl -sS -D "$work_dir/css.headers" -o "$work_dir/theme.css" -w '%{http_code}' \
+    "${proxy_headers[@]}" "$base_url/assets/css/theme-dark.css")"
+[ "$css_status" = 200 ] \
+    || fail "Expected the static theme stylesheet to return 200, received $css_status."
 grep -Eiq '^content-type:[[:space:]]*text/css' "$work_dir/css.headers" \
     || fail 'The static theme stylesheet has the wrong content type.'
+grep -Eiq '^cache-control:[[:space:]]*no-cache([[:space:]]|,|$)' "$work_dir/css.headers" \
+    || fail 'The static theme stylesheet is missing Cache-Control: no-cache.'
+css_etag="$(tr -d '\r' < "$work_dir/css.headers" | sed -n 's/^[Ee][Tt][Aa][Gg]:[[:space:]]*//p' | head -n 1)"
+[ -n "$css_etag" ] || fail 'The static theme stylesheet is missing an ETag.'
+css_not_modified="$(curl -sS -D "$work_dir/css-304.headers" -o /dev/null -w '%{http_code}' \
+    "${proxy_headers[@]}" -H "If-None-Match: $css_etag" "$base_url/assets/css/theme-dark.css")"
+[ "$css_not_modified" = 304 ] \
+    || fail "Expected a conditional request for the theme stylesheet to return 304, received $css_not_modified."
+
+# Real files under /assets/, created only in the running container's writable layer after the
+# image check above asserted they are absent from the image. They prove the plain /assets/
+# prefix location does not bypass the dotfile or PHP deny regex locations.
+probe_marker='rd-runtime-assets-probe'
+docker exec "$app_name" sh -eu -c "
+    mkdir -p /var/www/html/public/assets/sub
+    printf '%s' '${probe_marker}-dotfile' > /var/www/html/public/assets/.probe
+    printf '%s' '${probe_marker}-subdotfile' > /var/www/html/public/assets/sub/.probe
+    printf '%s' '<?php echo \"${probe_marker}-php\";' > /var/www/html/public/assets/probe.php
+"
+for probe_path in '/assets/.probe' '/assets/sub/.probe' '/assets/probe.php' '/assets/probe.php/x'; do
+    probe_status="$(curl -sS -D "$work_dir/probe.headers" -o "$work_dir/probe.body" -w '%{http_code}' \
+        "${proxy_headers[@]}" "$base_url$probe_path")"
+    [ "$probe_status" = 404 ] \
+        || fail "Expected $probe_path to return 404, received $probe_status."
+    ! grep -Fq "$probe_marker" "$work_dir/probe.body" \
+        || fail "$probe_path returned probe file content instead of 404."
+done
+docker exec "$app_name" sh -eu -c '
+    rm -f /var/www/html/public/assets/.probe /var/www/html/public/assets/sub/.probe /var/www/html/public/assets/probe.php
+    rmdir /var/www/html/public/assets/sub
+'
+docker exec "$app_name" sh -eu -c '
+    ! test -e /var/www/html/public/assets/.probe
+    ! test -e /var/www/html/public/assets/sub
+    ! test -e /var/www/html/public/assets/probe.php
+' || fail 'The /assets/ probe files were not removed after the checks.'
+
+viewer_html_status="$(curl -sS -o "$work_dir/viewer-html.body" -w '%{http_code}' \
+    "${proxy_headers[@]}" "$base_url/assets/webclient/src/ui/viewer.html")"
+[ "$viewer_html_status" = 404 ] \
+    || fail "Expected the standalone viewer.html path to return 404, received $viewer_html_status."
+! grep -Fq '<title>Remote Desktop</title>' "$work_dir/viewer-html.body" \
+    || fail 'The standalone viewer.html document was served instead of 404.'
 
 # The browser remote desktop is published into the document root during the image build,
 # because the copy is gitignored and a clean checkout does not carry it. Without this

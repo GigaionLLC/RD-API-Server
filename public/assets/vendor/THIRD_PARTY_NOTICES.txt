@@ -5,17 +5,15 @@ The following software is redistributed in the production web application:
 
 - bootstrap 5.3.9 (MIT) - Bootstrap CSS and JavaScript; license: licenses/bootstrap.txt
 - @popperjs/core 2.11.8 (MIT) - Popper, bundled into Bootstrap JavaScript; license: licenses/popperjs-core.txt
-- jquery 3.8.0 (MIT) - jQuery JavaScript; license: licenses/jquery.txt
+- jquery 4.1.0 (MIT) - jQuery JavaScript; license: licenses/jquery.txt
 - remixicon 4.9.1 (Apache-2.0) - Remix Icon CSS and WOFF2 font; license: licenses/remixicon.txt
-- apexcharts 3.54.1 (MIT) - ApexCharts JavaScript; license: licenses/apexcharts.txt
+- apexcharts 4.7.0 (MIT) - ApexCharts JavaScript; license: licenses/apexcharts.txt
 - @yr/monotone-cubic-spline 1.0.3 (MIT) - bundled into ApexCharts; license: licenses/monotone-cubic-spline.txt
-- svg.js 2.7.1 (MIT) - bundled into ApexCharts; license: licenses/svg-js.txt
-- svg.draggable.js 2.2.2 (MIT) - bundled into ApexCharts; license: licenses/svg-draggable-js.txt
-- svg.easing.js 2.0.0 (MIT) - bundled into ApexCharts; license: licenses/svg-easing-js.txt
-- svg.filter.js 2.0.2 (MIT) - bundled into ApexCharts; license: licenses/svg-filter-js.txt
-- svg.pathmorphing.js 0.1.3 (MIT) - bundled into ApexCharts; license: licenses/svg-pathmorphing-js.txt
-- svg.resize.js 1.4.3 (MIT) - bundled into ApexCharts; license: licenses/svg-resize-js.txt
-- svg.select.js 3.0.1 (MIT) - bundled into ApexCharts; license: licenses/svg-select-js.txt
+- @svgdotjs/svg.js 3.2.13 (MIT) - bundled into ApexCharts; license: licenses/svg-js.txt
+- @svgdotjs/svg.draggable.js 3.0.8 (MIT) - bundled into ApexCharts; license: licenses/svg-draggable-js.txt
+- @svgdotjs/svg.filter.js 3.0.10 (MIT) - bundled into ApexCharts; license: licenses/svg-filter-js.txt
+- @svgdotjs/svg.resize.js 2.0.7 (MIT) - bundled into ApexCharts; license: licenses/svg-resize-js.txt
+- @svgdotjs/svg.select.js 4.0.5 (MIT) - bundled into ApexCharts; license: licenses/svg-select-js.txt
 
 Complete upstream license texts are included in the licenses/ directory. Copyright and
 license headers embedded in the generated CSS and JavaScript are retained.
