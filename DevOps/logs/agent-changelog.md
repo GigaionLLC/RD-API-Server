@@ -3,6 +3,14 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-31 01:45] - ESLint 10 with current companion packages
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `package.json`, `package-lock.json` (eslint ^9.0.0 -> ^10.17.0, @eslint/js ^9.39.5 -> ^10.0.1, globals ^15.0.0 -> ^17.15.1)
+- `public/assets/js/app.js` (two `no-useless-assignment` initialisers removed for the newly enabled recommended rule; no behavior change)
+**Database/API Changes:** None
+**Summary:** Moves the JS linter to ESLint 10.17.0 and its companion packages; `eslint --print-config` before/after shows no rule removed or relaxed, three new `eslint:recommended` rules (`no-unassigned-vars`, `no-useless-assignment`, `preserve-caught-error`) and stricter `no-shadow-restricted-names` defaults; `npm run lint:js`, `npm run check:vendor` and `npm ci` pass.
+
 ## [2026-12-30 21:15] - PHP 8.6.1 upgrade with dependency and security refresh
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**
