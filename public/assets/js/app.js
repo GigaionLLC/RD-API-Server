@@ -1415,7 +1415,7 @@
       }
 
       if ($pairsForm.length) {
-        var stored = {};
+        var stored;
         try {
           stored = JSON.parse($pairsForm.attr('data-settings') || '{}') || {};
         } catch (error) {
@@ -1632,7 +1632,7 @@
       target = temporary;
     }
 
-    var copied = false;
+    var copied;
     try {
       target.focus();
       target.select();
