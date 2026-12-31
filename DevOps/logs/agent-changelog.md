@@ -13,6 +13,16 @@ Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 **Database/API Changes:** None (browser interaction fix only)
 **Summary:** Bootstrap 5.3 Modal.hide()/show() return early while transitioning, so clicks during the opening animation left confirmation dialogs stuck or allowed a cancelled dialog to resolve true; one shared event-driven close/show path now queues the action for `shown`/`hidden`, tokenises requests so stale handlers cannot affect a later dialog, settles early cancel once as false, and keeps focus restore, type-to-confirm, reduced-motion and Escape behaviour; all new race tests failed on main and pass with the fix.
 
+## [2026-12-31 02:25] - Upgrade web-auth/webauthn-lib to 6.0.1
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `composer.json`, `composer.lock` (web-auth/webauthn-lib 5.4.4 -> 6.0.1; 6.0.1 has no source change in the split library package)
+- `app/Services/PasskeyService.php` (RP entity takes RP ID only; fail closed when allowed origins is empty), `config/webauthn.php` (remove rp_name)
+- `tests/Feature/AdminPasskeyTest.php` (wrong origin/RP ID, expired challenges, three signature cases, backwards counter, empty allowed origins), `tests/Feature/PasskeyLegacyCompatibilityTest.php` (new), `tests/Fixtures/SoftwareAuthenticator.php`, `tests/Fixtures/webauthn/` (fixtures from 5.4.4 and 5.3.19)
+- `CHANGELOG.md`
+**Database/API Changes:** None (no schema or stored format change)
+**Summary:** Upgrades passkey verification to web-auth/webauthn-lib 6.0.1 (no source change in the split library package from 6.0.0); existing 5.4.4 and 5.3.19 passkeys keep signing in and rollback was verified with both old validators; drops the removed RP name and fails closed on an empty origin allowlist.
+
 ## [2026-12-31 19:12] - Fix CBOR denial-of-service advisory (cbor-php 3.5.2)
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**
