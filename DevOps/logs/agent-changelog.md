@@ -3,6 +3,16 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-31 19:50] - Follow-up: modal backdrop drag and chained confirmation safety
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `public/assets/js/app.js` (backdrop dismissal remembers the mousedown and only closes when mousedown and click both land on the `.modal` content box, excluding scrollbars, and respects `static`/`false` from the Bootstrap instance config; confirmation accept marks confirmed and starts closing before resolving so a chained confirmation opened from `.done` is not closed by the previous request)
+- `e2e/dialog-race.spec.ts` (real-mouse tests: drag inside modal to backdrop keeps it open and preserves input, press/release on backdrop closes settled and opening modals, drag on confirmation stays unresolved, instance-configured static backdrop respected, chained confirmation stays open and resolves by its own button)
+- `CHANGELOG.md`
+- `Wiki/core/06-design-system.md`
+**Database/API Changes:** None
+**Summary:** Addresses review regressions on PR #140: a text selection drag from inside a modal to the backdrop no longer dismisses it, instance-level static backdrops are honoured, and a confirmation opened synchronously from an accept callback stays open for its own answer.
+
 ## [2026-12-31 19:18] - Fix confirmation dialogs dismissed or accepted while opening
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**

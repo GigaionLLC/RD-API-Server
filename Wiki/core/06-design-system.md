@@ -201,6 +201,9 @@ Every destructive list or form action requires confirmation.
 - Modal transitions go through `RD.closeModal(element)` / `RD.showModal(element)`: Bootstrap 5.3
   ignores `hide()`/`show()` while the opposite transition is still running, so those helpers queue
   one action for `shown`/`hidden` and `data-bs-dismiss="modal"` clicks use the same path.
+  Backdrop dismissal requires both the mousedown and the click to land on the modal content box
+  itself (a drag from a field to the backdrop stays open) and honours a `static`/`false` backdrop
+  configured on the Bootstrap instance.
 
 ### Toasts
 
