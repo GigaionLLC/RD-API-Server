@@ -262,6 +262,14 @@ The admin and authentication layouts must reference these local assets with Lara
 `asset()` helper. Do not add CDN URLs, remote fonts, or another icon system. Keep ApexCharts
 page-local so non-chart pages do not pay its download cost.
 
+Every local asset URL in the layouts and standalone auth pages carries a `?v=` query parameter
+with the first 12 hex characters of the file's SHA-256
+(`substr(hash_file('sha256', public_path(...)), 0, 12)`), so replacing a vendor or application
+file changes its URL and a browser cannot keep serving the previous cached copy. The production
+Nginx runtime still uses normal ETag/Last-Modified revalidation rather than immutable caching.
+Vendored JavaScript files that need no packaging transform (jQuery, ApexCharts) are copied as
+raw bytes so `npm run check:vendor` enforces a byte-for-byte match with the locked npm release.
+
 ## Verification expectations
 
 UI work is verified in the Docker toolchain, not assumed from a single desktop screenshot.

@@ -19,6 +19,7 @@ const runtimeAssets = [
     {
         source: 'node_modules/jquery/dist/jquery.min.js',
         destination: 'jquery/jquery.min.js',
+        binary: true,
     },
     {
         source: 'node_modules/apexcharts/dist/apexcharts.min.js',
