@@ -394,14 +394,20 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   the viewer document).
 - `Permissions-Policy` denies features the console and the browser viewer never use —
   accelerometer, ambient light, bluetooth, camera, display capture, geolocation, gyroscope, HID,
-  magnetometer, microphone, MIDI, payment, public-key credentials, serial, USB, XR — to every
-  origin, including same-origin frames. It does **not** list `fullscreen`, `autoplay`,
-  `clipboard-read` or `clipboard-write`: those keep the default allowlist (this origin), because
-  the embedded viewer calls `requestFullscreen()`, plays remote audio and writes the clipboard, and
-  the viewer frame grants them with its own `allow="fullscreen; autoplay; clipboard-write"`
-  attribute. Denying them would break shipped functionality, so the allowed set is a reviewed
-  decision, not an omission. Remote "camera view" in the viewer is a stream from the remote host
-  and needs no local camera permission.
+  magnetometer, microphone, MIDI, payment, serial, USB, XR — to every origin, including
+  same-origin frames. It does **not** list `fullscreen`, `autoplay`, `clipboard-read` or
+  `clipboard-write`: those keep the default allowlist (this origin), because the embedded viewer
+  calls `requestFullscreen()`, plays remote audio and writes the clipboard, and the viewer frame
+  grants them with its own `allow="fullscreen; autoplay; clipboard-write"` attribute. Passkey
+  WebAuthn features (`publickey-credentials-get` and `publickey-credentials-create`) are explicitly
+  allowed for `self` only: the console's sign-in, second-factor, confirmation and account-security
+  ceremonies need them. The earlier `publickey-credentials-get=()` denial made Chromium refuse the
+  passkey sign-in, second-factor and confirmation prompts with a `Permissions-Policy` error in
+  1.10.0 and 1.11.0; registration still worked because `publickey-credentials-create` was never
+  listed and kept its `self` default (`create=(self)` now states it explicitly). Denying the
+  viewer features or WebAuthn would break shipped functionality, so the allowed set is a reviewed
+  decision, not an omission. Remote "camera view" in the viewer is a stream from the remote host and needs no local
+  camera permission.
 - `Cross-Origin-Opener-Policy: same-origin` separates the console's browsing context from any
   cross-origin window. Nothing in the console opens a cross-origin popup that needs `window.opener`;
   the OIDC/SSO redirects are top-level navigations.

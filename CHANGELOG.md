@@ -21,6 +21,15 @@ notes.
   receives an upgraded vendor file on its next request without changing the stable asset URLs;
   the dotfile and PHP deny rules still apply beneath it (runtime smoke test).
 
+### Fixed
+- **Passkey prompts no longer blocked by `Permissions-Policy`.** The console sent
+  `publickey-credentials-get=()`, so Chromium refused passkey sign-in, second-factor and
+  confirmation prompts with `NotAllowedError` in 1.10.0 and 1.11.0; registering a passkey still
+  worked because `publickey-credentials-create` was never listed and kept its `self` default.
+  Both `publickey-credentials-get` and `publickey-credentials-create` are now explicitly allowed
+  for `self` only (`create=(self)` states that default explicitly); the other feature denials are
+  unchanged. Covered by the Playwright virtual-authenticator spec.
+
 ## [1.11.0] - 2026-12-31
 
 Stable release. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.11.0` (also `1.11` and `latest`).

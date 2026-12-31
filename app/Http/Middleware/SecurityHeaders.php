@@ -16,8 +16,9 @@ use Symfony\Component\HttpFoundation\Response;
  * - `Cross-Origin-Opener-Policy: same-origin` isolates the console's browsing context from
  *   cross-origin windows (the console opens no cross-origin popups that need `opener`).
  * - `Permissions-Policy` denies powerful features the console and browser viewer never use
- *   (camera, microphone, geolocation, USB/serial/HID…). Fullscreen, autoplay and the clipboard
- *   stay at their same-origin default because the viewer (and its same-origin frame) needs them.
+ *   (camera, microphone, geolocation, USB/serial/HID…). Fullscreen, autoplay, the clipboard and
+ *   WebAuthn (passkeys) stay allowed for this origin because the viewer and passkey ceremonies
+ *   need them.
  * - `Strict-Transport-Security` is sent only on HTTPS requests, so plain-HTTP and LAN
  *   deployments are never pinned to HTTPS by accident.
  *
@@ -29,12 +30,15 @@ class SecurityHeaders
     /**
      * Features denied to every origin. The web viewer uses fullscreen, autoplay (audio),
      * clipboard read/write and keyboard lock; none of those are listed, so they keep the browser
-     * default (allowed for this origin and its same-origin frames). Remote "camera view" in the
-     * viewer is a remote-host stream and needs no local camera permission.
+     * default (allowed for this origin and its same-origin frames). Passkey registration and
+     * sign-in need WebAuthn, so the two public-key credential features are same-origin only
+     * rather than denied. Remote "camera view" in the viewer is a remote-host stream and needs no
+     * local camera permission.
      */
     public const PERMISSIONS_POLICY = 'accelerometer=(), ambient-light-sensor=(), bluetooth=(), camera=(), '
         .'display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), '
-        .'midi=(), payment=(), publickey-credentials-get=(), serial=(), usb=(), xr-spatial-tracking=()';
+        .'midi=(), payment=(), publickey-credentials-create=(self), publickey-credentials-get=(self), '
+        .'serial=(), usb=(), xr-spatial-tracking=()';
 
     public function handle(Request $request, Closure $next): Response
     {

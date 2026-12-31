@@ -85,7 +85,7 @@ services:
     environment:
       APP_ENV: local
       APP_KEY: "base64:dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHQ="
-      APP_URL: http://127.0.0.1:8088
+      APP_URL: http://localhost:8088
       DB_CONNECTION: mariadb
       DB_HOST: e2e-db
       DB_PORT: "3306"
