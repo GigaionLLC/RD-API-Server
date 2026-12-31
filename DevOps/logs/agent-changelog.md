@@ -20,7 +20,7 @@ Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 - `e2e/passkey.spec.ts` (new Playwright virtual-authenticator coverage for passwordless, confirm-it-is-you and second-factor passkey prompts), `docker/compose.toolchain.yml`, `docker/e2e.sh`, `playwright.config.ts`, `.github/workflows/ci.yml` (E2E uses localhost:8088 because Chromium refuses an IP RP ID)
 - `Wiki/core/15-security.md`, `CHANGELOG.md`
 **Database/API Changes:** None (response header only)
-**Summary:** Removes the `publickey-credentials-get=()` denial that made Chromium refuse every passkey prompt since 1.10.0 while keeping WebAuthn same-origin only; proven by the E2E spec failing on main and passing with the fix.
+**Summary:** Removes the `publickey-credentials-get=()` denial that made Chromium refuse passkey sign-in, second-factor and confirmation prompts since 1.10.0 (registration still worked because `publickey-credentials-create` was never listed and kept its `self` default; `create=(self)` now states it explicitly), while keeping WebAuthn same-origin only; proven by the E2E spec failing on main and passing with the fix.
 
 ## [2026-12-31 02:08] - Upgrade PHPUnit to 13
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
@@ -29,6 +29,14 @@ Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 - `CHANGELOG.md`
 **Database/API Changes:** None
 **Summary:** Upgrades the test runner from PHPUnit 12.5.52 to 13.5.7 with no test changes; 1553 passed, 7 skipped and 12118 assertions before and after.
+
+## [2026-12-31 01:45] - ESLint 10 with current companion packages
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `package.json`, `package-lock.json` (eslint ^9.0.0 -> ^10.17.0, @eslint/js ^9.39.5 -> ^10.0.1, globals ^15.0.0 -> ^17.15.1)
+- `public/assets/js/app.js` (two `no-useless-assignment` initialisers removed for the newly enabled recommended rule; no behavior change)
+**Database/API Changes:** None
+**Summary:** Moves the JS linter to ESLint 10.17.0 and its companion packages; `eslint --print-config` before/after shows no rule removed or relaxed, three new `eslint:recommended` rules (`no-unassigned-vars`, `no-useless-assignment`, `preserve-caught-error`) and stricter `no-shadow-restricted-names` defaults; `npm run lint:js`, `npm run check:vendor` and `npm ci` pass.
 
 ## [2026-12-30 21:15] - PHP 8.6.1 upgrade with dependency and security refresh
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
