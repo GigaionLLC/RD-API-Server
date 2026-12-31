@@ -6,6 +6,13 @@ notes.
 
 ## [Unreleased]
 
+### Fixed
+- **Passkey prompts no longer blocked by `Permissions-Policy`.** The console sent
+  `publickey-credentials-get=()`, so Chromium refused every passkey sign-in, second-factor,
+  confirmation and registration prompt with `NotAllowedError` in 1.10.0 and 1.11.0. Both
+  `publickey-credentials-get` and `publickey-credentials-create` are now allowed for `self` only;
+  the other feature denials are unchanged. Covered by the Playwright virtual-authenticator spec.
+
 ## [1.11.0] - 2026-12-31
 
 Stable release. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.11.0` (also `1.11` and `latest`).

@@ -3,6 +3,15 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-31 02:15] - Fix Permissions-Policy blocking passkey prompts
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `app/Http/Middleware/SecurityHeaders.php` (allow `publickey-credentials-get`/`publickey-credentials-create` for self; keep other denials), `tests/Feature/SecurityHeadersTest.php`
+- `e2e/passkey.spec.ts` (new Playwright virtual-authenticator coverage for passwordless, confirm-it-is-you and second-factor passkey prompts), `docker/compose.toolchain.yml`, `docker/e2e.sh`, `playwright.config.ts`, `.github/workflows/ci.yml` (E2E uses localhost:8088 because Chromium refuses an IP RP ID)
+- `Wiki/core/15-security.md`, `CHANGELOG.md`
+**Database/API Changes:** None (response header only)
+**Summary:** Removes the `publickey-credentials-get=()` denial that made Chromium refuse every passkey prompt since 1.10.0 while keeping WebAuthn same-origin only; proven by the E2E spec failing on main and passing with the fix.
+
 ## [2026-12-30 21:15] - PHP 8.6.1 upgrade with dependency and security refresh
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**
