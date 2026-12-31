@@ -10,6 +10,13 @@ notes.
 - **PHPUnit 13.5.7** (from 12.5.52) for the test suite; PHPUnit 13 requires PHP >=8.4.1 (the
   project is on 8.6) and needed no test changes. `nunomaduro/collision` moves to 8.10.0; licence
   unchanged (BSD-3-Clause).
+- **web-auth/webauthn-lib 6.0.0** (from 5.4.4, MIT licence unchanged) for passkey verification;
+  a backwards-incompatible release with no new features. The relying party now takes the RP ID
+  alone, so `WEBAUTHN_RP_NAME` no longer has any effect and the browser prompt shows the console
+  host name instead. Existing passkeys registered by 5.4.4 and 5.3.19 (release 1.10.0) keep
+  working, and a credential used on 6.0.0 was verified accepted by the old 5.4.4 and 5.3.19
+  validators for rollback. No database change. An empty `webauthn.allowed_origins` now fails
+  closed instead of falling back to the request host.
 
 ### Fixed
 - **Passkey prompts no longer blocked by `Permissions-Policy`.** The console sent

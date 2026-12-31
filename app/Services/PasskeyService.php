@@ -457,9 +457,15 @@ final class PasskeyService
 
     private function ceremonyFactory(): CeremonyStepManagerFactory
     {
+        $origins = $this->allowedOrigins();
+        if ($origins === []) {
+            // Fail closed: an empty allowlist must never fall back to the request host.
+            throw new WebauthnException('No passkey origins are configured.');
+        }
+
         $factory = new CeremonyStepManagerFactory;
         $factory->setAttestationStatementSupportManager($this->attestations());
-        $factory->setAllowedOrigins($this->allowedOrigins());
+        $factory->setAllowedOrigins($origins);
 
         return $factory;
     }

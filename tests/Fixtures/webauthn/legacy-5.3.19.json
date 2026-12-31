@@ -1,5 +1,6 @@
 {
     "library": "5.3.19",
+    "comment": "Throwaway test key generated for the legacy compatibility fixture; never used on any server.",
     "private_key_pem": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg0HeNA6hYj1kZQJjS\nIjG5UqnlEh98Nh48CbPyAjmHxmmhRANCAAQ7DMwSfMk7XXUaISVZ2gWIa9P2r5CO\nxLyAAqYlQi0vf8luZjr0ZxcC1ilxAT56mI7WRyXC4Q2mIjlP804a0sF0\n-----END PRIVATE KEY-----\n",
     "user": {
         "id": 1,

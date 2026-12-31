@@ -64,7 +64,9 @@ final class SoftwareAuthenticator
         }
 
         $this->privateKey = $key;
-        $this->credentialId = random_bytes(32);
+        $this->credentialId = $credentialId !== null ? self::decode($credentialId) : random_bytes(32);
+        $this->userHandle = $userHandle ?? '';
+        $this->signCount = max(0, $signCount);
     }
 
     /**
@@ -125,9 +127,11 @@ final class SoftwareAuthenticator
      *
      * @param  array<string, mixed>  $options  the request options the application returned
      * @param  bool  $userVerified  false models a security key without a PIN (presence only)
+     * @param  string|null  $signedPayload  replace the signed bytes without changing the response
+     *                                      (a well-formed signature over different data)
      * @return array<string, mixed>
      */
-    public function assertion(array $options, bool $userVerified = true): array
+    public function assertion(array $options, bool $userVerified = true, ?string $signedPayload = null): array
     {
         $challenge = (string) ($options['challenge'] ?? '');
         $clientDataJSON = $this->clientData('webauthn.get', $challenge);
@@ -137,7 +141,7 @@ final class SoftwareAuthenticator
 
         $signature = '';
         $signed = openssl_sign(
-            $authenticatorData.hash('sha256', $clientDataJSON, true),
+            $signedPayload ?? $authenticatorData.hash('sha256', $clientDataJSON, true),
             $signature,
             $this->privateKey,
             OPENSSL_ALGO_SHA256,

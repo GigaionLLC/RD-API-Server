@@ -558,7 +558,52 @@ class AdminPasskeyTest extends TestCase
         $this->assertSame(0, WebAuthnCredential::count());
     }
 
-    public function test_an_assertion_with_a_bad_signature_is_refused(): void
+    public function test_an_assertion_signed_with_a_different_key_is_refused(): void
+    {
+        $admin = $this->admin();
+        $authenticator = new SoftwareAuthenticator;
+        $credential = $this->registerPasskey($admin, $authenticator);
+        $this->signOutGuest();
+
+        $options = $this->postJson(route('admin.login.passkey.options'))->assertOk()->json('options');
+        $this->assertIsArray($options);
+
+        // Well-formed DER signature over the right data, but made by a different P-256 key.
+        $differentKey = new SoftwareAuthenticator(
+            credentialId: $credential->credential_id,
+            userHandle: $credential->user_handle,
+        );
+
+        $this->postJson(route('admin.login.passkey'), $differentKey->assertion($options))
+            ->assertStatus(422)
+            ->assertJson(['error' => 'The passkey could not be verified. Try again.']);
+
+        $this->assertGuest();
+        $this->assertSame(0, $credential->refresh()->sign_count);
+    }
+
+    public function test_an_assertion_signed_over_different_data_is_refused(): void
+    {
+        $admin = $this->admin();
+        $authenticator = new SoftwareAuthenticator;
+        $credential = $this->registerPasskey($admin, $authenticator);
+        $this->signOutGuest();
+
+        $options = $this->postJson(route('admin.login.passkey.options'))->assertOk()->json('options');
+        $this->assertIsArray($options);
+
+        // The right key makes a well-formed signature, but not over the returned challenge data.
+        $assertion = $authenticator->assertion($options, signedPayload: 'some other signed bytes');
+
+        $this->postJson(route('admin.login.passkey'), $assertion)
+            ->assertStatus(422)
+            ->assertJson(['error' => 'The passkey could not be verified. Try again.']);
+
+        $this->assertGuest();
+        $this->assertSame(0, $credential->refresh()->sign_count);
+    }
+
+    public function test_an_assertion_with_a_malformed_signature_is_refused(): void
     {
         $admin = $this->admin();
         $authenticator = new SoftwareAuthenticator;
@@ -579,6 +624,45 @@ class AdminPasskeyTest extends TestCase
 
         $this->assertGuest();
         $this->assertSame(0, $credential->refresh()->sign_count);
+    }
+
+    public function test_an_empty_allowed_origins_config_refuses_every_origin(): void
+    {
+        $admin = $this->admin();
+        $authenticator = new SoftwareAuthenticator;
+        $credential = $this->registerPasskey($admin, $authenticator);
+        $this->signOutGuest();
+
+        config(['webauthn.allowed_origins' => []]);
+
+        // https://localhost would satisfy the library's fallback check against rpId/request
+        // host; the app must fail closed instead of accepting it.
+        $options = $this->postJson(route('admin.login.passkey.options'))->assertOk()->json('options');
+        $this->assertIsArray($options);
+        $httpsLocalhost = SoftwareAuthenticator::fromStoredCredential(
+            $this->storedCredential($credential),
+            $authenticator->privateKeyPem(),
+            origin: 'https://localhost',
+        );
+
+        $this->postJson(route('admin.login.passkey'), $httpsLocalhost->assertion($options))
+            ->assertStatus(422)
+            ->assertJson(['error' => 'The passkey could not be verified. Try again.']);
+
+        $this->assertGuest();
+        $this->assertSame(0, $credential->refresh()->sign_count);
+
+        $this->signIn($admin);
+        $options = $this->postJson(route('admin.passkeys.options'))->assertOk()->json('options');
+        $this->assertIsArray($options);
+        $httpsRegistration = new SoftwareAuthenticator(origin: 'https://localhost');
+
+        $this->postJson(route('admin.passkeys.store'), [
+            'name' => 'No origins',
+            'credential' => $httpsRegistration->attestation($options),
+        ])->assertStatus(422)->assertJson(['error' => 'The passkey could not be registered. Try again.']);
+
+        $this->assertSame(1, WebAuthnCredential::count());
     }
 
     public function test_an_assertion_with_a_signature_counter_going_backwards_is_refused(): void
