@@ -3,6 +3,15 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-31 19:12] - Fix CBOR denial-of-service advisory (cbor-php 3.5.2)
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `composer.lock` (spomky-labs/cbor-php 3.5.1 -> 3.5.2 only)
+- `tests/Feature/PasskeyCborDosTest.php` (new: nested-key maps in registration and known-credential sign-in refused quickly; unknown credential id refused before CBOR decoding)
+- `Wiki/core/15-security.md`, `CHANGELOG.md`
+**Database/API Changes:** None
+**Summary:** Upgrades spomky-labs/cbor-php to 3.5.2 for GHSA-g5f9-xc77-6mhq (denial of service only; signed-in registration or a known registered credential id required), with timing regression tests (0.44-0.48 s before, 0.01-0.03 s after).
+
 ## [2026-12-31 02:15] - Fix Permissions-Policy blocking passkey prompts
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**
