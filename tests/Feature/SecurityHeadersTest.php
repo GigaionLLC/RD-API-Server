@@ -36,6 +36,18 @@ class SecurityHeadersTest extends TestCase
         }
     }
 
+    public function test_permissions_policy_allows_webauthn_for_this_origin_only(): void
+    {
+        $policy = (string) $this->get('/admin/login')->assertOk()->headers->get('Permissions-Policy');
+
+        // The console offers passkeys on the sign-in, second-factor, confirmation and
+        // account-security pages; the features stay enabled for same-origin scripts only.
+        $this->assertStringContainsString('publickey-credentials-get=(self)', $policy);
+        $this->assertStringContainsString('publickey-credentials-create=(self)', $policy);
+        $this->assertStringNotContainsString('publickey-credentials-get=()', $policy);
+        $this->assertStringNotContainsString('publickey-credentials-create=()', $policy);
+    }
+
     /**
      * The browser viewer runs in a same-origin frame and asks for fullscreen, audio playback and
      * clipboard writes. Denying any of those in the document policy would break features the
