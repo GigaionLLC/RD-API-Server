@@ -40,8 +40,8 @@ class SecurityHeadersTest extends TestCase
     {
         $policy = (string) $this->get('/admin/login')->assertOk()->headers->get('Permissions-Policy');
 
-        // The console offers passkeys on the sign-in and account-security pages; the features
-        // must stay enabled for same-origin scripts, never for cross-origin frames.
+        // The console offers passkeys on the sign-in, second-factor, confirmation and
+        // account-security pages; the features stay enabled for same-origin scripts only.
         $this->assertStringContainsString('publickey-credentials-get=(self)', $policy);
         $this->assertStringContainsString('publickey-credentials-create=(self)', $policy);
         $this->assertStringNotContainsString('publickey-credentials-get=()', $policy);

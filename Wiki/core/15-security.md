@@ -400,11 +400,12 @@ description: "Establishes the project's Core Security Perimeter and Agentic Gove
   calls `requestFullscreen()`, plays remote audio and writes the clipboard, and the viewer frame
   grants them with its own `allow="fullscreen; autoplay; clipboard-write"` attribute. Passkey
   WebAuthn features (`publickey-credentials-get` and `publickey-credentials-create`) are explicitly
-  allowed for `self` only: the console's sign-in and account-security ceremonies need them, and a
-  blanket denial made passkey sign-in fail with a `Permissions-Policy` SecurityError in Chromium.
-  Denying the viewer features or WebAuthn would break shipped functionality, so the allowed set is
-  a reviewed decision, not an omission. Remote "camera view" in the viewer is a stream from the
-  remote host and needs no local camera permission.
+  allowed for `self` only: the console's sign-in, second-factor, confirmation and account-security
+  ceremonies need them, and the earlier blanket `publickey-credentials-get=()` denial made every
+  passkey prompt fail with a Chromium `Permissions-Policy` error. Denying the viewer features or
+  WebAuthn would break shipped functionality, so the allowed set is a reviewed decision, not an
+  omission. Remote "camera view" in the viewer is a stream from the remote host and needs no local
+  camera permission.
 - `Cross-Origin-Opener-Policy: same-origin` separates the console's browsing context from any
   cross-origin window. Nothing in the console opens a cross-origin popup that needs `window.opener`;
   the OIDC/SSO redirects are top-level navigations.
