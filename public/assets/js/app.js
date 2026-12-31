@@ -317,7 +317,7 @@
   RD.showModal = showModal;
 
   /* Accessible confirmation dialog */
-  function settleConfirm(request, confirmed) {
+  function markConfirm(request, confirmed) {
     if (request.settled) {
       return false;
     }
@@ -325,6 +325,13 @@
     request.confirmed = confirmed;
     if (activeConfirm === request) {
       activeConfirm = null;
+    }
+    return true;
+  }
+
+  function settleConfirm(request, confirmed) {
+    if (!markConfirm(request, confirmed)) {
+      return false;
     }
     request.deferred.resolve(confirmed);
     return true;
@@ -446,11 +453,13 @@
       })
       .on('click.rdConfirmDialog', '[data-rd-confirm-accept]', function () {
         var owner = confirmOwner;
-        if (!owner || activeConfirm !== owner) {
+        if (!owner || activeConfirm !== owner || !markConfirm(owner, true)) {
           return;
         }
-        settleConfirm(owner, true);
+        // Start the close before resolving: a .done callback may open a new
+        // confirmation on this same element, and the old close must not hide it.
         closeModal($dialog);
+        owner.deferred.resolve(true);
       });
 
     return $dialog;
@@ -942,6 +951,31 @@
     return true;
   }
 
+  function isModalBackdropPoint(element, event) {
+    if (!event || event.target !== element) {
+      return false;
+    }
+    var rect = element.getBoundingClientRect();
+    var x = event.clientX - rect.left - element.clientLeft;
+    var y = event.clientY - rect.top - element.clientTop;
+    return x >= 0 && y >= 0 && x < element.clientWidth && y < element.clientHeight;
+  }
+
+  function modalBackdropAllowsDismiss(element) {
+    var fallback = element.getAttribute('data-bs-backdrop');
+    var backdrop = fallback;
+    if (window.bootstrap && window.bootstrap.Modal) {
+      var instance = window.bootstrap.Modal.getOrCreateInstance(element);
+      if (instance && instance._config) {
+        backdrop = instance._config.backdrop;
+      }
+    }
+    if (backdrop === undefined || backdrop === null || backdrop === '') {
+      backdrop = true;
+    }
+    return backdrop !== false && backdrop !== 'static' && backdrop !== 'false';
+  }
+
   RD.bindShell = function () {
     var initial = readStoredTheme() || 'dark';
     RD.setTheme(initial, false);
@@ -950,7 +984,13 @@
     $('[data-nav-filter]').val('');
     restoreNavGroupState();
 
+    var backdropPress = null;
+
     $(document)
+      .off('mousedown.rdModalBackdrop')
+      .on('mousedown.rdModalBackdrop', function (event) {
+        backdropPress = event;
+      })
       .off('click.rdModalDismiss', '[data-bs-dismiss="modal"]')
       .on('click.rdModalDismiss', '[data-bs-dismiss="modal"]', function () {
         var $modal = $(this).closest('.modal');
@@ -962,7 +1002,10 @@
       })
       .off('click.rdModalBackdrop', '.modal')
       .on('click.rdModalBackdrop', '.modal', function (event) {
-        if (event.target !== this || this.getAttribute('data-bs-backdrop') === 'static') {
+        var pressed = backdropPress;
+        backdropPress = null;
+        if (!pressed || !isModalBackdropPoint(this, pressed) ||
+            !isModalBackdropPoint(this, event) || !modalBackdropAllowsDismiss(this)) {
           return;
         }
         $(this).triggerHandler('rd:modal-dismiss');

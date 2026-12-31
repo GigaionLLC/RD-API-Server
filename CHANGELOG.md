@@ -42,9 +42,11 @@ notes.
   animation.** Cancel or the close button resolves the dialog as cancelled once and restores
   focus; Confirm closes the dialog and runs the action exactly once; a confirmation opened from
   another modal that is still opening appears after that modal closes and cancels back to it;
-  and an earlier close request cannot close a later dialog. The same transition-safe close
-  applies to the console's other dismissible modals, and the dialog race is covered by
-  deterministic Playwright tests.
+  and an earlier close request cannot close a later dialog. Dragging a selection from inside a
+  modal to the backdrop no longer dismisses it; a static backdrop configured on the Bootstrap
+  instance is respected; and a confirmation opened from a confirmation callback stays open for
+  its own answer. The same transition-safe close applies to the console's other dismissible
+  modals, and the dialog race is covered by deterministic Playwright tests.
 
 ## [1.11.0] - 2026-12-31
 

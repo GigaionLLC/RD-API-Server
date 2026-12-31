@@ -235,3 +235,151 @@ test('a console modal that uses data-bs-dismiss also closes when dismissed durin
     await expect.poll(() => page.evaluate(() => (window as unknown as { __peerShown: boolean }).__peerShown)).toBe(true);
     await expect(page.locator('#peerModal')).toBeHidden();
 });
+
+test('dragging from inside a modal to the backdrop does not dismiss it or lose input', async ({ page, request }, testInfo) => {
+    const { bookId } = await seedAddressBook(request, testInfo.project.name);
+    await signIn(page);
+    await page.goto(`/admin/address-books/${bookId}`, { waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+
+    const modal = page.locator('#peerModal');
+    const shown = page.evaluate(() => new Promise<void>((resolve) => {
+        $(document).one('shown.bs.modal.rdRaceShown', () => resolve());
+    }));
+    await page.getByRole('button', { name: 'Add ID' }).first().click();
+    await shown;
+
+    const field = modal.locator('input[name="rustdesk_id"]');
+    await field.fill('drag-probe');
+    const box = await field.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(5, 5, { steps: 5 });
+    await page.mouse.up();
+
+    await expect(modal).toBeVisible();
+    await expect(modal).toHaveClass(/\bshow\b/);
+    await expect(field).toHaveValue('drag-probe');
+});
+
+test('pressing and releasing on the backdrop closes a settled modal', async ({ page, request }, testInfo) => {
+    const { bookId } = await seedAddressBook(request, testInfo.project.name);
+    await signIn(page);
+    await page.goto(`/admin/address-books/${bookId}`, { waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+
+    const modal = page.locator('#peerModal');
+    const shown = page.evaluate(() => new Promise<void>((resolve) => {
+        $(document).one('shown.bs.modal.rdRaceShown', () => resolve());
+    }));
+    await page.getByRole('button', { name: 'Add ID' }).first().click();
+    await shown;
+
+    await page.mouse.move(5, 5);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(modal).toBeHidden();
+});
+
+test('pressing and releasing on the backdrop during the opening transition still closes the modal', async ({ page, request }, testInfo) => {
+    const { bookId } = await seedAddressBook(request, testInfo.project.name);
+    await signIn(page);
+    await page.goto(`/admin/address-books/${bookId}`, { waitUntil: 'domcontentloaded' });
+    await uiReady(page);
+
+    const modal = page.locator('#peerModal');
+    await page.addStyleTag({ content: '#peerModal .modal-dialog { transition-duration: 1200ms !important; }' });
+    await page.getByRole('button', { name: 'Add ID' }).first().click();
+    await expect(modal).toBeVisible();
+    await page.mouse.move(5, 5);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(modal).toBeHidden({ timeout: 5000 });
+});
+
+test('dragging from inside the confirmation dialog to the backdrop keeps it open and unresolved', async ({ page }) => {
+    await signIn(page);
+    await uiReady(page);
+
+    await page.evaluate(() => new Promise<void>((resolve) => {
+        window.__raceResults = [];
+        $(document).one('shown.bs.modal.rdRaceConfirmShown', () => resolve());
+        RD.confirm('Drag me?', { title: 'Drag confirm', action: 'Accept', danger: false })
+            .done((value: boolean) => (window as unknown as { __raceResults: boolean[] }).__raceResults.push(value));
+    }));
+
+    const dialog = page.locator('#rdConfirmDialog');
+    const box = await dialog.locator('.modal-content').boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(5, 5, { steps: 5 });
+    await page.mouse.up();
+
+    await expect(dialog).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { __raceResults: boolean[] }).__raceResults)).toEqual([]);
+
+    await page.locator('#rdConfirmDialog .rd-btn[data-bs-dismiss="modal"]').click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __raceResults: boolean[] }).__raceResults)).toEqual([false]);
+});
+
+test('a static backdrop configured on the Bootstrap instance is respected', async ({ page }) => {
+    await signIn(page);
+    await uiReady(page);
+
+    await page.evaluate(() => new Promise<void>((resolve) => {
+        const modal = document.createElement('div');
+        modal.className = 'modal fade';
+        modal.id = 'raceStaticModal';
+        modal.setAttribute('tabindex', '-1');
+        modal.setAttribute('aria-hidden', 'true');
+        modal.innerHTML = '<div class="modal-dialog"><div class="modal-content"><div class="modal-body">Static backdrop</div></div></div>';
+        document.body.appendChild(modal);
+        $(modal).one('shown.bs.modal.rdRaceStatic', () => resolve());
+        (window as unknown as { __raceStaticModal: { modal: unknown } }).__raceStaticModal = {
+            modal: new window.bootstrap.Modal(modal, { backdrop: 'static' }),
+        };
+        (window as unknown as { __raceStaticModal: { modal: { show: () => void } } }).__raceStaticModal.modal.show();
+    }));
+
+    const modal = page.locator('#raceStaticModal');
+    await expect(modal).toBeVisible();
+    await page.mouse.move(5, 5);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(modal).toHaveClass(/\bshow\b/);
+
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    await page.evaluate(() => document.getElementById('raceStaticModal')?.remove());
+});
+
+test('a confirmation opened from an accept callback stays open and resolves by its own button', async ({ page }) => {
+    await signIn(page);
+    await uiReady(page);
+
+    await page.evaluate(() => {
+        window.__raceChained = [];
+        RD.confirm('First action?', { title: 'First chained', action: 'Accept', danger: false })
+            .done((value: boolean) => {
+                (window as unknown as { __raceChained: [string, boolean][] }).__raceChained.push(['first', value]);
+                if (value) {
+                    RD.confirm('Second action?', { title: 'Second chained', action: 'Confirm second', danger: false })
+                        .done((second: boolean) => (window as unknown as { __raceChained: [string, boolean][] }).__raceChained.push(['second', second]));
+                }
+            });
+        document.querySelector('#rdConfirmDialog [data-rd-confirm-accept]')?.click();
+    });
+
+    await expect(page.locator('#rdConfirmTitle')).toHaveText('Second chained');
+    await expect(page.locator('#rdConfirmDialog')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __raceChained: [string, boolean][] }).__raceChained))
+        .toEqual([['first', true]]);
+
+    await page.locator('#rdConfirmDialog [data-rd-confirm-accept]').click();
+    await expect(page.locator('#rdConfirmDialog')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __raceChained: [string, boolean][] }).__raceChained))
+        .toEqual([['first', true], ['second', true]]);
+});
