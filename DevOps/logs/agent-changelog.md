@@ -12,6 +12,14 @@ Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 **Database/API Changes:** None (response header only)
 **Summary:** Removes the `publickey-credentials-get=()` denial that made Chromium refuse every passkey prompt since 1.10.0 while keeping WebAuthn same-origin only; proven by the E2E spec failing on main and passing with the fix.
 
+## [2026-12-31 02:08] - Upgrade PHPUnit to 13
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `composer.json`, `composer.lock` (phpunit/phpunit ^13.5.7 / 13.5.7; transitive sebastian/* and nunomaduro/collision 8.10.0)
+- `CHANGELOG.md`
+**Database/API Changes:** None
+**Summary:** Upgrades the test runner from PHPUnit 12.5.52 to 13.5.7 with no test changes; 1553 passed, 7 skipped and 12118 assertions before and after.
+
 ## [2026-12-30 21:15] - PHP 8.6.1 upgrade with dependency and security refresh
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**

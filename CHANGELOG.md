@@ -6,6 +6,11 @@ notes.
 
 ## [Unreleased]
 
+### Changed
+- **PHPUnit 13.5.7** (from 12.5.52) for the test suite; PHPUnit 13 requires PHP >=8.4.1 (the
+  project is on 8.6) and needed no test changes. `nunomaduro/collision` moves to 8.10.0; licence
+  unchanged (BSD-3-Clause).
+
 ### Fixed
 - **Passkey prompts no longer blocked by `Permissions-Policy`.** The console sent
   `publickey-credentials-get=()`, so Chromium refused every passkey sign-in, second-factor,
