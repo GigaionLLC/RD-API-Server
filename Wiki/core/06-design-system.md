@@ -198,6 +198,9 @@ Every destructive list or form action requires confirmation.
   resolves to `true` or `false`.
 - The shared Bootstrap modal supplies a title, description, keyboard handling, cancel action,
   and focus management. Do not call `window.confirm()`.
+- Modal transitions go through `RD.closeModal(element)` / `RD.showModal(element)`: Bootstrap 5.3
+  ignores `hide()`/`show()` while the opposite transition is still running, so those helpers queue
+  one action for `shown`/`hidden` and `data-bs-dismiss="modal"` clicks use the same path.
 
 ### Toasts
 

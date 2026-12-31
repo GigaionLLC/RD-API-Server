@@ -3,6 +3,16 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-31 19:18] - Fix confirmation dialogs dismissed or accepted while opening
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `public/assets/js/app.js` (shared transition-safe `closeModal`/`showModal` helpers; Escape, `data-bs-dismiss` clicks, backdrop and confirm accept use them; persistent confirmation dialog handlers with owner/pending request state and tokenised one-shot transition handlers)
+- `resources/views/admin/devices/index.blade.php` (bulk delete modal uses `RD.showModal`/`RD.closeModal`)
+- `e2e/dialog-race.spec.ts` (new deterministic race tests: early Cancel/X, early accept, cancel-never-true, nested opening parent, stale handler reuse, request while closing, other `data-bs-dismiss` modal)
+- `CHANGELOG.md`
+**Database/API Changes:** None (browser interaction fix only)
+**Summary:** Bootstrap 5.3 Modal.hide()/show() return early while transitioning, so clicks during the opening animation left confirmation dialogs stuck or allowed a cancelled dialog to resolve true; one shared event-driven close/show path now queues the action for `shown`/`hidden`, tokenises requests so stale handlers cannot affect a later dialog, settles early cancel once as false, and keeps focus restore, type-to-confirm, reduced-motion and Escape behaviour; all new race tests failed on main and pass with the fix.
+
 ## [2026-12-31 02:15] - Fix Permissions-Policy blocking passkey prompts
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**

@@ -9,6 +9,8 @@
   var RD = window.RD || {};
   var comboSequence = 0;
   var activeConfirm = null;
+  var pendingConfirm = null;
+  var confirmOwner = null;
   var sidebarFocusTimer = null;
   var supportsInert = 'inert' in document.createElement('div');
 
@@ -225,7 +227,151 @@
     });
   };
 
+  /* Modal transitions */
+  function modalContext($modal) {
+    var $element = $modal && $modal.jquery ? $modal : $($modal);
+    var element = $element[0];
+    if (!element || !window.bootstrap || !window.bootstrap.Modal) {
+      return null;
+    }
+    return {
+      $element: $element,
+      modal: window.bootstrap.Modal.getOrCreateInstance(element)
+    };
+  }
+
+  /*
+   * Bootstrap 5.3 Modal.hide() returns early while a transition is running, including the
+   * opening transition. Close now when the modal is settled, or queue one hide for `shown`
+   * while it is opening. A per-element token and event namespace ensure a queued request
+   * cannot close a later dialog that reuses the same element.
+   */
+  function closeModal($modal) {
+    var context = modalContext($modal);
+    if (!context) {
+      return;
+    }
+    var $element = context.$element;
+    var modal = context.modal;
+    var closeToken = ($element.data('rdModalCloseToken') || 0) + 1;
+    $element.data('rdModalCloseToken', closeToken);
+    $element.data('rdModalShowToken', ($element.data('rdModalShowToken') || 0) + 1);
+    $element.off('.rdModalShow').off('.rdModalClose');
+
+    if (modal._isShown && modal._isTransitioning) {
+      $element
+        .one('shown.bs.modal.rdModalClose', function () {
+          if ($element.data('rdModalCloseToken') !== closeToken) {
+            return;
+          }
+          $element.off('.rdModalClose');
+          modal.hide();
+        })
+        .one('hidden.bs.modal.rdModalClose', function () {
+          if ($element.data('rdModalCloseToken') !== closeToken) {
+            return;
+          }
+          $element.off('.rdModalClose');
+        });
+      return;
+    }
+
+    modal.hide();
+  }
+
+  /*
+   * Bootstrap 5.3 Modal.show() returns early during a hide transition too. Show now when
+   * settled, otherwise queue one show for `hidden`; the newest action cancels any queued close.
+   */
+  function showModal($modal) {
+    var context = modalContext($modal);
+    if (!context) {
+      return;
+    }
+    var $element = context.$element;
+    var modal = context.modal;
+    var showToken = ($element.data('rdModalShowToken') || 0) + 1;
+    $element.data('rdModalShowToken', showToken);
+    $element.data('rdModalCloseToken', ($element.data('rdModalCloseToken') || 0) + 1);
+    $element.off('.rdModalShow').off('.rdModalClose');
+
+    if (modal._isTransitioning) {
+      if (!modal._isShown) {
+        $element.one('hidden.bs.modal.rdModalShow', function () {
+          if ($element.data('rdModalShowToken') !== showToken) {
+            return;
+          }
+          $element.off('.rdModalShow');
+          modal.show();
+        });
+      }
+      return;
+    }
+
+    if (!modal._isShown) {
+      modal.show();
+    }
+  }
+
+  RD.closeModal = closeModal;
+  RD.showModal = showModal;
+
   /* Accessible confirmation dialog */
+  function settleConfirm(request, confirmed) {
+    if (request.settled) {
+      return false;
+    }
+    request.settled = true;
+    request.confirmed = confirmed;
+    if (activeConfirm === request) {
+      activeConfirm = null;
+    }
+    request.deferred.resolve(confirmed);
+    return true;
+  }
+
+  function restoreConfirmFocus(request) {
+    var focusOrigin = request.focusOrigin;
+    var focusable = focusOrigin && document.documentElement.contains(focusOrigin) &&
+      typeof focusOrigin.focus === 'function';
+
+    if (!request.parentModal || !document.documentElement.contains(request.$parentDialog[0])) {
+      if (focusable) {
+        window.setTimeout(function () {
+          focusOrigin.focus();
+        }, 0);
+      }
+      return;
+    }
+
+    request.$parentDialog
+      .off('shown.bs.modal.rdConfirmRestore')
+      .one('shown.bs.modal.rdConfirmRestore', function () {
+        if (focusable) {
+          focusOrigin.focus();
+        }
+      });
+    showModal(request.$parentDialog);
+  }
+
+  function beginConfirm(request) {
+    var $dialog = request.$dialog;
+    confirmOwner = request;
+    $dialog.off('hidden.bs.modal.rdConfirmParent');
+    request.$parentDialog.off('hidden.bs.modal.rdConfirmParent');
+
+    if (request.parentModal) {
+      request.$parentDialog
+        .one('hidden.bs.modal.rdConfirmParent', function () {
+          showModal($dialog);
+        });
+      closeModal(request.$parentDialog);
+      return;
+    }
+
+    showModal($dialog);
+  }
+
   function ensureConfirmDialog() {
     var $dialog = $('#rdConfirmDialog');
     if ($dialog.length) {
@@ -263,6 +409,50 @@
       '</div>'
     ).appendTo('body');
 
+    $dialog
+      .on('rd:modal-dismiss.rdConfirmDialog', function () {
+        var owner = confirmOwner;
+        if (owner && activeConfirm === owner) {
+          settleConfirm(owner, false);
+        }
+      })
+      .on('hidden.bs.modal.rdConfirmDialog', function () {
+        var owner = confirmOwner;
+        confirmOwner = null;
+        if (owner) {
+          if (activeConfirm === owner) {
+            settleConfirm(owner, false);
+          }
+          if (!owner.confirmed) {
+            restoreConfirmFocus(owner);
+          }
+        }
+        if (pendingConfirm) {
+          var next = pendingConfirm;
+          pendingConfirm = null;
+          beginConfirm(next);
+        }
+      })
+      .on('shown.bs.modal.rdConfirmDialog', function () {
+        var owner = confirmOwner;
+        if (!owner || activeConfirm !== owner) {
+          return;
+        }
+        if (owner.required !== '') {
+          owner.$typeInput.trigger('focus');
+        } else {
+          owner.$accept.trigger('focus');
+        }
+      })
+      .on('click.rdConfirmDialog', '[data-rd-confirm-accept]', function () {
+        var owner = confirmOwner;
+        if (!owner || activeConfirm !== owner) {
+          return;
+        }
+        settleConfirm(owner, true);
+        closeModal($dialog);
+      });
+
     return $dialog;
   }
 
@@ -273,12 +463,12 @@
     var $accept = $dialog.find('[data-rd-confirm-accept]');
     var focusOrigin = options.focusOrigin || document.activeElement;
     var $parentDialog = $(focusOrigin).closest('.modal.show').not($dialog).first();
-    var request = { deferred: deferred, confirmed: false };
+    var request = { deferred: deferred, confirmed: false, settled: false };
     var modal;
     var parentModal = null;
 
     if (activeConfirm) {
-      activeConfirm.deferred.resolve(false);
+      settleConfirm(activeConfirm, false);
     }
     activeConfirm = request;
 
@@ -316,75 +506,27 @@
         $accept.prop('disabled', String($typeInput.val() || '').trim() !== required);
       });
 
-    function finish(confirmed) {
-      if (activeConfirm !== request) {
-        return;
-      }
-      request.confirmed = confirmed;
-      activeConfirm = null;
-      deferred.resolve(confirmed);
-    }
-
-    function restoreFocus() {
-      if (focusOrigin && document.documentElement.contains(focusOrigin) &&
-          typeof focusOrigin.focus === 'function') {
-        focusOrigin.focus();
-      }
-    }
+    request.required = required;
+    request.focusOrigin = focusOrigin;
+    request.$dialog = $dialog;
+    request.$accept = $accept;
+    request.$typeInput = $typeInput;
+    request.$parentDialog = $parentDialog;
 
     if (window.bootstrap && window.bootstrap.Modal) {
       modal = window.bootstrap.Modal.getOrCreateInstance($dialog[0]);
       if ($parentDialog.length) {
         parentModal = window.bootstrap.Modal.getOrCreateInstance($parentDialog[0]);
       }
-      $dialog
-        .off('hidden.bs.modal.rdConfirmDialog')
-        .one('hidden.bs.modal.rdConfirmDialog', function () {
-          var confirmed = request.confirmed;
-          if (!confirmed) {
-            finish(false);
-          }
+      request.parentModal = parentModal;
 
-          if (!confirmed && parentModal && document.documentElement.contains($parentDialog[0])) {
-            $parentDialog
-              .off('shown.bs.modal.rdConfirmRestore')
-              .one('shown.bs.modal.rdConfirmRestore', restoreFocus);
-            parentModal.show();
-          } else if (!confirmed) {
-            window.setTimeout(restoreFocus, 0);
-          }
-        });
-      $accept
-        .off('click.rdConfirmDialog')
-        .one('click.rdConfirmDialog', function () {
-          finish(true);
-          modal.hide();
-        });
-
-      if (parentModal) {
-        $parentDialog
-          .off('hidden.bs.modal.rdConfirmParent')
-          .one('hidden.bs.modal.rdConfirmParent', function () {
-            modal.show();
-          });
-        parentModal.hide();
+      if (modal._isTransitioning && !modal._isShown) {
+        pendingConfirm = request;
       } else {
-        modal.show();
+        beginConfirm(request);
       }
-
-      // The header close button is the first focusable element, so without this the
-      // keyboard lands on "close" instead of on the field that has to be typed in.
-      $dialog
-        .off('shown.bs.modal.rdConfirmFocus')
-        .one('shown.bs.modal.rdConfirmFocus', function () {
-          if (required !== '') {
-            $typeInput.trigger('focus');
-          } else {
-            $accept.trigger('focus');
-          }
-        });
     } else {
-      finish(false);
+      settleConfirm(request, false);
       RD.toast('Unable to open the confirmation dialog', 'error');
     }
 
@@ -792,22 +934,10 @@
       return true;
     }
 
-    var modal = window.bootstrap.Modal.getOrCreateInstance($modal[0]);
-    var hideModal = function () {
-      modal.hide();
-    };
-
-    // A modal is visible before Bootstrap finishes its opening transition, and
-    // hide() is intentionally ignored during that interval. Queue the same
-    // dismissal for `shown` so a quick Escape is never lost.
-    $modal
-      .off('shown.bs.modal.rdEarlyEscape')
-      .one('shown.bs.modal.rdEarlyEscape', hideModal);
-    hideModal();
-
-    if (!$modal.hasClass('show')) {
-      $modal.off('shown.bs.modal.rdEarlyEscape');
-    }
+    // Escape can arrive while Bootstrap is still opening the modal; the shared
+    // close helper queues the hide for `shown` and clears stale requests.
+    $modal.triggerHandler('rd:modal-dismiss');
+    closeModal($modal);
 
     return true;
   }
@@ -821,6 +951,23 @@
     restoreNavGroupState();
 
     $(document)
+      .off('click.rdModalDismiss', '[data-bs-dismiss="modal"]')
+      .on('click.rdModalDismiss', '[data-bs-dismiss="modal"]', function () {
+        var $modal = $(this).closest('.modal');
+        if (!$modal.length) {
+          return;
+        }
+        $modal.triggerHandler('rd:modal-dismiss');
+        closeModal($modal);
+      })
+      .off('click.rdModalBackdrop', '.modal')
+      .on('click.rdModalBackdrop', '.modal', function (event) {
+        if (event.target !== this || this.getAttribute('data-bs-backdrop') === 'static') {
+          return;
+        }
+        $(this).triggerHandler('rd:modal-dismiss');
+        closeModal($(this));
+      })
       .off('click.rdShell', '.rd-sidebar__toggle')
       .on('click.rdShell', '.rd-sidebar__toggle', function () {
         setSidebar(!$('.rd-sidebar').hasClass('is-open'), false);
