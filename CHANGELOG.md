@@ -6,10 +6,35 @@ notes.
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-31
+
+Stable release. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.12.0` (also `1.12` and `latest`).
+
+**Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16
+
+**Upgrade notes (from 1.11.0) — read before deploying:**
+- **Passkey configuration:** `WEBAUTHN_RP_NAME` has been removed with `web-auth/webauthn-lib` 6
+  and no longer has any effect; the browser prompt shows the console host name. `WEBAUTHN_RP_ID`
+  defaults to the `APP_URL` host. Existing passkeys from 1.10.0 and 1.11.0 keep working. An
+  explicitly empty `WEBAUTHN_ALLOWED_ORIGINS` (empty `webauthn.allowed_origins`) now refuses
+  every passkey ceremony instead of falling back to the request host: leave it unset to derive
+  `APP_URL`'s origin, or set the external HTTPS origin(s) explicitly.
+- **No schema or database change** in this release. To return to 1.11.0 set
+  `RUSTDESK_API_IMAGE=ghcr.io/gigaionllc/rustdesk-api-server:1.11.0` (or pin
+  `ghcr.io/gigaionllc/rustdesk-api-server:1.11.0@sha256:417bf3a997f78341c0d7266b5798b7a6615239ca0dcc6fa9f3335c0e9399c05e`)
+  and restart the API container (or restore your pre-upgrade backup per
+  [docs/backup-restore.md](docs/backup-restore.md)).
+- **Static assets:** `/assets/` now sends `Cache-Control: no-cache` so browsers revalidate the
+  upgraded jQuery/ApexCharts files on the next request instead of relying on heuristic freshness.
+
 ### Changed
 - **PHPUnit 13.5.7** (from 12.5.52) for the test suite; PHPUnit 13 requires PHP >=8.4.1 (the
   project is on 8.6) and needed no test changes. `nunomaduro/collision` moves to 8.10.0; licence
   unchanged (BSD-3-Clause).
+- **ESLint 10.17.0** (from 9.39.5), `@eslint/js` 10.0.1 and `globals` 17.15.1 (all MIT) for the
+  JavaScript lint gate; ESLint 10 requires Node `^20.19 || ^22.13 || >=24` (CI runs Node
+  24.24.0). No rule is removed or relaxed; two `no-useless-assignment` findings in
+  `public/assets/js/app.js` are dropped with no behavior change.
 - **web-auth/webauthn-lib 6.0.1** (from 5.4.4, MIT licence unchanged) for passkey verification;
   6.0.1 has no source change in the split library package (the fix is in the Symfony bundle),
   and 6.0.0 is a backwards-incompatible release with no new features. The relying party now
@@ -39,7 +64,7 @@ notes.
   (3.5.1) are affected; 3.5.2 (and 3.4.5 on the 3.4 line) is fixed.
 
 ### Fixed
-- **Passkey prompts no longer blocked by `Permissions-Policy`.** The console sent
+- **Passkey sign-in fixed: prompts are no longer blocked by `Permissions-Policy`.** The console sent
   `publickey-credentials-get=()`, so Chromium refused passkey sign-in, second-factor and
   confirmation prompts with `NotAllowedError` in 1.10.0 and 1.11.0; registering a passkey still
   worked because `publickey-credentials-create` was never listed and kept its `self` default.
@@ -1330,7 +1355,8 @@ First stable release of the independent RD-API-Server application.
 See the [complete v1.0.0 release notes](docs/releases/v1.0.0.md) for installation, upgrade,
 security, and verification details.
 
-[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.9.0...v1.10.0
 [1.10.0-beta.8]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.7...v1.10.0-beta.8
