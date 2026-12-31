@@ -3,6 +3,13 @@
 All changes made by AI agents are tracked chronologically below (newest first).
 Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 
+## [2026-12-31 19:46] - Make CBOR DoS timing regression test robust
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `tests/Feature/PasskeyCborDosTest.php` (~160 kB nested-key document, 1.0 s bound)
+**Database/API Changes:** None
+**Summary:** Enlarges the GHSA-g5f9-xc77-6mhq timing payload from ~14 kB to ~160 kB so cbor-php 3.5.1 takes 4.31 s (registration) and 4.82 s (known credential sign-in), over 3x the 1.0 s bound, while 3.5.2 takes 0.046 s / 0.028 s (well under 0.1 s) and stays under the 512 MB test memory limit.
+
 ## [2026-12-31 02:25] - Upgrade web-auth/webauthn-lib to 6.0.1
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**
