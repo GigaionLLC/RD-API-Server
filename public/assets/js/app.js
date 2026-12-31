@@ -289,7 +289,7 @@
 
     // Side effects, one line each. They are what a dialog that only says "are you
     // sure" leaves out: what else the delete or the revoke takes with it.
-    var effects = $.isArray(options.effects) ? options.effects : [];
+    var effects = Array.isArray(options.effects) ? options.effects : [];
     var $effects = $dialog.find('[data-rd-confirm-effects]').empty();
     effects.forEach(function (effect) {
       $('<li>').text(String(effect)).appendTo($effects);
@@ -298,7 +298,7 @@
 
     // Type-to-confirm for the irreversible ones: the accept button stays disabled
     // until the operator has typed the object's name (or DELETE) exactly.
-    var required = $.trim(options.require || '');
+    var required = String(options.require || '').trim();
     var $typeBlock = $dialog.find('[data-rd-confirm-type]');
     var $typeInput = $dialog.find('[data-rd-confirm-input]');
     $typeBlock.prop('hidden', required === '');
@@ -313,7 +313,7 @@
     $typeInput
       .off('input.rdConfirmType')
       .on('input.rdConfirmType', function () {
-        $accept.prop('disabled', $.trim($typeInput.val()) !== required);
+        $accept.prop('disabled', String($typeInput.val() || '').trim() !== required);
       });
 
     function finish(confirmed) {
@@ -415,7 +415,7 @@
 
       try {
         var parsed = JSON.parse(raw);
-        if ($.isArray(parsed)) {
+        if (Array.isArray(parsed)) {
           return parsed.map(function (effect) { return String(effect); });
         }
       } catch (error) {
@@ -1176,7 +1176,7 @@
           request.abort();
         }
         var thisRequest = ++requestNumber;
-        var query = $.trim($input.val());
+        var query = String($input.val() || '').trim();
         if (!url) {
           return;
         }
@@ -1313,7 +1313,7 @@
     var state = {};
     if ($form.attr('data-rd-track') === 'pairs') {
       $form.find('[data-setting-row]').each(function () {
-        var key = $.trim($(this).find('input[name="setting_keys[]"]').val() || '');
+        var key = String($(this).find('input[name="setting_keys[]"]').val() || '').trim();
         if (key !== '') {
           state[key] = $(this).find('input[name="setting_values[]"]').val() || '';
         }

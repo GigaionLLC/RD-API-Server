@@ -10,6 +10,16 @@ notes.
 - **PHPUnit 13.5.7** (from 12.5.52) for the test suite; PHPUnit 13 requires PHP >=8.4.1 (the
   project is on 8.6) and needed no test changes. `nunomaduro/collision` moves to 8.10.0; licence
   unchanged (BSD-3-Clause).
+- **Admin browser libraries:** jQuery 4.1.0 (from 3.8.0, MIT; the removed `$.isArray` and
+  `$.trim` calls are replaced with standard JavaScript, and Bootstrap 5.3.9 needs no change) and
+  ApexCharts 4.7.0 (from 3.54.1, MIT). ApexCharts remains on 4.7.0 because 5.0.0 and later are
+  under a dual licence with a $2M revenue/budget threshold and paid commercial/OEM terms rather
+  than a permissive open-source licence.
+- **Static asset revalidation:** 1.11.0 sent no `Cache-Control` header for `/assets/`, so
+  browsers used heuristic freshness. Production Nginx now serves `/assets/` with
+  `Cache-Control: no-cache` and ETag/Last-Modified revalidation, so a browser revalidates and
+  receives an upgraded vendor file on its next request without changing the stable asset URLs;
+  the dotfile and PHP deny rules still apply beneath it (runtime smoke test).
 
 ### Fixed
 - **Passkey prompts no longer blocked by `Permissions-Policy`.** The console sent

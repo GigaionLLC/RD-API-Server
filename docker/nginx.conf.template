@@ -35,8 +35,10 @@ http {
     client_body_timeout 300s;
     send_timeout 300s;
 
-    # Static assets use normal Nginx ETag/Last-Modified revalidation. The filenames are not
-    # content-hashed, so this runtime deliberately does not add immutable cache directives.
+    # Static assets use Nginx ETag/Last-Modified revalidation. The filenames are not
+    # content-hashed and 1.11.0 sent no Cache-Control header (browser heuristic freshness), so
+    # the /assets/ location below now sends Cache-Control: no-cache (revalidate every use);
+    # never add immutable cache directives here.
     etag on;
     if_modified_since exact;
 
@@ -68,6 +70,16 @@ __NGINX_WS_MAP__
         # standalone page is a development harness and must not be reachable on this origin.
         location = /assets/webclient/src/ui/viewer.html {
             return 404;
+        }
+
+        # Assets keep stable, unhashed filenames. Force conditional revalidation on every use
+        # instead of heuristic freshness, so a vendor upgrade is fetched on the next request
+        # after deployment; never mark these immutable. This is a plain prefix location (no
+        # `^~`) so the regular-expression locations still win: dotfiles and .php paths below
+        # /assets/ stay 404, and the exact viewer.html denial above still applies.
+        location /assets/ {
+            add_header Cache-Control "no-cache" always;
+            try_files $uri =404;
         }
 
 __NGINX_WS_LOCATIONS__
