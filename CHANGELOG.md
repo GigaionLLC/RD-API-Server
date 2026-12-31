@@ -6,6 +6,11 @@ notes.
 
 ## [Unreleased]
 
+### Changed
+- **PHPUnit 13.5.7** (from 12.5.52) for the test suite; PHPUnit 13 requires PHP >=8.4.1 (the
+  project is on 8.6) and needed no test changes. `nunomaduro/collision` moves to 8.10.0; licence
+  unchanged (BSD-3-Clause).
+
 ## [1.11.0] - 2026-12-31
 
 Stable release. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.11.0` (also `1.11` and `latest`).
