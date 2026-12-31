@@ -21,6 +21,15 @@ notes.
   receives an upgraded vendor file on its next request without changing the stable asset URLs;
   the dotfile and PHP deny rules still apply beneath it (runtime smoke test).
 
+### Security
+- **CBOR denial-of-service advisory (GHSA-g5f9-xc77-6mhq):** `spomky-labs/cbor-php`
+  3.5.1 -> 3.5.2. Denial of service only (no confidentiality or integrity impact):
+  decoding a crafted CBOR map nested through its keys could take seconds or exhaust
+  memory. Reaching the decoder requires a signed-in operator (registration) or
+  knowledge of a registered credential id (sign-in); an unknown credential id is
+  refused before CBOR decoding. Releases 1.10.0 (cbor-php 3.5.0) and 1.11.0
+  (3.5.1) are affected; 3.5.2 (and 3.4.5 on the 3.4 line) is fixed.
+
 ### Fixed
 - **Passkey prompts no longer blocked by `Permissions-Policy`.** The console sent
   `publickey-credentials-get=()`, so Chromium refused passkey sign-in, second-factor and
