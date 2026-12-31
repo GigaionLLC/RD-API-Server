@@ -15,7 +15,7 @@
         "@eslint/js": "^10.0.1",
         "@playwright/test": "^1.66.1",
         "@tailwindcss/vite": "^4.3.5",
-        "apexcharts": "3.54.1",
+        "apexcharts": "4.7.0",
         "bootstrap": "5.3.9",
         "concurrently": "^9.2.5",
         "eslint": "^10.17.0",

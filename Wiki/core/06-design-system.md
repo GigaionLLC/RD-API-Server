@@ -270,6 +270,13 @@ Nginx runtime still uses normal ETag/Last-Modified revalidation rather than immu
 Vendored JavaScript files that need no packaging transform (jQuery, ApexCharts) are copied as
 raw bytes so `npm run check:vendor` enforces a byte-for-byte match with the locked npm release.
 
+jQuery is pinned to 4.1.0. ApexCharts is deliberately pinned to **4.7.0**, the last release
+under a permissive licence (MIT): 5.0.0 and every later release ship a dual licence with a
+$2M revenue/budget/funding threshold, paid commercial/OEM terms and redistribution limits (see
+<https://raw.githubusercontent.com/apexcharts/apexcharts.js/v8.10.2/LICENSE.md>). Do not take a
+5.x+ ApexCharts upgrade without a licence review; compatible permissively licensed alternatives
+include Apache ECharts (Apache-2.0) and Chart.js (MIT).
+
 ## Verification expectations
 
 UI work is verified in the Docker toolchain, not assumed from a single desktop screenshot.

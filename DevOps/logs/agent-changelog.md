@@ -11,6 +11,16 @@ Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 **Database/API Changes:** None
 **Summary:** Upgrades the test runner from PHPUnit 12.5.52 to 13.5.7 with no test changes; 1553 passed, 7 skipped and 12118 assertions before and after.
 
+## [2026-12-31 01:55] - ApexCharts 4.7.0 (last MIT release) after licence gate
+**Agent:** rustdesk-api (DeepSeek V4.1 Flash)
+**Files Modified:**
+- `package.json`, `package-lock.json` (apexcharts 3.54.1 -> 4.7.0, MIT)
+- `scripts/copy-admin-vendor.mjs` (ApexCharts copied as raw bytes; bundled dependency licences now the 4.x `@svgdotjs/*` packages)
+- `public/assets/vendor/apexcharts/apexcharts.min.js`, `public/assets/vendor/THIRD_PARTY_NOTICES.txt`, `public/assets/vendor/licenses/svg-*.txt` (regenerated; apexcharts.min.js byte-identical to npm dist, sha256 `c46de876c375aab3fbc23d82418f7d77251403335808983d2b832d4a38481948`; removed unused svg-easing/svg-pathmorphing notices)
+- `Wiki/core/06-design-system.md` (licence-gate pin note), `e2e/interactions.spec.ts` (dashboard chart render + theme-toggle test)
+**Database/API Changes:** None
+**Summary:** Latest ApexCharts 8.10.2 (and every 5.x+ release) fails the public-repo licence gate (dual licence with $2M revenue/budget cap, paid commercial/OEM terms and redistribution limits), so this stays on the newest permissively licensed release, 4.7.0 (MIT, 3.54.1 -> 4.7.0); no OSV advisories affect 4.7.0 (CVE-2021-23327 affects only <3.24.0); OSS alternatives noted: Apache ECharts (Apache-2.0), Chart.js (MIT).
+
 ## [2026-12-31 01:50] - jQuery 4.1.0 with cache-busted assets
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
 **Files Modified:**

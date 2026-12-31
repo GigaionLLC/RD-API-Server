@@ -46,6 +46,33 @@ async function seedAddressBook(request: APIRequestContext, projectName: string) 
     return { bookId, peerId };
 }
 
+test('dashboard charts render and update when the theme changes', async ({ page }) => {
+    const failures: string[] = [];
+    page.on('pageerror', (error) => failures.push(`pageerror: ${error.message}`));
+    page.on('console', (message) => {
+        if (message.type() === 'error') {
+            failures.push(`console: ${message.text()}`);
+        }
+    });
+
+    await signIn(page);
+    await uiReady(page);
+    const chart = page.locator('#connChart .apexcharts-canvas');
+    await expect(chart).toBeVisible();
+    await expect(chart.locator('svg').first()).toBeVisible();
+    await expect(chart.locator('.apexcharts-series').first()).toBeVisible();
+    await expect(page.locator('#connChart .apexcharts-legend-text').first()).toBeVisible();
+
+    const before = await page.locator('html').getAttribute('data-theme');
+    await page.locator('[data-theme-toggle]').first().click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-theme', before);
+    await expect(chart).toBeVisible();
+    await expect(chart.locator('svg').first()).toBeVisible();
+    await expect(chart.locator('.apexcharts-series').first()).toBeVisible();
+    await expect(page.locator('#connChart .apexcharts-legend-text').first()).toBeVisible();
+    expect(failures).toEqual([]);
+});
+
 test('combobox keyboard navigation chooses an option and Escape closes the list', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-dark', 'One browser project covers the shared combobox keyboard path.');
 
