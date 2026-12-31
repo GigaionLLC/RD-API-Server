@@ -75,11 +75,6 @@ final class PasskeyService
         return $configured !== '' ? $configured : 'localhost';
     }
 
-    public function rpName(): string
-    {
-        return (string) config('webauthn.rp_name', 'RD-API-Server');
-    }
-
     /**
      * @return list<string>
      */
@@ -100,7 +95,7 @@ final class PasskeyService
     public function startRegistration(Session $session, User $user): array
     {
         $options = PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create($this->rpName(), $this->rpId()),
+            PublicKeyCredentialRpEntity::create($this->rpId()),
             PublicKeyCredentialUserEntity::create(
                 (string) $user->username,
                 $this->userHandle($user),

@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
-const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1:8088';
+// localhost, not 127.0.0.1: WebAuthn rejects an IP address as relying party ID in Chromium.
+const baseURL = process.env.E2E_BASE_URL || 'http://localhost:8088';
 
 // Full-stack E2E against a running server (php artisan serve or the Docker app).
 export default defineConfig({

@@ -1,0 +1,21 @@
+{
+    "library": "5.3.19",
+    "private_key_pem": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg0HeNA6hYj1kZQJjS\nIjG5UqnlEh98Nh48CbPyAjmHxmmhRANCAAQ7DMwSfMk7XXUaISVZ2gWIa9P2r5CO\nxLyAAqYlQi0vf8luZjr0ZxcC1ilxAT56mI7WRyXC4Q2mIjlP804a0sF0\n-----END PRIVATE KEY-----\n",
+    "user": {
+        "id": 1,
+        "username": "legacy-passkey-user"
+    },
+    "credential": {
+        "credential_id": "F1pIcdGF5zPcmStOXaCkp4n9nC5OiXJydzsdJmXaGzY",
+        "public_key": "pQECAyYgASFYIDsMzBJ8yTtddRohJVnaBYhr0_avkI7EvIACpiVCLS9_IlggyW5mOvRnFwLWKXEBPnqYjtZHJcLhDaYiOU_zThrSwXQ",
+        "user_handle": "OH6pCWRzgUNoy5bzpKOsbkFmvHr7J16rLEpH81yVaNo",
+        "name": "Legacy passkey",
+        "attestation_type": "none",
+        "aaguid": "00000000-0000-0000-0000-000000000000",
+        "transports": "internal,hybrid",
+        "sign_count": 0,
+        "backup_eligible": false,
+        "backup_status": false,
+        "uv_initialized": true
+    }
+}

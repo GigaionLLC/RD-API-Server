@@ -445,6 +445,196 @@ class AdminPasskeyTest extends TestCase
             ->assertJsonPath('error', 'Your sign-in expired. Sign in again to use a passkey.');
     }
 
+    public function test_registration_with_a_wrong_relying_party_id_is_refused(): void
+    {
+        $admin = $this->admin();
+        $this->signIn($admin);
+
+        $options = $this->postJson(route('admin.passkeys.options'))->assertOk()->json('options');
+        $this->assertIsArray($options);
+
+        // The options name this server as the RP; an authenticator that signs the RP ID hash of
+        // another domain must not be able to register here.
+        $wrongRp = new SoftwareAuthenticator(rpId: 'evil.example');
+
+        $this->postJson(route('admin.passkeys.store'), [
+            'name' => 'Wrong RP',
+            'credential' => $wrongRp->attestation($options),
+        ])->assertStatus(422)->assertJson(['error' => 'The passkey could not be registered. Try again.']);
+
+        $this->assertSame(0, WebAuthnCredential::count());
+    }
+
+    public function test_an_assertion_from_a_wrong_origin_is_refused(): void
+    {
+        $admin = $this->admin();
+        $authenticator = new SoftwareAuthenticator;
+        $credential = $this->registerPasskey($admin, $authenticator);
+        $this->signOutGuest();
+
+        $options = $this->postJson(route('admin.login.passkey.options'))->assertOk()->json('options');
+        $this->assertIsArray($options);
+
+        $wrongOrigin = SoftwareAuthenticator::fromStoredCredential(
+            $this->storedCredential($credential),
+            $authenticator->privateKeyPem(),
+            origin: 'https://evil.example',
+        );
+
+        $this->postJson(route('admin.login.passkey'), $wrongOrigin->assertion($options))
+            ->assertStatus(422)
+            ->assertJson(['error' => 'The passkey could not be verified. Try again.']);
+
+        $this->assertGuest();
+        $this->assertSame(0, $credential->refresh()->sign_count);
+    }
+
+    public function test_an_assertion_with_a_wrong_relying_party_id_is_refused(): void
+    {
+        $admin = $this->admin();
+        $authenticator = new SoftwareAuthenticator;
+        $credential = $this->registerPasskey($admin, $authenticator);
+        $this->signOutGuest();
+
+        $options = $this->postJson(route('admin.login.passkey.options'))->assertOk()->json('options');
+        $this->assertIsArray($options);
+
+        $wrongRp = SoftwareAuthenticator::fromStoredCredential(
+            $this->storedCredential($credential),
+            $authenticator->privateKeyPem(),
+            rpId: 'evil.example',
+        );
+
+        $this->postJson(route('admin.login.passkey'), $wrongRp->assertion($options))
+            ->assertStatus(422)
+            ->assertJson(['error' => 'The passkey could not be verified. Try again.']);
+
+        $this->assertGuest();
+        $this->assertSame(0, $credential->refresh()->sign_count);
+    }
+
+    public function test_an_expired_authentication_challenge_is_refused(): void
+    {
+        $admin = $this->admin();
+        $authenticator = new SoftwareAuthenticator;
+        $credential = $this->registerPasskey($admin, $authenticator);
+        $this->signOutGuest();
+
+        $options = $this->postJson(route('admin.login.passkey.options'))->assertOk()->json('options');
+        $this->assertIsArray($options);
+        $assertion = $authenticator->assertion($options);
+
+        // The ceremony lives for 300 seconds; a response after that is dead even when signed
+        // over the exact challenge that was issued.
+        $this->travel(301)->seconds();
+
+        $this->postJson(route('admin.login.passkey'), $assertion)
+            ->assertStatus(422)
+            ->assertJson(['error' => 'The passkey could not be verified. Try again.']);
+
+        $this->assertGuest();
+        $this->assertSame(0, $credential->refresh()->sign_count);
+    }
+
+    public function test_an_expired_registration_challenge_is_refused(): void
+    {
+        config(['webauthn.challenge_ttl_seconds' => 60]);
+        $admin = $this->admin();
+        $this->signIn($admin);
+        $authenticator = new SoftwareAuthenticator;
+
+        $options = $this->postJson(route('admin.passkeys.options'))->assertOk()->json('options');
+        $this->assertIsArray($options);
+        $attestation = $authenticator->attestation($options);
+
+        // Still inside the recent-sign-in window (300s) but past the ceremony's own expiry.
+        $this->travel(61)->seconds();
+
+        $this->postJson(route('admin.passkeys.store'), [
+            'name' => 'Expired',
+            'credential' => $attestation,
+        ])->assertStatus(422)->assertJson(['error' => 'The passkey could not be registered. Try again.']);
+
+        $this->assertSame(0, WebAuthnCredential::count());
+    }
+
+    public function test_an_assertion_with_a_bad_signature_is_refused(): void
+    {
+        $admin = $this->admin();
+        $authenticator = new SoftwareAuthenticator;
+        $credential = $this->registerPasskey($admin, $authenticator);
+        $this->signOutGuest();
+
+        $options = $this->postJson(route('admin.login.passkey.options'))->assertOk()->json('options');
+        $this->assertIsArray($options);
+        $assertion = $authenticator->assertion($options);
+
+        $signature = $this->base64UrlDecode((string) $assertion['response']['signature']);
+        $signature[0] = chr(ord($signature[0]) ^ 0xFF);
+        $assertion['response']['signature'] = $this->base64UrlEncode($signature);
+
+        $this->postJson(route('admin.login.passkey'), $assertion)
+            ->assertStatus(422)
+            ->assertJson(['error' => 'The passkey could not be verified. Try again.']);
+
+        $this->assertGuest();
+        $this->assertSame(0, $credential->refresh()->sign_count);
+    }
+
+    public function test_an_assertion_with_a_signature_counter_going_backwards_is_refused(): void
+    {
+        $admin = $this->admin();
+        $authenticator = new SoftwareAuthenticator;
+        $credential = $this->registerPasskey($admin, $authenticator);
+        $this->signOutGuest();
+
+        $options = $this->postJson(route('admin.login.passkey.options'))->assertOk()->json('options');
+        $this->assertIsArray($options);
+        $this->postJson(route('admin.login.passkey'), $authenticator->assertion($options))->assertOk();
+        $this->assertAuthenticatedAs($admin);
+        $this->assertSame(1, $credential->refresh()->sign_count);
+        $this->signOutGuest();
+
+        // A cloned or reset authenticator reuses a counter the server has already seen.
+        $authenticator->setSignCount(0);
+        $options = $this->postJson(route('admin.login.passkey.options'))->assertOk()->json('options');
+        $this->assertIsArray($options);
+
+        $this->postJson(route('admin.login.passkey'), $authenticator->assertion($options))
+            ->assertStatus(422)
+            ->assertJson(['error' => 'The passkey could not be verified. Try again.']);
+
+        $this->assertGuest();
+        $this->assertSame(1, $credential->refresh()->sign_count);
+    }
+
+    /**
+     * @return array{credential_id: string, user_handle: string, sign_count: int}
+     */
+    private function storedCredential(WebAuthnCredential $credential): array
+    {
+        return [
+            'credential_id' => $credential->credential_id,
+            'user_handle' => $credential->user_handle,
+            'sign_count' => $credential->sign_count,
+        ];
+    }
+
+    private function base64UrlDecode(string $value): string
+    {
+        $padded = strtr($value, '-_', '+/');
+        $padded .= str_repeat('=', (4 - strlen($padded) % 4) % 4);
+        $decoded = base64_decode($padded, true);
+        $this->assertIsString($decoded);
+
+        return (string) $decoded;
+    }
+
+    private function base64UrlEncode(string $binary): string
+    {
+        return rtrim(strtr(base64_encode($binary), '+/', '-_'), '=');
+    }
+
     private function admin(string $username = 'admin', array $overrides = []): User
     {
         return User::create(array_merge([

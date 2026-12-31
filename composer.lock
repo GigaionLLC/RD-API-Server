@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "03505d5ddc7d0d6ad1020a7a13a677b3",
+    "content-hash": "f9ed9bbc31b61e02a1b650a3332ba55e",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -7923,34 +7923,34 @@
         },
         {
             "name": "web-auth/webauthn-lib",
-            "version": "5.4.4",
+            "version": "6.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/web-auth/webauthn-lib.git",
-                "reference": "c85706ebd331589775c167c138cf559f36e66804"
+                "reference": "f9a39f7059989e2e2866ac403babe72509a15159"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/web-auth/webauthn-lib/zipball/c85706ebd331589775c167c138cf559f36e66804",
-                "reference": "c85706ebd331589775c167c138cf559f36e66804",
+                "url": "https://api.github.com/repos/web-auth/webauthn-lib/zipball/f9a39f7059989e2e2866ac403babe72509a15159",
+                "reference": "f9a39f7059989e2e2866ac403babe72509a15159",
                 "shasum": ""
             },
             "require": {
                 "ext-openssl": "*",
                 "paragonie/constant_time_encoding": "^2.6|^3.0",
-                "php": ">=8.2",
+                "php": ">=8.4",
                 "phpdocumentor/reflection-docblock": "^5.3|^6.0",
                 "psr/clock": "^1.0",
                 "psr/event-dispatcher": "^1.0",
                 "psr/log": "^1.0|^2.0|^3.0",
                 "spomky-labs/cbor-php": "^3.4",
                 "spomky-labs/pki-framework": "^1.0",
-                "symfony/clock": "^6.4|^7.0|^8.0",
+                "symfony/clock": "^7.4|^8.0",
                 "symfony/deprecation-contracts": "^3.2",
-                "symfony/property-access": "^6.4|^7.0|^8.0",
-                "symfony/property-info": "^6.4|^7.0|^8.0",
-                "symfony/serializer": "^6.4|^7.0|^8.0",
-                "symfony/uid": "^6.4|^7.0|^8.0",
+                "symfony/property-access": "^7.4|^8.0",
+                "symfony/property-info": "^7.4|^8.0",
+                "symfony/serializer": "^7.4|^8.0",
+                "symfony/uid": "^7.4|^8.0",
                 "web-auth/cose-lib": "^4.9"
             },
             "suggest": {
@@ -7992,7 +7992,7 @@
                 "webauthn"
             ],
             "support": {
-                "source": "https://github.com/web-auth/webauthn-lib/tree/5.4.4"
+                "source": "https://github.com/web-auth/webauthn-lib/tree/6.0.0"
             },
             "funding": [
                 {
@@ -8004,8 +8004,8 @@
                     "type": "patreon"
                 }
             ],
-            "time": "2026-12-25T14:25:48+00:00",
-            "published-time": "2026-12-29T21:50:35+00:00"
+            "time": "2026-12-29T20:44:22+00:00",
+            "published-time": "2026-12-29T21:27:42+00:00"
         },
         {
             "name": "webmozart/assert",

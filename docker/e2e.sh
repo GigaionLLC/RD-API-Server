@@ -94,4 +94,4 @@ done
 echo "server up after ${n}s"
 
 echo "== run Playwright matrix =="
-E2E_BASE_URL=http://127.0.0.1:8088 npx playwright test "$@"
+E2E_BASE_URL=http://localhost:8088 npx playwright test "$@"
