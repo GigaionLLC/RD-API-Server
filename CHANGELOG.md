@@ -6,7 +6,13 @@ notes.
 
 ## [Unreleased]
 
-### Upgrade notes
+## [1.11.0] - 2026-12-31
+
+Stable release. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.11.0` (also `1.11` and `latest`).
+
+**Compatibility:** RustDesk client 1.4.9 – 1.5.5; rustdesk-server 1.1.16
+
+**Upgrade notes (from 1.10.0) — read before deploying:**
 - **Source installs require PHP 8.6** (`composer.json` requires `^8.6`); **the container image
   moves from Debian 12 to Debian 13 (trixie)**.
 - **LDAP now links OpenSSL 3.5 instead of GnuTLS**, and PHP mail TLS uses the same OpenSSL 3.5.10.
@@ -16,8 +22,10 @@ notes.
   servers or middleboxes that do not accept these defaults may fail the TLS handshake — test
   LDAP and mail after upgrading.
 - **Rollback:** no schema migration is added; to return to 1.10.0 set
-  `RUSTDESK_API_IMAGE=ghcr.io/gigaionllc/rustdesk-api-server:1.10.0` and restart (or restore
-  your pre-upgrade backup per [docs/backup-restore.md](docs/backup-restore.md)).
+  `RUSTDESK_API_IMAGE=ghcr.io/gigaionllc/rustdesk-api-server:1.10.0` (or pin
+  `ghcr.io/gigaionllc/rustdesk-api-server:1.10.0@sha256:73739b1c64ef0eadffffd4c80f7e05764f5dff16d18674a5aeccf4158d397f00`)
+  and restart the API container (or restore your pre-upgrade backup per
+  [docs/backup-restore.md](docs/backup-restore.md)).
 
 ### Changed
 - **PHP 8.6.1** (from 8.5.13) in the runtime and toolchain images, GitHub Actions, and
@@ -58,11 +66,16 @@ notes.
   and dashboard provisioning were exercised against throwaway volumes.
 
 ### Security
+- **Advisories fixed:** the dependency lock refresh resolves all 56 Composer advisories that
+  had failed the 1.10.0 audit gate (including Guzzle, phpseclib, Symfony, Laravel framework,
+  Carbon and league/commonmark) and empties `scripts/audit-baseline.json`. PHP 8.6.1 includes
+  its 8.6.1 security fixes (CVE-2024-8928; the two Apache-module CVEs do not apply to the FPM
+  runtime) and the 8.6.0 security fixes, and `npm audit` reports 0 vulnerabilities (production
+  and full dependency tree).
 - Base-image, PHP 8.6.1 and dependency updates pick up Debian Trixie security fixes and the
   ecosystem advisories above. Trivy HIGH/CRITICAL OS findings fall from 135 (4 critical) on the
   published 1.10.0 image to 82 (1 critical) on the Trixie image; every remaining finding has no
-  fixed version in Debian Trixie. `npm audit` reports 0 vulnerabilities (production and full
-  dependency tree).
+  fixed version in Debian Trixie.
 
 ## [1.10.0] - 2026-12-14
 
@@ -1267,7 +1280,8 @@ First stable release of the independent RD-API-Server application.
 See the [complete v1.0.0 release notes](docs/releases/v1.0.0.md) for installation, upgrade,
 security, and verification details.
 
-[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.9.0...v1.10.0
 [1.10.0-beta.8]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.7...v1.10.0-beta.8
 [1.10.0-beta.7]: https://github.com/GigaionLLC/RD-API-Server/compare/v1.10.0-beta.6...v1.10.0-beta.7
