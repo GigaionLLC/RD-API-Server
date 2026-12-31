@@ -13,10 +13,12 @@ notes.
 
 ### Fixed
 - **Passkey prompts no longer blocked by `Permissions-Policy`.** The console sent
-  `publickey-credentials-get=()`, so Chromium refused every passkey sign-in, second-factor,
-  confirmation and registration prompt with `NotAllowedError` in 1.10.0 and 1.11.0. Both
-  `publickey-credentials-get` and `publickey-credentials-create` are now allowed for `self` only;
-  the other feature denials are unchanged. Covered by the Playwright virtual-authenticator spec.
+  `publickey-credentials-get=()`, so Chromium refused passkey sign-in, second-factor and
+  confirmation prompts with `NotAllowedError` in 1.10.0 and 1.11.0; registering a passkey still
+  worked because `publickey-credentials-create` was never listed and kept its `self` default.
+  Both `publickey-credentials-get` and `publickey-credentials-create` are now explicitly allowed
+  for `self` only (`create=(self)` states that default explicitly); the other feature denials are
+  unchanged. Covered by the Playwright virtual-authenticator spec.
 
 ## [1.11.0] - 2026-12-31
 

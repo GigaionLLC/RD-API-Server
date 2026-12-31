@@ -10,7 +10,7 @@ Format defined in [AGENT.md](../../AGENT.md) → Mandatory wrap-up protocol.
 - `e2e/passkey.spec.ts` (new Playwright virtual-authenticator coverage for passwordless, confirm-it-is-you and second-factor passkey prompts), `docker/compose.toolchain.yml`, `docker/e2e.sh`, `playwright.config.ts`, `.github/workflows/ci.yml` (E2E uses localhost:8088 because Chromium refuses an IP RP ID)
 - `Wiki/core/15-security.md`, `CHANGELOG.md`
 **Database/API Changes:** None (response header only)
-**Summary:** Removes the `publickey-credentials-get=()` denial that made Chromium refuse every passkey prompt since 1.10.0 while keeping WebAuthn same-origin only; proven by the E2E spec failing on main and passing with the fix.
+**Summary:** Removes the `publickey-credentials-get=()` denial that made Chromium refuse passkey sign-in, second-factor and confirmation prompts since 1.10.0 (registration still worked because `publickey-credentials-create` was never listed and kept its `self` default; `create=(self)` now states it explicitly), while keeping WebAuthn same-origin only; proven by the E2E spec failing on main and passing with the fix.
 
 ## [2026-12-31 02:08] - Upgrade PHPUnit to 13
 **Agent:** rustdesk-api (DeepSeek V4.1 Flash)
