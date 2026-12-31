@@ -21,8 +21,11 @@ class PasskeyCborDosTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** Generous bound against the ~0.43-0.48 s request on cbor-php 3.5.1; fast path is ~0.01-0.03 s. */
-    private const MAX_ACCEPTED_SECONDS = 0.3;
+    /**
+     * Generous bound: the slow cbor-php 3.5.1 request takes >3 s on the ~160 kB
+     * document below, while the fixed 3.5.2 request takes <0.1 s.
+     */
+    private const MAX_ACCEPTED_SECONDS = 1.0;
 
     protected function setUp(): void
     {
@@ -149,13 +152,13 @@ class PasskeyCborDosTest extends TestCase
     }
 
     /**
-     * Authenticator data with the ED flag and a ~14 kB extension CBOR document of
+     * Authenticator data with the ED flag and a ~160 kB extension CBOR document of
      * 990 maps nested through their keys (the GHSA-g5f9-xc77-6mhq shape).
      */
     private function maliciousAuthenticatorData(): string
     {
         $nested = str_repeat("\xA1", 990)
-            ."\x59".pack('n', 12000).str_repeat('a', 12000)
+            ."\x5A".pack('N', 160000).str_repeat('a', 160000)
             .str_repeat("\x00", 990);
 
         return str_repeat("\x00", 32)."\x80".pack('N', 0).$nested;
