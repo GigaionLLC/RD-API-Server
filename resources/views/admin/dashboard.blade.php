@@ -251,7 +251,7 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('assets/vendor/apexcharts/apexcharts.min.js') }}?v={{ substr(hash_file('sha256', public_path('assets/vendor/apexcharts/apexcharts.min.js')), 0, 12) }}"></script>
+<script src="{{ asset('assets/vendor/apexcharts/apexcharts.min.js') }}"></script>
 <script>
     $(function () {
         var series = @json($chartSeries);
