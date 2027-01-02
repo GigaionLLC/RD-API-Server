@@ -6,7 +6,7 @@ notes.
 
 ## [Unreleased]
 
-## [1.12.0] - 2026-12-31
+## [1.12.0] - 2027-01-02
 
 Stable release. Docker image `ghcr.io/gigaionllc/rustdesk-api-server:1.12.0` (also `1.12` and `latest`).
 
